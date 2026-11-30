@@ -1315,6 +1315,7 @@
     .gb-review-test { background:none;border:0;padding:0;color:var(--primary);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer; }
     .gb-adjust-mark { cursor:pointer; border:1px solid transparent; background:transparent; font:inherit; }
     .gb-adjust-mark:hover,.gb-adjust-mark:focus-visible { border-color:var(--primary); }
+    .gb-teacherscope-tasks { margin-top:3px;padding:4px 7px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--primary);font:inherit;font-size:11px;cursor:pointer; }
     #marksAdjustmentDialog { width:min(420px,calc(100% - 24px));padding:20px;border:1px solid var(--border);border-radius:14px;background:white;color:inherit; }
     #marksAdjustmentDialog::backdrop { background:#172b2866; }
     #marksAdjustmentDialog form { display:grid;gap:12px; }
@@ -8756,6 +8757,7 @@
       }catch{ if(rosterId===gbSelected)$('marksBody').innerHTML='<p class="hint">Could not load this class. Choose the class again to retry.</p>'; }
     }
     $('marksBody').addEventListener('click',event=>{
+      if(event.target.closest('.gb-teacherscope-tasks')){handleAssignmentPanelClick(event);return;}
       const button=event.target.closest('.gb-review-test');
       if(!button)return;
       const dialog=$('marksSubmissionDialog'), wrap=$('marksSubmissionResults');
@@ -8837,7 +8839,7 @@
         <div class="gb-stat"><div class="v">${g.students.length}</div><div class="l">Students</div></div>
         <div class="gb-stat"><div class="v">${doneCount}/${g.students.length}</div><div class="l">Students with results</div></div>
       </div>`;
-      const head=`<tr><th class="sticky">Student</th>${g.assessments.map(a=>`<th title="${esc(a.title)}"><div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span class="gb-th-type">${a.kind==='game'?'Game':esc(a.type||'Assessment')}${a.learnerVisible===false?(a.teacherMarked?' · On record, hidden from learners':' · Saved, awaiting teacher confirmation'):''}</span>${a.kind==='assignment'?`<button type="button" class="gb-review-test" data-assignment-id="${esc(a.id)}">${esc(a.title)}</button>`:`<span>${esc(a.title)}</span>`}<label class="marks-weight-setting" style="font-size:11px;font-weight:700;color:var(--muted)">Weight <input type="number" class="gb-weight-input" data-assessment-id="${esc(a.id)}" value="${Number(a.weight??1)}" min="0" max="10" step="0.25" style="width:58px;padding:3px 5px;border:1px solid var(--border);border-radius:6px;text-align:center;font:inherit"> ${a.excluded?'<em style="color:#b45309;font-style:normal">excluded</em>':''}</label></div></th>`).join('')}<th>Average</th></tr>`;
+      const head=`<tr><th class="sticky">Student</th>${g.assessments.map(a=>`<th title="${esc(a.title)}"><div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span class="gb-th-type">${a.kind==='game'?'Game':esc(a.type||'Assessment')}${a.learnerVisible===false?(a.teacherMarked?' · On record, hidden from learners':' · Saved, awaiting teacher confirmation'):''}</span>${a.kind==='assignment'?`<button type="button" class="gb-review-test" data-assignment-id="${esc(a.id)}">${esc(a.title)}</button>`:`<span>${esc(a.title)}</span>`}${a.kind==='assignment'&&a.type==='assessment'?`<button type="button" class="gb-teacherscope-tasks" data-teacherscope-tasks="${esc(a.id)}" aria-label="Choose TeacherScope tasks for ${esc(a.title)}">TeacherScope tasks</button>`:''}<label class="marks-weight-setting" style="font-size:11px;font-weight:700;color:var(--muted)">Weight <input type="number" class="gb-weight-input" data-assessment-id="${esc(a.id)}" value="${Number(a.weight??1)}" min="0" max="10" step="0.25" style="width:58px;padding:3px 5px;border:1px solid var(--border);border-radius:6px;text-align:center;font:inherit"> ${a.excluded?'<em style="color:#b45309;font-style:normal">excluded</em>':''}</label></div></th>`).join('')}<th>Average</th></tr>`;
       const body=g.rows.map(r=>`<tr data-marks-student="${esc(r.name)}">
         <td class="sticky">${esc(r.name)}</td>
         ${g.assessments.map(a=>{
