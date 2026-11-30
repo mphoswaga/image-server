@@ -7069,7 +7069,7 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
 // All activities (games) that used a specific roster.
 app.post('/api/v1/teacherscope/task-receipts', requireApiAccess, requireScope('results:read'), (req, res) => {
   const clientId = process.env.TEACHERSCOPE_OAUTH_CLIENT_ID?.trim();
-  if (!clientId || req.oauthToken?.clientId !== clientId) {
+  if (!req.apiIsAdmin && (!clientId || req.oauthToken?.clientId !== clientId)) {
     return res.status(403).json({ error: 'TeacherScope connection required.' });
   }
   const { assessments } = req.body || {};
@@ -7083,7 +7083,10 @@ app.post('/api/v1/teacherscope/task-receipts', requireApiAccess, requireScope('r
   for (const entry of assessments) {
     const requested = new Set(entry.questionIds);
     const record = assignments.getAssignment(entry.assessmentId);
-    if (record?.teacherId !== req.oauthTeacherId || record.type !== 'assessment') {
+    const allowed = req.apiIsAdmin
+      ? typeof entry.rosterId === 'string' && Boolean(entry.rosterId) && record?.rosterId === entry.rosterId
+      : record?.teacherId === req.oauthTeacherId;
+    if (!allowed || record?.type !== 'assessment') {
       unmatched += requested.size;
       continue;
     }
