@@ -4267,6 +4267,21 @@ app.put('/api/assignment/:id/manual-marks', requireAuth, (req, res) => {
   res.json({ submission: saveManualSubmission(a, student, grades, previous) });
 });
 
+for (const method of ['get', 'patch']) {
+  app[method]('/api/assignment/:id/teacherscope-tasks', requireAuth, (req, res) => {
+    const record = assignments.getAssignment(req.params.id);
+    if (record?.teacherId !== req.userId || record.type !== 'assessment') {
+      return res.status(404).json({ error: 'Assessment not found.' });
+    }
+    if (method === 'patch') {
+      try { assignments.setTeacherScopeTasks(record, req.body?.questionIds); }
+      catch (error) { return res.status(400).json({ error: error.message }); }
+    }
+    const tasks = record.content.questions.map(({ id, question, marks }) => ({ id, question, marks }));
+    res.json({ tasks, questionIds: record.teacherScopeQuestionIds ?? tasks.map(task => task.id) });
+  });
+}
+
 app.get('/api/assignment/:id/results', requireAuth, (req, res) => {
   const a = assignments.getAssignment(req.params.id);
   if (!a) return res.status(404).json({ error: 'Assignment not found.' });
@@ -6970,6 +6985,7 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
       teacherMarked: !!a.teacherMarked, officialRecordedAt: a.officialRecordedAt || null,
       provisional: false, learnerVisible: !!a.learnerVisible, status: a.status,
       lessonWorkspaceId: a.lessonWorkspaceId || null, unitId: a.unitId || null, unitName: a.unitName || null,
+      teacherScopeQuestionIds: a.teacherScopeQuestionIds,
       objectiveEvidence: a.objectiveEvidence || [], questionEvidence, at: a.at, updatedAt: a.at });
   }
   const practiceCatalog = new Map(practice.listActivities().map(activity => [activity.id, activity]));

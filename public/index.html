@@ -6440,7 +6440,64 @@
     // Shared click handling for grade overrides + release toggle — used by
     // both the fresh-publish panel (#packSection) and the persistent
     // "My assignments" tab, since both render the same results markup.
+    async function chooseTeacherScopeTasks(assessmentId) {
+      const url = '/api/assignment/' + encodeURIComponent(assessmentId) + '/teacherscope-tasks';
+      const response = await fetch(url);
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'Could not load assessment tasks.');
+      const dialog = document.createElement('dialog');
+      dialog.className = 'assessment-cross-class';
+      dialog.setAttribute('aria-label', 'Choose TeacherScope tasks');
+      dialog.innerHTML = `<h3>Choose TeacherScope tasks</h3>
+        <p class="hint">Tick the questions or practical tasks to use in TeacherScope trackers. School marks exports use the complete assessment.</p>
+        <div data-task-list style="display:grid;gap:8px"></div>
+        <p role="status"></p><div class="assessment-cross-actions">
+          <button class="btn ghost" type="button" data-close>Cancel</button>
+          <button class="btn accent" type="button" data-save>Save task selection</button>
+        </div>`;
+      const list = dialog.querySelector('[data-task-list]');
+      for (const [index, task] of data.tasks.entries()) {
+        const label = document.createElement('label');
+        label.style.cssText = 'display:flex;align-items:start;gap:10px;padding:8px';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = task.id;
+        input.checked = data.questionIds.includes(task.id);
+        label.append(input, document.createTextNode(`${index + 1}. ${task.question} (${task.marks} marks)`));
+        list.append(label);
+      }
+      const save = dialog.querySelector('[data-save]');
+      const close = dialog.querySelector('[data-close]');
+      close.onclick = () => dialog.close();
+      dialog.oncancel = event => { if (save.disabled) event.preventDefault(); };
+      dialog.onclose = () => dialog.remove();
+      save.onclick = async () => {
+        const questionIds = [...list.querySelectorAll(':checked')].map(input => input.value);
+        const controls = [...dialog.querySelectorAll('button,input')];
+        controls.forEach(control => { control.disabled = true; });
+        try {
+          const response = await fetch(url, {
+            method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ questionIds })
+          });
+          if (!response.ok) throw Error((await response.json()).error || 'Could not save task selection.');
+          dialog.close();
+          toast(`${questionIds.length} tasks selected for TeacherScope trackers.`, 'ok');
+        } catch (error) { dialog.querySelector('[role="status"]').textContent = error.message; }
+        finally { controls.forEach(control => { control.disabled = false; }); }
+      };
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+
     async function handleAssignmentPanelClick(e){
+      const taskPicker = e.target.closest('[data-teacherscope-tasks]');
+      if (taskPicker) {
+        taskPicker.disabled = true;
+        try { await chooseTeacherScopeTasks(taskPicker.dataset.teacherscopeTasks); }
+        catch (error) { toast(error.message); }
+        finally { taskPicker.disabled = false; }
+        return;
+      }
       const acceptAI=e.target.closest('.accept-all-ai');
       if(acceptAI){const {assignId,wrapId}=acceptAI.dataset;if($(wrapId)?.querySelector('[data-teacher-edited="1"]')){toast('Save your edited marks before accepting all AI suggestions.');return;}acceptAI.disabled=true;
         try{const response=await fetch('/api/assignment/'+encodeURIComponent(assignId)+'/grades/accept-ai',{method:'POST'});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not accept AI marks.');toast(data.updated+' AI marks accepted. Results remain private.','ok');await loadAssignmentResults(assignId,wrapId||'assignSubmissions');}
@@ -6981,6 +7038,7 @@
         across.textContent='Mark across classes';
         tabs.append(across);
       }
+      tabs.insertAdjacentHTML('beforeend', `<button type="button" class="btn ghost" data-teacherscope-tasks="${esc(assignId)}">Choose TeacherScope tasks</button>`);
       wrap.prepend(tabs);
     }
     function renderAssignmentResults(assignId, wrapId, view){
@@ -7016,7 +7074,7 @@
         ${completedDrafts?`<button type="button" class="btn accent submit-completed-drafts" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-count="${completedDrafts}" style="width:auto;padding:8px 12px">Submit ${completedDrafts} completed attempt${completedDrafts===1?'':'s'}</button>`:''}
       </div>`:'';
       const tabBtn=(v,label)=>`<button type="button" class="view-tab-btn" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-view="${v}" style="font-size:12.5px;font-weight:600;padding:6px 14px;border:1px solid ${view===v?'var(--primary)':'var(--border)'};border-radius:8px;background:${view===v?'var(--primary)':'#fff'};color:${view===v?'#fff':'var(--ink)'};cursor:pointer">${label}</button>`;
-      const tabs=`<div style="display:flex;gap:8px;margin-bottom:10px">${tabBtn('student','By student')}${tabBtn('question',dataMarking?'By station':'By question')}</div>`;
+      const tabs=`<div style="display:flex;gap:8px;margin-bottom:10px">${tabBtn('student','By student')}${tabBtn('question',dataMarking?'By station':'By question')}${d.assessmentType?`<button type="button" class="btn ghost assessment-mini" data-teacherscope-tasks="${esc(assignId)}">Choose TeacherScope tasks</button>`:''}</div>`;
       if(!d.submissions||!d.submissions.length){ wrap.innerHTML=liveBar+submitDraftsBar+releaseBar+acceptAIBar+tabs+'<p class="hint" style="margin-top:8px">No students have submitted yet.</p>'; return; }
       const studentSearch=`<div style="margin:10px 0"><label for="student-search-${wrapId}">Search students</label><input id="student-search-${wrapId}" class="assessment-student-search" data-wrap-id="${wrapId}" type="search" placeholder="Student name or ID" value="${esc(wrap.dataset.studentSearch||'')}" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid var(--border);border-radius:8px"><p class="hint assessment-search-status" role="status"></p></div>`;
       const comments=d.teacherMarked&&d.questions.some(q=>['codequest','data-table'].includes(q.kind))?`<p class="hint">Practical evidence is on record. <a href="${esc($('teacherScopeLink').href)}">Open TeacherScope comments</a> and choose this class in the connected evidence workflow.</p>`:'';

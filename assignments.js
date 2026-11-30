@@ -468,6 +468,15 @@ function publishedAssessmentGenerationContext({ assessmentId, teacherId, lessonP
   };
 }
 
+function setTeacherScopeTasks(record, questionIds) {
+  if (!Array.isArray(questionIds) || new Set(questionIds).size !== questionIds.length ||
+      questionIds.some(id => !record.content.questions.some(question => question.id === id))) {
+    throw new Error('Choose tasks from this assessment.');
+  }
+  record.teacherScopeQuestionIds = questionIds;
+  writeJsonAtomic(recPath(record.id), record);
+}
+
 function updateAssignmentCutoff(id, cutoffAt) {
   const rec = getAssignment(id);
   if (!rec) return null;
@@ -1402,7 +1411,7 @@ function renameAssessmentStudent(teacherId, rosterId, studentId, name) {
 }
 
 module.exports = {
-  setSchoolSystemCaptured,
+  setSchoolSystemCaptured, setTeacherScopeTasks,
   isAbsent, setAttendance, addAssessmentLearners,
   enableQuizAssessmentControls, legacyContentEditable, updateLegacyContent, createAssignment, createAssessment, copyAssessmentToRoster, normalizeAssessment, getAssignment, updateAssignmentCutoff, updateAssessmentRoster, updateAssessmentContent, assessmentContentEditable, getRoomCode,
   publishedAssessmentGenerationContext, currentLessonWindow, lessonEligible, manageLesson, setLessonTask, checkLessonAccess,

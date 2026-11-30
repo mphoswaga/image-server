@@ -701,6 +701,7 @@ function assignmentProgressRows(teacherId, { includePending = false } = {}) {
         learnerVisible: assignments.isReleased(record),
         status: result ? (finalised || assignments.isReleased(record) ? 'released' : 'marked')
           : !onRecord ? 'awaiting-teacher-confirmation' : 'awaiting-marking',
+        teacherScopeQuestionIds: record.teacherScopeQuestionIds,
         objectiveEvidence,
         questionEvidence,
         mode: a.type === 'homework' ? 'homework' : 'classwork', activityId: `assignment:${a.id}`,
