@@ -473,7 +473,20 @@ function setTeacherScopeTasks(record, questionIds) {
       questionIds.some(id => !record.content.questions.some(question => question.id === id))) {
     throw new Error('Choose tasks from this assessment.');
   }
-  record.teacherScopeQuestionIds = questionIds;
+  const saved = new Set(record.teacherScopeSyncedQuestionIds || []);
+  record.teacherScopeQuestionIds = record.content.questions.map(question => question.id)
+    .filter(id => saved.has(id) || questionIds.includes(id));
+  writeJsonAtomic(recPath(record.id), record);
+}
+
+function acknowledgeTeacherScopeTasks(record, questionIds) {
+  const received = new Set([...(record.teacherScopeSyncedQuestionIds || []), ...questionIds]);
+  const ids = record.content.questions.map(question => question.id).filter(id => received.has(id));
+  if (JSON.stringify(ids) === JSON.stringify(record.teacherScopeSyncedQuestionIds || [])) return;
+  record.teacherScopeSyncedQuestionIds = ids;
+  if (Array.isArray(record.teacherScopeQuestionIds)) {
+    record.teacherScopeQuestionIds = [...new Set([...record.teacherScopeQuestionIds, ...ids])];
+  }
   writeJsonAtomic(recPath(record.id), record);
 }
 
@@ -1411,7 +1424,7 @@ function renameAssessmentStudent(teacherId, rosterId, studentId, name) {
 }
 
 module.exports = {
-  setSchoolSystemCaptured, setTeacherScopeTasks,
+  setSchoolSystemCaptured, setTeacherScopeTasks, acknowledgeTeacherScopeTasks,
   isAbsent, setAttendance, addAssessmentLearners,
   enableQuizAssessmentControls, legacyContentEditable, updateLegacyContent, createAssignment, createAssessment, copyAssessmentToRoster, normalizeAssessment, getAssignment, updateAssignmentCutoff, updateAssessmentRoster, updateAssessmentContent, assessmentContentEditable, getRoomCode,
   publishedAssessmentGenerationContext, currentLessonWindow, lessonEligible, manageLesson, setLessonTask, checkLessonAccess,

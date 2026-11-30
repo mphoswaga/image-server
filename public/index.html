@@ -6463,8 +6463,16 @@
         const input = document.createElement('input');
         input.type = 'checkbox';
         input.value = task.id;
-        input.checked = data.questionIds.includes(task.id);
+        const alreadyInTeacherScope = (data.syncedQuestionIds || []).includes(task.id);
+        input.checked = alreadyInTeacherScope || data.questionIds.includes(task.id);
+        input.disabled = alreadyInTeacherScope;
         label.append(input, document.createTextNode(`${index + 1}. ${task.question} (${task.marks} marks)`));
+        if (alreadyInTeacherScope) {
+          const status = document.createElement('strong');
+          status.textContent = 'Already in TeacherScope';
+          status.style.cssText = 'margin-left:auto;color:var(--primary);font-size:12px';
+          label.append(status);
+        }
         list.append(label);
       }
       const save = dialog.querySelector('[data-save]');
@@ -6474,7 +6482,7 @@
       dialog.onclose = () => dialog.remove();
       save.onclick = async () => {
         const questionIds = [...list.querySelectorAll(':checked')].map(input => input.value);
-        const controls = [...dialog.querySelectorAll('button,input')];
+        const controls = [...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled)')];
         controls.forEach(control => { control.disabled = true; });
         try {
           const response = await fetch(url, {

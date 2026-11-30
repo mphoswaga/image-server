@@ -4278,7 +4278,7 @@ for (const method of ['get', 'patch']) {
       catch (error) { return res.status(400).json({ error: error.message }); }
     }
     const tasks = record.content.questions.map(({ id, question, marks }) => ({ id, question, marks }));
-    res.json({ tasks, questionIds: record.teacherScopeQuestionIds ?? tasks.map(task => task.id) });
+    res.json({ tasks, questionIds: record.teacherScopeQuestionIds ?? tasks.map(task => task.id), syncedQuestionIds: record.teacherScopeSyncedQuestionIds || [] });
   });
 }
 
@@ -7067,6 +7067,25 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
 });
 
 // All activities (games) that used a specific roster.
+app.post('/api/v1/teacherscope/task-receipts', requireApiAccess, requireScope('results:read'), (req, res) => {
+  const clientId = process.env.TEACHERSCOPE_OAUTH_CLIENT_ID?.trim();
+  if (!clientId || req.oauthToken?.clientId !== clientId) {
+    return res.status(403).json({ error: 'TeacherScope connection required.' });
+  }
+  const { assessments } = req.body || {};
+  if (!Array.isArray(assessments) || assessments.length > 100 || assessments.some(entry =>
+    typeof entry?.assessmentId !== 'string' || !/^[a-f0-9]{8}$/i.test(entry.assessmentId) || !Array.isArray(entry.questionIds) ||
+    entry.questionIds.length > 300 || entry.questionIds.some(id => typeof id !== 'string'))) {
+    return res.status(400).json({ error: 'Invalid assessment task receipts.' });
+  }
+  for (const entry of assessments) {
+    const record = assignments.getAssignment(entry.assessmentId);
+    if (record?.teacherId !== req.oauthTeacherId || record.type !== 'assessment') continue;
+    assignments.acknowledgeTeacherScopeTasks(record, entry.questionIds);
+  }
+  res.json({ ok: true });
+});
+
 app.get('/api/v1/roster/:id/activities', requireApiAccess, requireScope('results:read'), (req, res) => {
   let foundRoster = null, foundTeacherId = null;
   const teacherIds = req.oauthTeacherId ? [req.oauthTeacherId] : listAllUserIds();
