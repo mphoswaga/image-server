@@ -151,7 +151,7 @@ window.ColonyDuelView = class {
     document.body.classList.add("colony-duel-mode");
     document.body.classList.toggle(
       "colony-duel-raid",
-      !!d.raid && s.phase !== "paused",
+      !!d.raid && s.phase === "duelRaid",
     );
     this.configure(enabled, volume);
     const me = s.me,
@@ -167,7 +167,7 @@ window.ColonyDuelView = class {
       share = a + b ? (a / (a + b)) * 100 : 50;
     this.el("[data-a]").style.width = share + "%";
     this.el("[data-b]").style.width = 100 - share + "%";
-    this.el("[data-status]").textContent = d.raid
+    this.el("[data-status]").textContent = d.raid && ["duelRaid", "paused"].includes(s.phase)
       ? d.raid.event.attackerName +
         " raids " +
         d.raid.event.targetName +
@@ -247,7 +247,10 @@ window.ColonyDuelView = class {
             .join("   •   ")
         : "";
     }
-    const show = ["intro", "results"].includes(d.stage) && s.phase !== "ended";
+    const show = this.host
+      ? ["intro", "results"].includes(d.stage) && s.phase !== "ended"
+      : s.phase === "duelIntro" || s.phase === "duelResults" ||
+        (s.phase === "paused" && ["intro", "results"].includes(d.stage));
     this.announcement.hidden = !show;
     this.announcement.classList.toggle("duel-versus",d.stage === "intro");
     if (show) {

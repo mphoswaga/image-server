@@ -472,7 +472,7 @@ function createColonyQuestMultiplayer({
           send(ws, { type: 'pong' });
           return;
         }
-        if (!['answer', 'upgrade', 'watch', 'skipStory'].includes(message.type)) return;
+        if (!['answer', 'upgrade', 'watch', 'skipStory', 'syncState'].includes(message.type)) return;
         if (!ws.commandWindow || receivedAt - ws.commandWindow > 1000) {
           ws.commandWindow = receivedAt;
           ws.commandCount = 0;
@@ -486,6 +486,16 @@ function createColonyQuestMultiplayer({
             m = getMatch(ws.key, ws.gameId);
           if (!g || !m || (!ws.identity.preview && !eligible(g, m, ws.identity)))
             throw Error('Your access to this room has changed.');
+          if (message.type === 'syncState') {
+            // Wait for in-flight answers to commit before returning their state.
+            await enqueue(ws.key, () => {
+              if (!ws.replaced && m.state.id === message.matchId &&
+                  (ws.identity.preview || eligible(g, m, ws.identity))) {
+                send(ws, { type: 'state', state: m.snapshot(ws.playerId, false, Date.now(), null, ws.watchId) });
+              }
+            });
+            return;
+          }
           if(message.type === 'watch') {
             const player=m.player(ws.playerId);
             if(ws.replaced || message.matchId !== m.state.id || m.state.pacing !== 'individual' || player?.phase !== 'spectating')

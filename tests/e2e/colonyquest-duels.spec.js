@@ -128,6 +128,17 @@ test("two learner devices see live rival colonies, independent answers and one s
           .evaluate((el) => el.getBoundingClientRect().bottom),
       ).toBeLessThanOrEqual(768);
 
+    // The learner can receive the next question while pair presentation data
+    // still describes the previous cinematic. The question must win hit testing.
+    const late = m.snapshot(a.id, false, Date.now());
+    late.duel.stage = "results";
+    late.duel.raid = {startedAt:Date.now(), until:Date.now()+4000,
+      event:{attacker:a.id, target:b.id, attackerName:a.name, targetName:b.name}};
+    late.duel.points = 77;
+    peers.find(peer => peer.id === a.id).ws.send(JSON.stringify({type:"state", state:late}));
+    await expect(pa.locator("[data-status]")).toContainText("77 vs");
+    await expect(pa.locator(".colony-duel-announcement")).toBeHidden();
+    await expect(pa.locator("#decision")).toBeVisible();
     await pa.bringToFront();
     await pa.locator('#choices [data-choice="0"]').click();
     await expect(pa.locator("#question")).toHaveText(
@@ -168,9 +179,13 @@ test("two learner devices see live rival colonies, independent answers and one s
       .poll(() => !m.state.duels.pairs[0].raid, { timeout: 10000 })
       .toBe(true);
     expect(a.round).toBe(1);
-    expect(b.round).toBe(1);
+    await expect.poll(() => b.round).toBe(1);
     expect(a.answers.length).toBe(1);
     expect(b.answers.length).toBe(1);
+    for (const page of [pa, pb]) {
+      await expect(page.locator(".raid-story")).toBeHidden();
+      await expect(page.locator("#choices [data-choice]").first()).toBeVisible();
+    }
   } finally {
     clearInterval(timer);
     for (const ctx of contexts) await ctx.close();
@@ -265,7 +280,7 @@ test("teacher can skip the opening story straight into the duel announcement", a
   expect(m.state.story).toBeNull();
 });
 
-test("every learner and teacher receives all duel winners before the next match", async ({
+test("the results presentation shows all pair winners on learner and teacher screens", async ({
   page,
 }) => {
   const m = new ColonyMatch(game, {
@@ -286,6 +301,8 @@ test("every learner and teacher receives all duel winners before the next match"
     m.player(pair.ids[0]).colony.food = 90 + i;
   });
   m.tick(Date.now());
+  m.state.duels.stage = "results";
+  m.state.duels.stageUntil = Date.now() + 5000;
   const results = m.state.duels.history.at(-1).results;
   expect(results.length).toBe(2);
   const learner = m.active()[0];

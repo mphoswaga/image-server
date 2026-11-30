@@ -1244,3 +1244,13 @@ h2 {
  .colony-duel-mode #learner .colony-stage{height:300px;min-height:300px}
  .colony-duel-raid #learner .colony-stage{height:clamp(260px,45dvh,360px);min-height:260px}
 }
+
+/* A learner's current question takes priority over late pair animations. */
+.duel-decision-active .raid-story,
+.duel-decision-active .colony-duel-announcement { display: none !important; }
+.duel-decision-active #learner #decision {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  visibility: visible;
+}

@@ -74,6 +74,7 @@ test("duel transitions continue immediately and preserve saved results",()=>{
  const {m,a,b}=room();const deadline=m.state.duels.deadline;
  m.pause(6000);m.resume(16000);assert.equal(m.state.duels.deadline,deadline+10000);
  m.tick(m.state.duels.deadline);
+ assert.equal(m.state.duels.stage,'intro');m.tick(m.state.duels.stageUntil);
  assert.equal(m.state.duels.stage,'playing');assert.equal(m.state.duels.round,2);
  assert.equal(m.state.duels.history.length,1);assert.equal(a.phase,'answer');
  const restored=new ColonyMatch(game,{state:structuredClone(m.state)});
@@ -131,12 +132,14 @@ test("a rival disconnecting during a raid does not block question eleven", () =>
 test("duel expiry starts the next opponent round without waiting",()=>{
  const {m,a,b}=room();m.answer(a.id,0,0,5100);m.upgrade(a.id,0,'food',null,5200);m.tick(10000);
  m.tick(m.state.duels.deadline);
+ assert.equal(m.state.duels.stage,'intro');m.tick(m.state.duels.stageUntil);
  assert.equal(m.state.duels.stage,'playing');assert.equal(m.state.duels.round,2);
  assert.equal(a.answers.length,1);assert.equal(a.phase,'answer');assert.equal(b.phase,'answer');
 });
 
 test("removing a rival re-pairs the active learner without a wait",()=>{
  const {m,a,b}=room();b.removed=true;m.tick(6000);
+ assert.equal(a.phase,'duelIntro');m.tick(m.state.duels.stageUntil);
  assert.equal(a.phase,'answer');assert.equal(m.state.duels.stage,'playing');
 });
 
@@ -165,7 +168,7 @@ test("odd class gets one labelled computer rival and manual finish scores only o
 test("teacher can skip the story directly into active duels",()=>{
  const m=new ColonyMatch(game,{duels:true,storyEnabled:true,now:0});
  const a=m.join({studentId:'a',name:'A'},0);m.join({studentId:'b',name:'B'},0);
- m.start(0);m.skipStory(100);assert.equal(m.state.duels.stage,'playing');assert.equal(a.phase,'answer');
+ m.start(0);m.skipStory(100);assert.equal(m.state.duels.stage,'intro');m.tick(5100);assert.equal(m.state.duels.stage,'playing');assert.equal(a.phase,'answer');
 });
 
 test("game timer expiry keeps students active until every learner completes questions",()=>{

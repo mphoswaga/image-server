@@ -27,6 +27,7 @@
     stopped = false,
     retries = 0,
     lastReceived = Date.now(),
+    lastDuelState = 0,
     lastBeep = '',
     actionCue = null,
     watchingId = null,duelView=null;
@@ -243,7 +244,11 @@
     const prior = state;
     state = next;
     offset = next.serverNow - Date.now();
-    if (!host) renderLearner();
+    if (!host) {
+      document.body.classList.toggle('duel-decision-active',
+        Boolean(next.duel) && ['answer', 'upgrade', 'reveal'].includes(next.phase));
+      renderLearner();
+    }
     present('raid story', () => raidStory?.sync(next), hideRaidStory);
     present('duel view', () => {
       if(next.duel){duelView ||= new ColonyDuelView(host);duelView.sync(next,sound,Number($('musicVolume').value)/100);}else duelView?.hide();
@@ -587,9 +592,11 @@
         openingSocket.send(JSON.stringify({ type: 'auth', token: ticket.token }));
       };
       socket.onmessage = (event) => {
+        if (socket !== openingSocket) return;
         lastReceived = Date.now();
         const msg = JSON.parse(event.data);
         if (msg.type === 'state') {
+          lastDuelState = Date.now();
           const wasOffline = document.body.classList.contains('offline');
           document.body.classList.remove('offline');
           $('connection').textContent = msg.state.preview ? (msg.state.duel?'Practice duel vs computer':'Practice vs 10 computer colonies') : msg.state.solo ? 'You vs Computer colony' : 'Connected';
@@ -885,7 +892,9 @@
     connect();
     setInterval(() => {
       if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: 'ping' }));
+        const staleDuel = state?.duel && state.phase !== 'ended'
+          && Date.now() - lastDuelState > 6000;
+        socket.send(JSON.stringify(staleDuel ? { type: 'syncState', matchId: state.id } : { type: 'ping' }));
         // Retry the same idempotent choice if its acknowledgement was lost.
         if (pending && Date.now() - pending.sentAt >= 5000) {
           pending.sentAt = Date.now();

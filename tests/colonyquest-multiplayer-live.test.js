@@ -487,3 +487,23 @@ test('thirty paired-duel learners can answer together with durable acknowledgeme
  assert.equal(m.state.duels.pairs.length,15);assert.ok(m.active().every(p=>p.answers.length===1&&p.answers[0].correct));
  const saved=JSON.parse(fs.readFileSync(path.join(temp,'colonyquest-multiplayer',f.game.id+'.'+m.state.id+'.json'),'utf8'));assert.ok(saved.players.every(p=>p.answers.length===1));
 });
+
+test("a duel learner can request the current question without restarting the room", async t => {
+  const f = await fixture(t, "duel-state-refresh", {individual:true});
+  const m = await f.live.openMatch(f.game, {rosterIds:["classA"], duels:true});
+  const [learner, rival] = await Promise.all([f.join("S0"), f.join("S1")]);
+  await until(() => learner.states.length && rival.states.length);
+  await f.live.mutate(f.game.id, match => {
+    match.state.storyVersion = 0;
+    match.start(Date.now() - 5001);
+    match.tick(Date.now());
+  });
+  await until(() => learner.states.at(-1)?.phase === "answer");
+  const previous = learner.states.at(-1);
+  learner.send(JSON.stringify({type:"syncState", matchId:m.state.id}));
+  await until(() => learner.states.at(-1) !== previous, 800);
+  const current = learner.states.at(-1);
+  assert.equal(current.me.id, previous.me.id);
+  assert.equal(current.deadline, previous.deadline);
+  assert.deepEqual(current.question, previous.question);
+});
