@@ -7078,12 +7078,21 @@ app.post('/api/v1/teacherscope/task-receipts', requireApiAccess, requireScope('r
     entry.questionIds.length > 300 || entry.questionIds.some(id => typeof id !== 'string'))) {
     return res.status(400).json({ error: 'Invalid assessment task receipts.' });
   }
+  let confirmed = 0;
+  let unmatched = 0;
   for (const entry of assessments) {
+    const requested = new Set(entry.questionIds);
     const record = assignments.getAssignment(entry.assessmentId);
-    if (record?.teacherId !== req.oauthTeacherId || record.type !== 'assessment') continue;
+    if (record?.teacherId !== req.oauthTeacherId || record.type !== 'assessment') {
+      unmatched += requested.size;
+      continue;
+    }
+    const matches = record.content.questions.filter(question => requested.has(question.id)).length;
+    confirmed += matches;
+    unmatched += requested.size - matches;
     assignments.acknowledgeTeacherScopeTasks(record, entry.questionIds);
   }
-  res.json({ ok: true });
+  res.json({ ok: true, confirmed, unmatched });
 });
 
 app.get('/api/v1/roster/:id/activities', requireApiAccess, requireScope('results:read'), (req, res) => {
