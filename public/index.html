@@ -6677,6 +6677,7 @@
     });
 
     document.addEventListener('input',e=>{
+      if(e.target.matches('.grade-marks-input,.grade-rationale-input,.answer-mark-input'))e.target.dataset.teacherEdited='1';
       const search=e.target.closest('.assessment-student-search');
       if(search){const wrap=$(search.dataset.wrapId);wrap.dataset.studentSearch=search.value;filterAssessmentStudents(wrap);}
       const input=e.target.closest('.bulk-grade-mark');
@@ -6731,39 +6732,47 @@
       poller.timer=setTimeout(tick,ASSIGNMENT_RESULTS_POLL_MS);
     }
 
+    function assignmentEditorFields(wrap){
+      const fields=new Map();
+      wrap.querySelectorAll('.grade-row').forEach(row=>{
+        const save=row.querySelector('.grade-override-btn');
+        if(save){
+          const key=save.dataset.studentId+'\u001f'+save.dataset.questionId;
+          for(const [kind,selector] of [['marks','.grade-marks-input'],['rationale','.grade-rationale-input']]){
+            const field=row.querySelector(selector);
+            if(field)fields.set(key+'\u001f'+kind,field);
+          }
+        }
+        row.querySelectorAll('.answer-mark-control').forEach(control=>{
+          const button=control.querySelector('.answer-grade-btn');
+          const field=control.querySelector('input');
+          if(button&&field)fields.set(button.dataset.studentId+'\u001f'+button.dataset.questionId+'\u001ffield:'+button.dataset.fieldIndex,field);
+        });
+      });
+      return fields;
+    }
+
     function captureAssignmentEditorState(wrap){
       const values=new Map();
-      wrap.querySelectorAll('.grade-row').forEach(row=>{
-        const save=row.querySelector('.grade-override-btn'); if(!save)return;
-        const key=`${save.dataset.studentId}\u001f${save.dataset.questionId}`;
-        const marks=row.querySelector('.grade-marks-input'),rationale=row.querySelector('.grade-rationale-input');
-        if(marks&&marks.dataset.teacherEdited==='1')values.set(key+'\u001fmarks',marks.value);
-        if(rationale&&rationale.dataset.teacherEdited==='1')values.set(key+'\u001frationale',rationale.value);
-      });
-      const active=document.activeElement;
       let focus=null;
-      if(active&&wrap.contains(active)&&active.matches('.grade-marks-input,.grade-rationale-input')){
-        const save=active.closest('.grade-row')?.querySelector('.grade-override-btn');
-        if(save)focus={key:`${save.dataset.studentId}\u001f${save.dataset.questionId}`,kind:active.classList.contains('grade-marks-input')?'marks':'rationale',start:active.selectionStart,end:active.selectionEnd};
+      for(const [key,field] of assignmentEditorFields(wrap)){
+        if(field.dataset.teacherEdited==='1')values.set(key,field.value);
+        if(field===document.activeElement)focus={key,start:field.selectionStart,end:field.selectionEnd};
       }
       return {values,focus};
     }
 
     function restoreAssignmentEditorState(wrap,state){
       if(!state)return;
-      let focusField=null;
-      wrap.querySelectorAll('.grade-row').forEach(row=>{
-        const save=row.querySelector('.grade-override-btn'); if(!save)return;
-        const key=`${save.dataset.studentId}\u001f${save.dataset.questionId}`;
-        [['marks','.grade-marks-input'],['rationale','.grade-rationale-input']].forEach(([kind,selector])=>{
-          const field=row.querySelector(selector),saved=state.values.get(key+'\u001f'+kind);
-          if(field&&saved!==undefined){field.value=saved;field.dataset.teacherEdited='1';}
-          if(field&&state.focus&&state.focus.key===key&&state.focus.kind===kind)focusField=field;
-        });
-      });
-      if(focusField){
-        focusField.focus({preventScroll:true});
-        if(Number.isInteger(state.focus.start)&&typeof focusField.setSelectionRange==='function')focusField.setSelectionRange(state.focus.start,state.focus.end);
+      for(const [key,field] of assignmentEditorFields(wrap)){
+        if(state.values.has(key)){
+          field.value=state.values.get(key);
+          field.dataset.teacherEdited='1';
+        }
+        if(state.focus?.key===key){
+          field.focus({preventScroll:true});
+          if(Number.isInteger(state.focus.start)&&typeof field.setSelectionRange==='function')field.setSelectionRange(state.focus.start,state.focus.end);
+        }
       }
     }
 
@@ -6783,7 +6792,7 @@
         const criterion=criteria[index], answer=answers?.[index];
         const points=criterion?.awarded;
         return `<tr><th scope="row">${esc(input.label)}</th><td>${esc(answer??'No response')}</td><td><div class="answer-mark-control">
-          <label><input aria-label="Mark for ${esc(input.label)}" type="number" min="0" max="${input.marks}" step="1" value="${Number.isFinite(points)?points:''}" required> / ${input.marks}</label>
+          <label><input class="answer-mark-input" aria-label="Mark for ${esc(input.label)}" type="number" min="0" max="${input.marks}" step="1" value="${Number.isFinite(points)?points:''}" required> / ${input.marks}</label>
           <div><button type="button" class="answer-grade-btn" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-student-id="${esc(student.studentId)}" data-question-id="${esc(q.id)}" data-field-index="${index}">Save answer mark</button>
           <button type="button" class="answer-grade-btn" data-apply-all="true" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-student-id="${esc(student.studentId)}" data-question-id="${esc(q.id)}" data-field-index="${index}">Apply to all students and all grades</button></div>
         </div></td></tr>`;
@@ -7200,7 +7209,7 @@
         if(!document.body.contains(wrap))return d;
         // A background update should leave the bulk editor and its selection intact.
         const active=document.activeElement;
-        if(silent&&(d.delivery?.mode==='manual'||wrap.contains(active)&&active.matches('.bulk-grade-mark')))return d;
+        if(silent&&(wrap.querySelector('.answer-grade-btn:disabled')||d.delivery?.mode==='manual'||wrap.contains(active)&&active.matches('.bulk-grade-mark,.grade-marks-input,.grade-rationale-input,.answer-mark-input')))return d;
         const editorState=silent?captureAssignmentEditorState(wrap):null;
         renderAssignmentResults(assignId,wrapId,view||wrap.dataset.view||(isDataMarking(d)?'question':'student'));
         if(silent)restoreAssignmentEditorState(wrap,editorState);
@@ -9956,9 +9965,6 @@
         await openExistingAssessmentEditor(data.assessmentId);
       }catch(err){toast(err.message);button.disabled=false;button.textContent=original;}
     }
-    $('assignmentsList').addEventListener('input',e=>{
-      if(e.target.matches('.grade-marks-input,.grade-rationale-input'))e.target.dataset.teacherEdited='1';
-    });
     function fmtDate(iso){if(!iso)return'';const d=new Date(iso);return d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});}
     function fmtDateTime(iso){if(!iso)return'';const d=new Date(iso);return d.toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}
     function gameLive(cutoffAt){return!cutoffAt||new Date(cutoffAt)>new Date();}
