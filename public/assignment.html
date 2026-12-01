@@ -31,6 +31,17 @@
     .spinner { display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; margin-right:8px; vertical-align:-2px; }
     @keyframes spin { to { transform:rotate(360deg); } }
     .result-score { font-size:38px; font-weight:800; color:var(--primary); }
+    .scratch-finish { margin-bottom:20px; border-radius:24px; overflow:hidden; background:white; border:1px solid #d4ceec; box-shadow:0 8px 26px #35216519; }
+    .scratch-hero { position:relative; padding:clamp(22px,5vw,42px); background:linear-gradient(125deg,#442180,#6134a4 70%,#593299); color:white; }
+    .scratch-hero img { display:block; width:clamp(110px,24vw,150px); margin:18px 0 12px; }
+    .scratch-saved { display:inline-flex; align-items:center; gap:8px; font-size:1rem; font-weight:700; color:#ccffe6; }
+    .scratch-hero h1 { margin:0; max-width:19ch; font-size:clamp(32px,6vw,52px); line-height:1.08; letter-spacing:-.035em; }
+    .scratch-steps { list-style:none; padding:clamp(20px,4vw,32px); display:grid; gap:14px; }
+    .scratch-steps li,.scratch-quiet { display:flex; align-items:center; gap:14px; font-size:clamp(18px,3vw,24px); line-height:1.35; }
+    .scratch-icon { display:grid; flex:0 0 46px; height:46px; place-items:center; background:#e4f1ff; color:#195b91; border-radius:13px; font-size:26px; }
+    .scratch-steps li:nth-child(2) .scratch-icon { background:#fff1cc; }
+    .scratch-window { width:20px; height:20px; background:linear-gradient(to right,transparent 45%,#e4f1ff 45% 55%,transparent 55%),linear-gradient(to bottom,transparent 45%,#e4f1ff 45% 55%,transparent 55%),#1769a6; }
+    .scratch-quiet { background:#e0f7ed; color:#164d3d; padding:18px clamp(20px,4vw,32px); font-weight:650; }
     .result-grade { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; padding:14px 0; border-top:1px solid var(--border); }
     .result-grade:first-of-type { border-top:none; }
     .verdict { font-size:12.5px; font-weight:700; border-radius:20px; padding:3px 10px; white-space:nowrap; }
@@ -117,6 +128,18 @@
     </div>
 
     <div id="results" style="display:none">
+      <section id="scratchFinish" class="scratch-finish" aria-labelledby="scratchNext" hidden>
+        <div class="scratch-hero">
+          <span class="scratch-saved"><span aria-hidden="true">✓</span> Project submitted!</span>
+          <img src="/assets/scratch/scratch-logo.svg" alt="Scratch" width="150" height="56" />
+          <h1 id="scratchNext" tabindex="-1">Open Scratch to practice</h1>
+        </div>
+        <ol class="scratch-steps">
+          <li><span class="scratch-icon" aria-hidden="true"><span class="scratch-window"></span></span><span>Press the <strong>Windows key</strong> on your keyboard.</span></li>
+          <li><span class="scratch-icon" aria-hidden="true">⌨</span><span>Type <strong>Scratch</strong>, then press <strong>Enter</strong>.</span></li>
+        </ol>
+        <p class="scratch-quiet"><span aria-hidden="true">🤫</span> Practice quietly while your classmates finish their projects.</p>
+      </section>
       <div class="card center" id="scoreWrap">
         <div class="result-score"><span id="scoreVal"></span></div>
         <p class="sub">out of <span id="scoreMax"></span> marks</p>
@@ -163,6 +186,7 @@
     const draftKeyBase = 'lessonscope_assignment_draft_' + assignmentId;
     let draftKey = null;
     let assignmentType = '';
+    let showScratchAfterProject = false;
     let delivery = { mode: 'self-paced', phase: 'open' };
     let liveStateKey = '';
     let serverDraftTimer = null;
@@ -571,7 +595,13 @@
           ${g ? `<div style="text-align:right;flex-shrink:0"><span class="verdict ${esc(g.verdict || '')}">${g.marksAwarded}/${q.marks}</span></div>` : ''}
         </div>`;
       }).join('');
+      const firstScratchReveal = showScratchAfterProject && $('scratchFinish').hidden;
+      $('scratchFinish').hidden = !showScratchAfterProject;
       $('results').style.display = 'block';
+      if (firstScratchReveal) {
+        $('scratchNext').focus({preventScroll:true});
+        $('scratchFinish').scrollIntoView({block:'start'});
+      }
     }
 
     function showLiveStatus(title, text) {
@@ -667,6 +697,8 @@
         $('title').textContent = meta.title || 'Assignment';
         $('instructions').textContent = DataStation.instructions(meta.instructions);
         assignmentType = meta.type || '';
+        showScratchAfterProject = meta.assessmentType === 'project' &&
+          /^(?:(?:grade|year)\s*)?2(?:\s*[a-z]\d*)?$/i.test(String(meta.grade || '').trim());
         draftKey = meta.draftScope ? `${draftKeyBase}_${meta.draftScope}` : null;
         replaceAnswers({});
         liveStateKey = '';
@@ -910,7 +942,7 @@
         if (!r.ok && !(schoolFair && d.code === 'assessment_already_submitted')) throw new Error(d.error);
         clearDraft();
         if (recoveryKey) { try { sessionStorage.removeItem(recoveryKey); } catch {} }
-        if (schoolFair) { location.href = codeQuestPlay; return; }
+        if (schoolFair && !showScratchAfterProject) { location.href = codeQuestPlay; return; }
         if (lessonTask) { await init(); return; }
         renderResults(d, answers);
       } catch (err) {
