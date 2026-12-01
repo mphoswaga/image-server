@@ -63,13 +63,13 @@ window.StationTutorial = (() => {
       }
     });
   }
-  function attach(root, {path, sample, key, title}) {
+  function attach(root, {path, sample, key, title, manual}) {
     const replay = make('button','station-replay');
     replay.type = 'button';
     const robot = make('img');
     robot.src = '/assets/practice/byte/byte-giving-instructions.png';
     robot.alt = '';
-    replay.append(robot, make('span', '', 'Click me to watch the video again'));
+    replay.append(robot, make('span', '', manual ? 'Watch example' : 'Click me to watch the video again'));
     root.prepend(replay);
     function open(replaying = false) {
       show(root, {path, sample, title}, () => {
@@ -81,6 +81,7 @@ window.StationTutorial = (() => {
     }
     replay.onclick = () => open(true);
     tutorials.set(root, force => {
+      if (manual) return;
       let seen = dismissed.has(key);
       try { seen ||= sessionStorage.getItem(key) === '1'; } catch {}
       if (force || !seen) open();

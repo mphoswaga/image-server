@@ -757,7 +757,8 @@
     let answers = {};
     try { answers = JSON.parse(sessionStorage.getItem(key)) || {}; } catch {}
     const panel = $('learnerPreview');
-    panel.replaceChildren(element('h2', 'Learner preview'), element('p', DataStation.instructions(assessment.instructions)));
+    panel.classList.toggle('fair-exam', schoolFair);
+    panel.replaceChildren(element('h2', 'Learner preview'), element('p', DataStation.instructions(assessment.instructions, schoolFair)));
     const deck = element('div');
     const pages = [];
     let goToTask;
@@ -789,6 +790,8 @@
         sessionStorage.setItem(key,JSON.stringify(answers));
         status.textContent = 'Preview autosaved in this tab.';
       } catch { status.textContent = 'Keep this tab open. Browser storage is unavailable.'; }
+      const saveLabel = deck.querySelector('.exam-save');
+      if (saveLabel) saveLabel.textContent = status.textContent;
     };
     mark.onclick = async () => {
       if (schoolFair) {
@@ -842,14 +845,15 @@
           if (next < pages.length) goToTask(next);
           else mark.focus();
         });
-        else DataStation.mount(root, { source: [], ...(previewTables?.[task.id] || activity), requireEveryAnswer: schoolFair }, answers[task.id], value => save(task.id,value), {key: key + ':' + task.id, title:section.title, directions:section.instructions, prompt:task.prompt, marks:task.marks});
+        else DataStation.mount(root, { source: [], ...(previewTables?.[task.id] || activity), requireEveryAnswer: schoolFair }, answers[task.id], value => save(task.id,value), {exam: schoolFair, key: key + ':' + task.id, title:section.title, directions:section.instructions, prompt:task.prompt, marks:task.marks});
       }
     }
     const codePages = assessment.questions.map(q => q.kind === 'codequest');
     const stationNames = assessment.questions.every(q => q.kind === 'data-table')
       ? assessment.questions.map(q => q.sectionTitle || q.question) : [];
     goToTask = practicalTaskPager(deck,pages,{index},dataPreview ? atEnd => { teacherTools.open = reviewing || atEnd; } : undefined,
-      codePages, stationNames, schoolFair ? stationAnswered : null);
+      codePages, stationNames, schoolFair ? stationAnswered : null,
+      schoolFair ? {total: pages.length, save: status, review: () => mark.click()} : null);
     panel.hidden = false;
     panel.scrollIntoView();
   }); }

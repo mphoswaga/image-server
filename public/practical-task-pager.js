@@ -1,5 +1,5 @@
-window.practicalTaskPager = (root, panels, view = {}, onPageChange, codePages = [], stationNames = [], gate = null) => {
-  if (panels.length < 2) {
+window.practicalTaskPager = (root, panels, view = {}, onPageChange, codePages = [], stationNames = [], gate = null, exam = null) => {
+  if (panels.length < 2 && !exam) {
     if (stationNames.length) window.StationTutorial?.activate(panels[0]);
     return;
   }
@@ -53,6 +53,16 @@ window.practicalTaskPager = (root, panels, view = {}, onPageChange, codePages = 
     nudge.setAttribute('role', 'status');
     root.append(nudge);
   }
+  let progress;
+  if (exam) {
+    footer.classList.add('exam-toolbar');
+    const save = document.createElement('span');
+    save.className = 'exam-save';
+    save.textContent = exam.save.textContent;
+    progress = document.createElement('span');
+    progress.className = 'exam-count';
+    footer.prepend(save, progress);
+  }
   root.append(footer);
   root.prepend(nav);
   function show(replayTutorial = false) {
@@ -66,8 +76,8 @@ window.practicalTaskPager = (root, panels, view = {}, onPageChange, codePages = 
     status.textContent = view.all ? `All ${panels.length} tasks` : `Task ${index + 1} of ${panels.length}`;
     if (stationNames.length) {
       nav.querySelector('select').value = index;
-      status.textContent = 'Station ' + (index + 1) + ' of ' + panels.length;
-      nav.style.setProperty('--station-complete', (100 * (index + 1) / panels.length) + '%');
+      status.textContent = 'Station ' + (index + 1) + ' of ' + (exam?.total || panels.length);
+      nav.style.setProperty('--station-complete', (100 * (index + 1) / (exam?.total || panels.length)) + '%');
       if (!replayTutorial) window.StationTutorial?.activate(panels[index]);
       previous.hidden = index === 0;
       next.hidden = index === panels.length - 1;
@@ -84,6 +94,19 @@ window.practicalTaskPager = (root, panels, view = {}, onPageChange, codePages = 
     next.disabled = index === panels.length - 1 || index >= lastAllowed;
     for (const option of nav.querySelector('select').options) {
       option.disabled = Number(option.value) > lastAllowed;
+    }
+    if (exam) {
+      const complete = gate(index);
+      const lastOpen = index === panels.length - 1;
+      const waiting = complete && lastOpen && panels.length < exam.total;
+      progress.textContent = panels[index].querySelector('.assessment-station .station-progress')?.textContent || '';
+      next.hidden = false;
+      next.disabled = waiting;
+      const ordering = panels[index].querySelector('.unit-order');
+      next.textContent = !complete ? (ordering ? 'Go to ordering task' : 'Go to first empty box') : waiting ? 'Waiting for your teacher' :
+        lastOpen ? 'Review and submit' : 'Next station →';
+      nudge.hidden = true;
+      return;
     }
     const message = gate(index) ? '' : 'Answer every question on this station to continue.';
     if (nudge.textContent !== message) nudge.textContent = message;
@@ -104,7 +127,20 @@ window.practicalTaskPager = (root, panels, view = {}, onPageChange, codePages = 
     if (replayTutorial) window.StationTutorial?.activate(panels[index], true);
   }
   previous.onclick = () => goTo(index - 1);
-  next.onclick = () => goTo(index + 1, !!stationNames.length);
+  next.onclick = () => {
+    if (exam && !gate(index)) {
+      const fields = panels[index].querySelectorAll('.station-work input[type=text], .station-work select, .station-work fieldset');
+      const blank = Array.from(fields).find(field => field.matches('fieldset') ? !field.querySelector(':checked') : !field.value.trim());
+      const target = blank?.matches('fieldset') ? blank.querySelector('input') : blank;
+      const control = target || panels[index].querySelector('.station-work button:enabled');
+      if (control) {
+        control.dispatchEvent(new Event('reveal-answer', {bubbles:true}));
+        control.focus();
+        control.scrollIntoView({block:'center'});
+      }
+    } else if (exam && index === panels.length - 1) exam.review();
+    else goTo(index + 1, !!stationNames.length);
+  };
   show();
   goTo.refreshAvailability = updateGate;
   return goTo;

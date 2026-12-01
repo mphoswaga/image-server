@@ -46,8 +46,8 @@ window.DataStation = (() => {
       return value != null && String(value).trim() !== '' && (activity.requireEveryAnswer || value !== input.initial);
     }).length;
   }
-  function instructions(text) {
-    return (text || '').replace('Open “See an example” if you need help.', 'Each station starts with a short video. Tap the robot to watch again.');
+  function instructions(text, exam = false) {
+    return (text || '').replace('Open “See an example” if you need help.', exam ? 'Choose Watch example if you need help.' : 'Each station starts with a short video. Tap the robot to watch again.');
   }
   function guideStockSheet(work) {
     const sheet = work.querySelector('.practice-sheet');
@@ -82,6 +82,52 @@ window.DataStation = (() => {
     source.previousElementSibling.remove();
     source.replaceWith(steps);
   }
+  function registerDesk(work, activity) {
+    const cards = [...work.querySelectorAll('.project-data-source li')];
+    const rows = [...work.querySelectorAll('.record-entry tr')].slice(1);
+    const panel = document.createElement('section');
+    const source = document.createElement('section');
+    const title = document.createElement('h4');
+    const cardTitle = document.createElement('h4');
+    title.textContent = 'Your register';
+    const tabs = document.createElement('div');
+    tabs.className = 'helper-tabs';
+    const fields = document.createElement('div');
+    const groups = rows.map((row, i) => {
+      const group = document.createElement('div');
+      group.className = 'helper-fields';
+      for (const [column, cell] of [...row.cells].entries()) {
+        const label = document.createElement('label');
+        label.append(activity.table[0][column], cell.querySelector('input'));
+        group.append(label);
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Helper ' + (i + 1);
+      button.onclick = () => select(i);
+      tabs.append(button);
+      fields.append(group);
+      return group;
+    });
+    function select(index) {
+      groups.forEach((group, i) => {
+        group.hidden = cards[i].hidden = i !== index;
+        tabs.children[i].setAttribute('aria-pressed', String(i === index));
+      });
+      cardTitle.textContent = 'Helper card ' + (index + 1) + ' of ' + cards.length;
+    }
+    const list = work.querySelector('.project-data-source');
+    source.append(cardTitle, list);
+    panel.append(title, tabs, fields);
+    work.replaceChildren(source, panel);
+    work.classList.add('helper-desk');
+    work.addEventListener('reveal-answer', event => {
+      const index = groups.indexOf(event.target.closest('.helper-fields'));
+      if (index >= 0) select(index);
+    });
+    select(Math.max(0, groups.findIndex(group => [...group.querySelectorAll('input')].some(input => !input.value))));
+  }
+
   function mount(root, activity, saved, onChange, context) {
     const key = dataStationTopic(activity);
     const sample = samples[key];
@@ -113,6 +159,7 @@ window.DataStation = (() => {
     root.classList.add('assessment-station');
     root.append(work, progress);
     if (sample && context) StationTutorial.attach(root, {
+      manual: context.exam,
       path: '/assets/data-lab/stations/' + key, sample, key: 'station-film:' + context.key, title: context.title || 'Station example',
     });
     AssessmentDataTable.mount(work, activity, saved, values => { update(values); onChange(values); }, key);
@@ -136,18 +183,22 @@ window.DataStation = (() => {
       }
     }
     if (key === 'register' && activity.source.length === activity.table.length - 1) {
-      work.classList.add('numbered-records');
-      work.querySelectorAll('.project-data-source li').forEach((card, i) => {
-        const label = document.createElement('small');
-        label.textContent = 'Card ' + (i + 1);
-        card.prepend(label);
-      });
-      const cards = [...work.querySelectorAll('.project-data-source li')];
-      work.addEventListener('focusin', event => {
-        const row = event.target.closest('tr');
-        if (!row) return;
-        cards.forEach((card, i) => card.classList.toggle('active-record', row.rowIndex === i + 1));
-      });
+      if (context?.exam && work.querySelector('.record-entry')) {
+        registerDesk(work, activity);
+      } else {
+        work.classList.add('numbered-records');
+        work.querySelectorAll('.project-data-source li').forEach((card, i) => {
+          const label = document.createElement('small');
+          label.textContent = 'Card ' + (i + 1);
+          card.prepend(label);
+        });
+        const cards = [...work.querySelectorAll('.project-data-source li')];
+        work.addEventListener('focusin', event => {
+          const row = event.target.closest('tr');
+          if (!row) return;
+          cards.forEach((card, i) => card.classList.toggle('active-record', row.rowIndex === i + 1));
+        });
+      }
     }
     const grid = work.querySelector('.project-data-scroll table');
     if (grid && ['paper','repair'].includes(key)) {

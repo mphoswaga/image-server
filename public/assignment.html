@@ -172,11 +172,11 @@
   <script src="/assessment-codequest.js?v=17"></script>
   <script src="/practice-spreadsheet.js?v=2"></script>
   <script src="/data-station-topic.js?v=1"></script>
-<link rel="stylesheet" href="/data-station-studio.css?v=3">
-<script src="/station-tutorial.js?v=2"></script>
-<script src="/assessment-data-stations.js?v=4"></script>
+<link rel="stylesheet" href="/data-station-studio.css?v=4">
+<script src="/station-tutorial.js?v=3"></script>
+<script src="/assessment-data-stations.js?v=5"></script>
 <script src="/assessment-data-table.js?v=11"></script>
-  <script src="/practical-task-pager.js?v=7"></script>
+  <script src="/practical-task-pager.js?v=8"></script>
   <script>
     const $ = id => document.getElementById(id);
     const assignmentId = location.pathname.split('/').pop();
@@ -194,6 +194,7 @@
     let livePollBusy = false;
     let questionSyncActive = false;
     let activeQuestion = null;
+    let assignmentInstructions = '';
     let schoolFair = false, reviewingSchoolFair = false;
     const codeQuestPlay = '/practical-practice.html?activity=codequest';
     let lessonTimer, lessonPoll, lessonEnds, lessonTask = null, lessonNumber = null, lessonTotal = null, checkingLesson = false;
@@ -244,6 +245,8 @@
     function saveStatus(message) {
       $('saveState').hidden = !message;
       $('saveState').textContent = message;
+      const status = $('questions').querySelector('.exam-save');
+      if (status) status.textContent = message;
     }
     function stopPracticalSaving() {
       practicalSaving = false;
@@ -451,6 +454,8 @@
     }
 
     function renderQuestions() {
+      document.querySelector('.wrap').classList.toggle('fair-exam', schoolFair);
+      if (schoolFair) $('instructions').textContent = DataStation.instructions(assignmentInstructions, true);
       jumpToStation = null;
       $('dataSubmitReview').hidden = true;
       $('submitBtn').hidden = false;
@@ -516,7 +521,7 @@
           practicalChanged(question.id);
           goToTask?.refreshAvailability();
           updateSchoolFairSubmit();
-        }, { key: (recoveryKey || draftKey || assignmentId) + ':' + question.id, title: question.sectionTitle || 'Practical task', directions: question.sectionInstructions, prompt: question.question, marks: question.marks });
+        }, { exam: schoolFair, key: (recoveryKey || draftKey || assignmentId) + ':' + question.id, title: question.sectionTitle || 'Practical task', directions: question.sectionInstructions, prompt: question.question, marks: question.marks });
       });
       if (schoolFair && lessonTask) {
         const guidance = document.createElement('p');
@@ -546,7 +551,7 @@
           }
           $('dataSubmitReview').hidden = true;
           $('submitBtn').hidden = false;
-        }, questions.map(q => practicalSaving && q.kind === 'codequest'), questions.every(q => q.kind === 'data-table') ? questions.map(q => q.sectionTitle || q.question) : [], schoolFair ? stationAnswered : null);
+        }, questions.map(q => practicalSaving && q.kind === 'codequest'), questions.every(q => q.kind === 'data-table') ? questions.map(q => q.sectionTitle || q.question) : [], schoolFair ? stationAnswered : null, schoolFair ? { total: lessonTotal || questions.length, save: $('saveState'), review: () => $('submitBtn').click() } : null);
       }
 
       if ((schoolFair || !lessonTask) && questions.every(q => q.kind === 'data-table')) jumpToStation = goToTask;
@@ -695,6 +700,7 @@
         }
         if (!metaRes.ok) throw new Error(meta.error || 'Could not load this assignment.');
         $('title').textContent = meta.title || 'Assignment';
+        assignmentInstructions = meta.instructions;
         $('instructions').textContent = DataStation.instructions(meta.instructions);
         assignmentType = meta.type || '';
         showScratchAfterProject = meta.assessmentType === 'project' &&

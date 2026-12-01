@@ -193,3 +193,44 @@
   .stock-sheet th,.stock-sheet td {padding:4px;white-space:normal}
   .assessment-station .stock-sheet td input[type=text] {min-width:0;padding-inline:5px}
 }
+
+/* The exam keeps the evidence, answer and next action within reach. */
+body:has(.fair-exam) {background:#fbf8ef}
+.wrap.fair-exam #form>.card:first-child {background:#fffaf0;color:#182e40;border-bottom:2px solid #263c50;padding:14px 20px;margin-bottom:10px}
+.fair-exam #form #title {font:750 1.35rem/1.2 system-ui;color:#162e42}
+.fair-exam #form #instructions,.fair-exam #form #lessonClock {color:#334c58}
+.fair-exam #instructions.byte-guide::before {display:none}
+.fair-exam #saveState {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.fair-exam #questions {padding:12px clamp(10px,2vw,24px);box-shadow:none}
+.fair-exam .station-brief {padding:0;background:none;border:0;margin:6px 0}
+.fair-exam .station-brief img {width:54px}
+.fair-exam .station-brief h3 {font-family:system-ui;color:#172e44}
+.fair-exam .q:has(.assessment-station) {padding:14px;background:#fffdf8}
+.fair-exam .assessment-station:has(.station-replay) {display:block}
+.fair-exam .assessment-station .station-replay {position:static;float:none;flex-direction:row;padding:7px 13px;margin:0 0 12px;background:white;color:#105c56;font-size:1rem}
+.fair-exam .station-replay img {width:25px;height:25px}
+.fair-exam .assessment-station>.station-progress {display:none}
+.fair-exam .station-work.helper-desk {display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.3fr);gap:16px}
+.helper-desk>section {padding:clamp(14px,2vw,24px);border-radius:15px;border:1px solid #c2cec9;background:white;min-width:0}
+.helper-desk>section:first-child {background:#fff0bb;border:2px solid #dbac45;border-top:8px solid #edb548}
+.helper-desk h4 {font:750 1.35rem/1.2 system-ui;color:#1a3042;margin-bottom:12px}
+.helper-desk .project-data-source {display:block;margin:0;padding:0;list-style:none}
+.helper-desk .project-data-source li {display:grid;gap:5px;background:transparent;border:0;padding:0;font:550 1.05rem/1.5 system-ui;box-shadow:none}
+.helper-desk .project-data-source li>* {background:#fff9e7;padding:2px 10px;border-radius:5px}
+.helper-tabs {display:flex;gap:5px;margin-bottom:14px;flex-wrap:wrap}
+.helper-tabs button {font:650 1rem system-ui;background:#edf2ef;color:#23443d;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+.helper-tabs button[aria-pressed=true] {background:#087469;color:white}
+.helper-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.helper-fields label {display:grid;gap:4px;color:#183d47;font:650 1rem system-ui}
+.helper-fields input {min-width:0;width:100%;padding:9px;border:1px solid #879e9f;border-radius:7px;font:inherit}
+.helper-desk [hidden] {display:none!important}
+.fair-exam .exam-toolbar {display:flex;align-items:center;gap:10px 16px;position:sticky;bottom:0;z-index:4;margin:10px 0 0;padding:10px 14px;background:#105b54;color:white;border-radius:10px;box-shadow:0 -3px 12px #193f391a;flex-wrap:wrap}
+.exam-count {font-weight:700;margin-right:auto}
+.fair-exam .exam-toolbar button {background:white;color:#105b54;border:0;min-height:42px;padding:8px 15px;border-radius:8px;font-weight:700}
+.fair-exam .exam-toolbar button[hidden] {display:none}
+.fair-exam:has(#dataSubmitReview:not([hidden])) .exam-toolbar {display:none}
+@media(max-width:680px) {
+  .fair-exam .station-work.helper-desk {grid-template-columns:1fr}
+  .fair-exam .exam-toolbar {gap:6px;font-size:.9rem}
+  .helper-fields {gap:8px}
+}
