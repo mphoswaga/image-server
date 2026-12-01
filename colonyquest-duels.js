@@ -101,6 +101,14 @@ module.exports = function install(ColonyMatch) {
     const s = m.state,
       d = s.duels;
     for (const p of s.players.filter((p) => p.duelComputer)) p.removed = true;
+    // A duel can end during feedback. Do not reopen a submitted question or
+    // a completed free-build turn when the next opponent is announced.
+    for (const p of m.active()) {
+      if (p.phase !== "spectating" && (p.answers.some(a => a.round === p.round) ||
+          p.upgrades.some(upgrade => upgrade.round === p.round))) {
+        base.finishPersonalQuestion.call(m, p, now);
+      }
+    }
     let players = m.active().filter((p) => p.phase !== "spectating");
     if (!players.length) return base.end.call(m, now);
     if (players.length % 2) {

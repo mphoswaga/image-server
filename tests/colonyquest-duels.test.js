@@ -235,3 +235,23 @@ test('short question sets repeat in duels until the game timer ends',()=>{
  assert.equal(m.state.phase,'ended');
  assert.equal(m.report().learners[0].correct,1);
 });
+
+test("changing opponents after a submitted answer opens the next question exactly once", () => {
+  for (const choice of [0, 1]) {
+    const { m, a, b } = room();
+    const end = m.state.duels.deadline;
+    // Keep both learners on question one until the final instant of this duel.
+    a.deadline = b.deadline = end + 1000;
+    m.answer(a.id, 0, choice, end - 100);
+    if (choice === 0) m.upgrade(a.id, 0, "food", null, end - 50);
+    m.tick(end);
+    m.tick(m.state.duels.stageUntil);
+    const view = m.snapshot(a.id, false, m.state.duels.stageUntil);
+    assert.equal(view.question.question, "Q1");
+    assert.equal(view.me.choice, null);
+    assert.equal(a.answers.length, 1);
+    assert.equal(b.round, 0);
+    m.answer(a.id, 1, 0, m.state.duels.stageUntil + 1);
+    assert.equal(a.answers.length, 2);
+  }
+});
