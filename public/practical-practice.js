@@ -19,8 +19,9 @@
     return section;
   }
   if (mode === 'codequest') {
-    document.title = 'Grade 2 CodeQuest practice · LessonScope';
-    document.getElementById('title').textContent = 'Grade 2 · CodeQuest practice';
+    const grade = new URLSearchParams(location.search).get('grade') === '3' ? 'Grade 3' : 'Grade 2';
+    document.title = grade + ' CodeQuest practice · LessonScope';
+    document.getElementById('title').textContent = grade + ' · CodeQuest practice';
     document.getElementById('intro').textContent = 'Build, debug and use Repeat. Test your code as often as you like. Your practice is not marked.';
     const names = ['Easy','Moderate','Complicated'];
     for (const [title,levels] of codePracticeTopics) {
@@ -30,9 +31,14 @@
       const board = element('div');
       const result = element('p'); result.className = 'feedback'; result.setAttribute('role','status');
       const next = element('button'); next.className = 'check';
-      panel.prepend(label);
+      const difficulty = element('select');
+      difficulty.setAttribute('aria-label', 'Choose a level for ' + title);
+      levels.forEach((task, index) => difficulty.add(new Option(names[index] + ' · ' + task.name, index)));
+      difficulty.onchange = () => show(Number(difficulty.value));
+      panel.prepend(label, difficulty);
       panel.append(rules,board,result,next);
       function show(index) {
+        difficulty.value = String(index);
         const task = levels[index];
         label.textContent = names[index] + ' · ' + task.name;
         panel.querySelector('.instructions').textContent = task.instructions;

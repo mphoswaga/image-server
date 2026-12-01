@@ -196,7 +196,7 @@
     let activeQuestion = null;
     let assignmentInstructions = '';
     let schoolFair = false, reviewingSchoolFair = false;
-    const codeQuestPlay = '/practical-practice.html?activity=codequest';
+    const codeQuestPlay = '/practical-practice.html?activity=codequest&grade=3';
     let lessonTimer, lessonPoll, lessonEnds, lessonTask = null, lessonNumber = null, lessonTotal = null, checkingLesson = false;
     const practicalView = {};
     let jumpToStation;
@@ -664,6 +664,7 @@
         const take = await response.json();
         if (!response.ok) throw new Error(take.error || 'Could not update this assessment.');
         if (take.alreadySubmitted) {
+          if (take.schoolFair && !showScratchAfterProject) { location.replace(codeQuestPlay); return; }
           const myRes = await fetch('/api/assignment/' + assignmentId + '/my-results');
           const mine = await myRes.json();
           if (myRes.ok) { questions = take.questions; renderResults(mine, mine.answers); }
@@ -721,6 +722,7 @@
         $('loading').style.display = 'none';
 
         if (take.alreadySubmitted) {
+          if (take.schoolFair && !showScratchAfterProject) { location.replace(codeQuestPlay); return; }
           const myRes = await fetch('/api/assignment/' + assignmentId + '/my-results');
           const my = await myRes.json();
           if (!myRes.ok) throw new Error(my.error || 'Could not load your submission.');

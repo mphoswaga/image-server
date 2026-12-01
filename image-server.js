@@ -3051,7 +3051,7 @@ function gatherWork(studentId, includeFreeform, teacherScope = null) {
       const sub = assignments.getSubmission(a.id, studentId);
       if (sub) {
         const rec = assignments.getAssignment(a.id);
-        const released = assignments.isReleased(rec);
+        const released = learnerResultsReleased(rec);
         work.push({ kind: 'assignment', id: a.id, title: a.title, subject: a.subject, topic: a.topic, type: a.type, teacherName: teacher.name || '', released, totalMarks: released ? sub.totalMarks : null, maxMarks: sub.maxMarks, at: sub.submittedAt, path: '/assignment/' + a.id, verified: true });
       }
     }
@@ -3078,7 +3078,7 @@ function gatherWork(studentId, includeFreeform, teacherScope = null) {
         if (a.rosterId || seen.has('assignment:' + a.id)) continue;
         const mine = assignments.getSubmissions(a.id).find(s => norm(s.studentId) === target || norm(s.name) === target);
         if (mine) {
-          const released = assignments.isReleased(assignments.getAssignment(a.id));
+          const released = learnerResultsReleased(assignments.getAssignment(a.id));
           work.push({ kind: 'assignment', id: a.id, title: a.title, subject: a.subject, topic: a.topic, type: a.type, teacherName: teacher.name || '', released, totalMarks: released ? mine.totalMarks : null, maxMarks: mine.maxMarks, at: mine.submittedAt, path: '/assignment/' + a.id, verified: false });
           seen.add('assignment:' + a.id);
         }
@@ -3831,6 +3831,10 @@ function isSchoolFairProject(questions) {
     questions.some(question => question.id === 'order-units');
 }
 
+function learnerResultsReleased(assessment) {
+  return !isSchoolFairProject(assessment?.content?.questions || []) && assignments.isReleased(assessment);
+}
+
 function incompletePracticalAnswers(questions, answers) {
   if (!isSchoolFairProject(questions)) return assignments.incompleteAssessmentAnswers(questions, answers);
   return questions.filter(question => {
@@ -4103,7 +4107,7 @@ app.post('/api/assignment/:id/submit', requireAssignmentAccess, async (req, res)
   // Grading always runs (the teacher needs it ready to review), but the
   // student only sees marks/verdicts once released or the due date has
   // passed — their own answers are always visible, just not the scoring yet.
-  const released = assignments.isReleased(a);
+  const released = learnerResultsReleased(a);
   res.json(released ? { released, totalMarks: submission.totalMarks, maxMarks: submission.maxMarks, grades: submission.grades } : { released, totalMarks: null, maxMarks: submission.maxMarks, grades: null });
 });
 
@@ -4202,7 +4206,7 @@ app.get('/api/assignment/:id/my-results', requireAssignmentAccess, (req, res) =>
   if (session.assignmentId !== a.id) return res.status(403).json({ error: 'Session is for a different assignment.' });
   const sub = assignments.getSubmission(a.id, session.studentId);
   if (!sub) return res.status(404).json({ error: 'No submission found.' });
-  const released = assignments.isReleased(a);
+  const released = learnerResultsReleased(a);
   res.json({
     title: a.title,
     questions: a.content.questions.map(q => ({ id: q.id, question: q.question, kind: q.kind, options: q.options || null, marks: q.marks })),
