@@ -4359,6 +4359,51 @@ for(const method of ['post','patch'])app[method]('/api/assignment/:id/feedback',
   }catch(error){res.status(400).json({error:method==='post'?'Could not generate complete feedback. Please try again.':error.message});}
 });
 
+// Correct an answer field, or apply a reviewed mark to the same response
+// across this teacher's matching tasks, including copies in other grades.
+app.patch('/api/assignment/:id/grade/answer', requireAuth, (req, res) => {
+  const source = assignments.getAssignment(req.params.id);
+  if (!source || source.teacherId !== req.userId) return res.status(404).json({error:'Assessment not found.'});
+  const lock = bulkMarkLock(source);
+  if (lock) return res.status(409).json({error:lock});
+  const {questionId, fieldIndex, marksAwarded, applyToAll} = req.body || {};
+  const studentId = roster.normalizeStudentId(req.body?.studentId);
+  const question = source.content.questions.find(item => item.id === questionId);
+  const original = assignments.getSubmission(source.id, studentId);
+  if (!question || !original) return res.status(404).json({error:'Submitted answer not found.'});
+  const adjustment = require('./assessment-mark-adjustment');
+  try {
+    const updatedSource = adjustment.changeGrade(question, original, marksAwarded, fieldIndex);
+    const key = adjustment.answerKey(adjustment.response(question, original, fieldIndex));
+    if (applyToAll && key === null) return res.status(400).json({error:'Choose a submitted answer before applying its mark to other learners.'});
+    const targets = new Map([[source.id + ':' + studentId, {record:source, submission:updatedSource}]]);
+    let skipped = 0;
+    const classes = new Set([source.rosterId || source.id]);
+    if (applyToAll) {
+      const expected = assignments.assessmentQuestionKey(question);
+      for (const summary of assignments.listTeacherAssignments(req.userId)) {
+        if (summary.status === 'draft') continue;
+        const record = summary.id === source.id ? source : assignments.getAssignment(summary.id);
+        if (!record || record.teacherId !== req.userId) continue;
+        for (const candidate of record.content.questions.filter(item => assignments.assessmentQuestionKey(item) === expected)) {
+          for (const submission of assignments.getSubmissions(record.id)) {
+            if (adjustment.answerKey(adjustment.response(candidate, submission, fieldIndex)) !== key) continue;
+            if (bulkMarkLock(record)) { skipped++; continue; }
+            const targetKey = record.id + ':' + submission.studentId;
+            const current = targets.get(targetKey)?.submission || submission;
+            targets.set(targetKey, {record, submission:adjustment.changeGrade(candidate, current, marksAwarded, fieldIndex)});
+            classes.add(record.rosterId || record.id);
+          }
+        }
+      }
+    }
+    for (const {record, submission} of targets.values()) assignments.saveSubmission(record.id, submission);
+    res.json({ok:true, updated:targets.size, classes:classes.size, skipped});
+  } catch (error) {
+    res.status(400).json({error:error.message});
+  }
+});
+
 app.patch('/api/assignment/:id/grade', requireAuth, (req, res) => {
   const a = assignments.getAssignment(req.params.id);
   if (!a) return res.status(404).json({ error: 'Assignment not found.' });

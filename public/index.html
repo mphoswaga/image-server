@@ -2588,6 +2588,13 @@
     .data-criteria thead { color:#34594d;background:#e9f1eb; }
     .data-criteria th[scope=row] { font-weight:650; }
     .data-criteria th:last-child,.data-criteria td:last-child { width:72px;text-align:right;font-variant-numeric:tabular-nums; }
+    .data-criteria:has(.answer-mark-control) th:last-child,.data-criteria:has(.answer-mark-control) td:last-child {width:38%;text-align:left}
+    .answer-mark-control {display:grid;gap:8px}
+    .answer-mark-control input {width:64px;padding:8px;border:1px solid var(--border);border-radius:7px;font:inherit}
+    .answer-mark-control button,.grade-mark-control .answer-grade-btn {padding:7px 10px;border:1px solid #b6d2c5;border-radius:7px;background:white;color:#175b47;font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;cursor:pointer;white-space:normal}
+    .answer-mark-control button:disabled {opacity:.6;cursor:wait}
+    .answer-mark-control>div {display:flex;gap:6px;flex-wrap:wrap}
+    .grade-mark-control {flex-wrap:wrap}
     .data-criteria td[data-partial] { color:#944417;font-weight:700; }
     .data-work-body .grade-mark-control { justify-content:flex-start;margin:12px 0; }
     .data-bulk { margin-top:9px;font-size:13px; }
@@ -6581,6 +6588,35 @@
         }catch(err){toast(err.message);submitDrafts.disabled=false;submitDrafts.textContent=`Submit ${count} completed attempt${count===1?'':'s'}`;}
         return;
       }
+      const answerGrade=e.target.closest('.answer-grade-btn');
+      if(answerGrade){
+        const {assignId,studentId,questionId,wrapId,fieldIndex,applyAll}=answerGrade.dataset;
+        const control=answerGrade.closest('.answer-mark-control,.grade-mark-control');
+        const input=control.querySelector('input[type=number]');
+        if(!input.value.trim()||!input.reportValidity())return;
+        const buttons=[...control.querySelectorAll('button')];
+        buttons.forEach(button=>button.disabled=true);
+        answerGrade.textContent=applyAll?'Checking matching answers…':'Saving…';
+        try{
+          const response=await fetch('/api/assignment/'+encodeURIComponent(assignId)+'/grade/answer',{
+            method:'PATCH',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({studentId,questionId,marksAwarded:input.valueAsNumber,
+              ...(fieldIndex!==undefined?{fieldIndex:Number(fieldIndex)}:{}),applyToAll:applyAll==='true'})
+          });
+          const result=await response.json();
+          if(!response.ok)throw new Error(result.error||'Could not save answer marks.');
+          toast(applyAll
+            ? result.updated+' student results updated across '+result.classes+' classes.'+
+              (result.skipped?' '+result.skipped+' matching answers are locked. Recall their results to update them.':'')
+            : 'Answer mark and totals updated.','ok');
+          await loadAssignmentResults(assignId,wrapId||'assignSubmissions');
+        }catch(error){
+          toast(error.message);
+          buttons.forEach(button=>button.disabled=false);
+          answerGrade.textContent=applyAll?'Apply to all students and all grades':'Save answer mark';
+        }
+        return;
+      }
       const override=e.target.closest('.grade-override-btn');
       if(override){ const {assignId,studentId,questionId,wrapId}=override.dataset;
         const row=override.closest('.grade-row'); const input=row.querySelector('.grade-marks-input');
@@ -6741,14 +6777,18 @@
         ? 'Repeat '+block.count+' × ('+submittedCodeText(block.body)+')'
         : labels[block.op]||block.op).join(' → ');
     }
-    function dataGradeEvidence(q, answers, grade){
+    function dataGradeEvidence(q, answers, grade, student, assignId, wrapId){
       const criteria=Array.isArray(grade.criteria)?grade.criteria:[];
       const rows=(q.activity?.inputs||[]).map((input,index)=>{
         const criterion=criteria[index], answer=answers?.[index];
-        const points=criterion?criterion.awarded+' / '+criterion.max:'—';
-        return `<tr><th scope="row">${esc(input.label)}</th><td>${esc(answer??'No response')}</td><td ${criterion&&criterion.awarded<criterion.max?'data-partial':''}>${esc(points)}</td></tr>`;
+        const points=criterion?.awarded;
+        return `<tr><th scope="row">${esc(input.label)}</th><td>${esc(answer??'No response')}</td><td><div class="answer-mark-control">
+          <label><input aria-label="Mark for ${esc(input.label)}" type="number" min="0" max="${input.marks}" step="1" value="${Number.isFinite(points)?points:''}" required> / ${input.marks}</label>
+          <div><button type="button" class="answer-grade-btn" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-student-id="${esc(student.studentId)}" data-question-id="${esc(q.id)}" data-field-index="${index}">Save answer mark</button>
+          <button type="button" class="answer-grade-btn" data-apply-all="true" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-student-id="${esc(student.studentId)}" data-question-id="${esc(q.id)}" data-field-index="${index}">Apply to all students and all grades</button></div>
+        </div></td></tr>`;
       }).join('');
-      return `<table class="data-criteria" aria-label="Answer breakdown"><thead><tr><th scope="col">Field or instruction</th><th scope="col">Student answer</th><th scope="col">Marks</th></tr></thead><tbody>${rows}</tbody></table>`;
+      return `<table class="data-criteria" aria-label="Answer breakdown"><caption style="text-align:left;padding:8px 0;color:var(--muted)">Apply to all checks the same task and answer across your classes and grades.</caption><thead><tr><th scope="col">Field or instruction</th><th scope="col">Student answer</th><th scope="col">Marks</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
     function gradeRowHTML(q, s, assignId, wrapId, headingText, selectable=false){
       const g=(s.grades||{})[q.id]||{}; const ans=(s.answers||{})[q.id];
@@ -6756,8 +6796,7 @@
       if(s.draftOnly&&q.kind!=='practical') return `<div class="grade-row" ${selectable?`data-marking-student="${esc(s.name)} ${esc(s.studentId)}"`:""} style="padding:10px 0;border-top:1px solid var(--border)"><div style="font-size:13px;font-weight:600">${esc(headingText)}</div><div style="font-size:12.5px;color:var(--muted);margin-top:4px">Available after this student submits.</div></div>`;
       const autoMarked=q.kind==='mcq'&&g.source==='auto';
       const confirmed=g.source==='auto'||g.source==='teacher'||g.source==='ai-confirmed';
-      // MCQ is deterministically auto-graded, so show that it is already
-      // confirmed and remove the per-learner Save action.
+      // Keep automatic marking visible while allowing reviewed corrections.
       const badge = autoMarked ? '<span class="auto-marked-badge">Automatically marked &amp; confirmed</span>' : q.kind==='practical'&&(!g.source||g.source==='teacher-required')
         ? '<span style="font-size:11.5px;color:#b26a00;font-weight:600">awaiting teacher</span>' : (confirmed
         ? '<span style="font-size:11.5px;color:var(--ok,#1f9d55);font-weight:600">confirmed</span>'
@@ -6765,12 +6804,11 @@
       const selected=assessmentBulkSelections.get(`${assignId}\u001f${q.id}`)?.has(String(s.studentId))||false;
       const checkbox=selectable?`<input type="checkbox" class="bulk-grade-student" aria-label="Select ${esc(headingText)}" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-question-id="${esc(q.id)}" data-student-id="${esc(s.studentId)}" ${selected?'checked':''}>`:'';
       const picker=selectable?`<label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">${checkbox} <span>${esc(headingText)}</span></label>`:esc(headingText);
-      const markControl=autoMarked
-        ? `<div class="grade-auto-result"><b>${Number(g.marksAwarded)||0}/${q.marks}</b>${badge}</div>`
-        : `<div class="grade-mark-control">
-            <input class="grade-marks-input" aria-label="Mark for ${esc(headingText)}" type="number" min="0" max="${q.marks}" step="0.5" value="${Number(g.marksAwarded)||0}" />
+      const markControl=`<div class="grade-mark-control">
+            <input class="grade-marks-input" aria-label="Mark for ${esc(headingText)}" type="number" min="0" max="${q.marks}" step="1" value="${Number(g.marksAwarded)||0}" />
             <span>/ ${q.marks}</span>
             <button type="button" class="grade-override-btn" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-student-id="${esc(s.studentId)}" data-question-id="${esc(q.id)}">Save</button>
+            <button type="button" class="answer-grade-btn" data-apply-all="true" data-assign-id="${assignId}" data-wrap-id="${wrapId}" data-student-id="${esc(s.studentId)}" data-question-id="${esc(q.id)}">Apply to all students and all grades</button>
             ${badge}
           </div>`;
       const feedback=q.kind==='mcq'?'':`<details class="grade-feedback" ${g.rationale?'open':''}><summary>${g.rationale?'Edit feedback':'Add feedback (optional)'}</summary><textarea class="grade-rationale-input" rows="2" placeholder="Feedback shown to the student after release">${esc(g.rationale||'')}</textarea></details>`;
@@ -6781,7 +6819,7 @@
         return `<div ${selectable?`data-marking-student="${esc(s.name)} ${esc(s.studentId)}"`:''} class="grade-row data-grade-row">
           ${checkbox}<details class="data-work" data-marking-detail="work:${esc(s.studentId)}:${esc(q.id)}">
             <summary><strong class="data-work-title">${esc(headingText)}</strong><span class="data-score">${marked?g.marksAwarded+' / '+q.marks:'Awaiting mark'}</span></summary>
-            <div class="data-work-body">${dataGradeEvidence(q,ans,g)}${process}${markControl}${dataFeedback}</div>
+            <div class="data-work-body">${dataGradeEvidence(q,ans,g,s,assignId,wrapId)}${process}${markControl}${dataFeedback}</div>
           </details></div>`;
       }
       return `<div ${selectable?`data-marking-student="${esc(s.name)} ${esc(s.studentId)}"`:""} class="grade-row ${selectable?'grade-row-compact':''} ${autoMarked?'grade-row-auto':''}">
