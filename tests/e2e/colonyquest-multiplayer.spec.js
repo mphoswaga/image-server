@@ -242,3 +242,18 @@ test('independent learner sees computer mode and starts a private two-colony mat
   const teacher=await(await page.request.get('/api/game/'+id+'/colonyquest-live')).json();expect(teacher.match).toBeNull();
  }finally{await context.close();}
 });
+
+test('teacher lobby keeps its classroom through an incomplete room update', async ({page}) => {
+  const room = {title:'Grade 3 meadow',classes:[{id:'3B3',name:'Grade 3B3',count:25}],
+    rosterIds:['3B3'],match:null,history:[],attendance:[]};
+  let response = room;
+  await page.route('**/api/game/lobby-recovery/colonyquest-live', route=>route.fulfill({json:response}));
+  await page.goto('/colonyquest-live/lobby-recovery');
+  await expect(page.getByRole('checkbox',{name:/Grade 3B3/})).toBeChecked();
+  response = {};
+  await expect(page.locator('#error')).toContainText('Reconnecting');
+  await expect(page.locator('#lessonTitle')).toHaveText(room.title);
+  response = room;
+  await expect(page.locator('#error')).toBeHidden();
+  await expect(page.getByRole('checkbox',{name:/Grade 3B3/})).toBeChecked();
+});

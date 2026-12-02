@@ -108,12 +108,13 @@
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(10000),
     });
-    const data = await response.json().catch(() => ({}));
+    const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const e = Error(data.error || 'Connection interrupted. Please try again.');
+      const e = Error(data?.error || 'Connection interrupted. Please try again.');
       e.status = response.status;
       throw e;
     }
+    if (!data) throw Error('The room update was interrupted. Reconnecting…');
     return data;
   }
   function chime(freq = 620) {
@@ -753,6 +754,12 @@
     }
   }
   function renderHost(data) {
+    if (!Array.isArray(data.classes) || !Array.isArray(data.rosterIds) ||
+        !Array.isArray(data.history) || !Object.hasOwn(data, 'match') ||
+        (data.match && (!Array.isArray(data.match.players) || !Array.isArray(data.attendance)))) {
+      throw Error('Waiting for a complete room update. Reconnecting…');
+    }
+    hostRoomLoaded = true;
     $('lessonTitle').textContent = data.title;
     $('hostRoom').hidden = !data.match;
     $('setup').hidden = !!data.match && data.match.phase !== 'ended';
@@ -763,6 +770,7 @@
             `<label><input type="checkbox" value="${esc(c.id)}" ${data.rosterIds.includes(String(c.id)) ? 'checked' : ''}>${esc(c.name)} · ${c.count} learners</label>`,
         )
         .join('');
+    updateOpenButton();
     const historySig = JSON.stringify(data.history);
     if (historySig !== hostSignature) {
       hostSignature = historySig;
@@ -825,7 +833,15 @@
       data.attendance.map((p) => `<span>${p.joined ? '✓' : '○'} ${esc(p.name)}</span>`).join('') ||
       '<p>Learners appear here when they join.</p>';
   }
+  let hostRoomLoaded = false;
+  function updateOpenButton() {
+    const classChosen = !$('classes').children.length || !!$('classes').querySelector('input:checked');
+    $('open').disabled = hostBusy || !hostRoomLoaded || !classChosen;
+    $('open').title = !hostRoomLoaded ? 'Loading class list…' : !classChosen ? 'Choose a class to open the lobby.' : '';
+  }
   if (host) {
+    updateOpenButton();
+    $('classes').addEventListener('change', updateOpenButton);
     $('leaderboard').addEventListener('click', async event => {
       const button = event.target.closest('[data-player-pause]');
       if (!button || hostBusy) return;
@@ -881,6 +897,7 @@
         } finally {
           hostBusy = false;
           $(cmd).disabled = false;
+          updateOpenButton();
         }
       };
     $('viewReport').onclick = showReport;
