@@ -60,3 +60,42 @@ test('Marks sheet supports search, weighting, class switching and export options
  await expect(page.locator('#marksBody')).toContainText('No recorded assessments');
  await expect(page.locator('#marksClassBar a[href$="/export"]')).toHaveAttribute('href','/api/gradebook/sample-class-0/export');
 });
+
+test('TeacherScope task selection keeps confirmed and hidden tasks when saving a filtered list', async ({page}) => {
+  await signInDisposableTeacher(page, 'tracker-task-selection');
+  const tasks = Array.from({length:31}, (_, index) => ({
+    id:'q' + index, question:index < 2 ? 'Debug route ' + index : 'Plan route ' + index, marks:1
+  }));
+  let questionIds = ['q0', 'q1', 'q2'];
+  await page.route('**/api/assignment/project/teacherscope-tasks', async route => {
+    if (route.request().method() === 'PATCH') questionIds = route.request().postDataJSON().questionIds;
+    await route.fulfill({json:{tasks, questionIds, syncedQuestionIds:['q0']}});
+  });
+  await page.evaluate(() => {
+    hideAllPanels();
+    document.querySelector('#marksPanel').style.display = 'block';
+    renderGradebook({rosterId:'test', assessments:[{id:'project', title:'Computing', type:'assessment', kind:'assignment'}], rows:[], students:[]});
+  });
+  const open = page.getByRole('button', {name:'Choose TeacherScope tasks for Computing'});
+  await open.click();
+  const dialog = page.getByRole('dialog', {name:'Choose TeacherScope tasks'});
+  const search = dialog.getByRole('searchbox');
+  const save = dialog.getByRole('button', {name:'Save task selection'});
+  await expect(save).toBeInViewport();
+  await search.fill('Debug');
+  await expect(dialog.locator('label:visible')).toHaveCount(2);
+  await expect(dialog.getByRole('checkbox').first()).toBeDisabled();
+  await dialog.getByRole('button', {name:'Clear visible'}).click();
+  await expect(dialog.getByText('1 selected for the tracker · 1 already in TeacherScope')).toBeVisible();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(questionIds).toEqual(['q0', 'q2']);
+  await open.click();
+  await search.fill('Debug');
+  await dialog.getByRole('button', {name:'Select visible'}).click();
+  await search.fill('no such task');
+  await expect(dialog.getByText('No matching tasks.')).toBeVisible();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(questionIds).toEqual(['q0', 'q1', 'q2']);
+});

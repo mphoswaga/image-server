@@ -2449,6 +2449,18 @@
     .assessment-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
     .assessment-grid .full { grid-column:1/-1; }
     .assessment-cross-class { box-sizing:border-box; width:min(1080px,calc(100% - 24px)); max-height:94dvh; padding:clamp(12px,2vw,24px); color:var(--text); border:1px solid var(--border); border-radius:16px; box-shadow:0 20px 70px #10291e38; }
+    .assessment-cross-class.task-picker {width:min(720px,calc(100% - 20px));}
+    .task-picker[open] {display:flex;flex-direction:column;gap:12px;overflow:hidden;}
+    .task-picker h3,.task-picker p {margin:0;}
+    .task-picker [data-task-list] {min-height:0;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--border);}
+    .task-picker .task-option {display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 4px;border-bottom:1px solid var(--border);}
+    .task-picker .task-option[hidden] {display:none;}
+    .task-picker .task-option span {overflow-wrap:anywhere;flex:1;}
+    .task-picker small {font-weight:600;color:var(--primary);}
+    .task-picker .task-filters {display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+    .task-picker .task-filters input {flex:1 1 180px;min-width:0;min-height:44px;}
+    .task-picker [data-count] {font-size:.88rem;font-weight:600;}
+    @media (max-height:480px) {.task-picker[open] {overflow:auto;} .task-picker [data-task-list] {overflow:visible;}}
     .assessment-cross-class::backdrop { background:#18372d88; }
     .assessment-cross-class header,.assessment-cross-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .assessment-cross-class header h3 { font-size:1.45rem; margin:0; }
@@ -6454,38 +6466,69 @@
       const data = await response.json();
       if (!response.ok) throw Error(data.error || 'Could not load assessment tasks.');
       const dialog = document.createElement('dialog');
-      dialog.className = 'assessment-cross-class';
+      dialog.className = 'assessment-cross-class task-picker';
       dialog.setAttribute('aria-label', 'Choose TeacherScope tasks');
       dialog.innerHTML = `<h3>Choose TeacherScope tasks</h3>
-        <p class="hint">Tick the questions or practical tasks to use in TeacherScope trackers. School marks exports use the complete assessment.</p>
-        <div data-task-list style="display:grid;gap:8px"></div>
+        <p class="hint">Choose the questions to use in your tracker. To refresh their marks, open the class and unit in TeacherScope and choose <b>Sync LessonScope marks</b>.</p>
+        <div class="task-filters"><input type="search" data-search aria-label="Find a task" placeholder="Find a task">
+          <button class="btn ghost" data-select type="button">Select visible</button>
+          <button class="btn ghost" data-clear type="button">Clear visible</button></div>
+        <p data-count aria-live="polite"></p>
+        <div data-task-list></div><p data-empty hidden>No matching tasks.</p>
         <p role="status"></p><div class="assessment-cross-actions">
-          <button class="btn ghost" type="button" data-close>Cancel</button>
+          <button class="btn ghost" type="button" data-close>Close</button>
           <button class="btn accent" type="button" data-save>Save task selection</button>
         </div>`;
       const list = dialog.querySelector('[data-task-list]');
-      for (const [index, task] of data.tasks.entries()) {
+      const synced = new Set(data.syncedQuestionIds);
+      const selected = new Set(data.questionIds);
+      const search = dialog.querySelector('[data-search]');
+      const selectVisible = dialog.querySelector('[data-select]');
+      const clearVisible = dialog.querySelector('[data-clear]');
+      const save = dialog.querySelector('[data-save]');
+      const close = dialog.querySelector('[data-close]');
+      const options = data.tasks.map((task, index) => {
         const label = document.createElement('label');
-        label.style.cssText = 'display:flex;align-items:start;gap:10px;padding:8px';
+        label.className = 'task-option';
         const input = document.createElement('input');
         input.type = 'checkbox';
         input.value = task.id;
-        const alreadyInTeacherScope = (data.syncedQuestionIds || []).includes(task.id);
-        input.checked = alreadyInTeacherScope || data.questionIds.includes(task.id);
-        input.disabled = alreadyInTeacherScope;
-        label.append(input, document.createTextNode(`${index + 1}. ${task.question} (${task.marks} marks)`));
-        if (alreadyInTeacherScope) {
-          const status = document.createElement('strong');
+        input.disabled = synced.has(task.id);
+        input.checked = input.disabled || selected.has(task.id);
+        const text = document.createElement('span');
+        text.textContent = `${index + 1}. ${task.question} (${task.marks} ${task.marks === 1 ? 'mark' : 'marks'})`;
+        label.append(input, text);
+        if (input.disabled) {
+          const status = document.createElement('small');
           status.textContent = 'Already in TeacherScope';
-          status.style.cssText = 'margin-left:auto;color:var(--primary);font-size:12px';
           label.append(status);
         }
         list.append(label);
+        return {label, input, initial:input.checked};
+      });
+      function updatePicker() {
+        const query = search.value.trim().toLocaleLowerCase();
+        options.forEach(({label}) => { label.hidden = !label.textContent.toLocaleLowerCase().includes(query); });
+        const visible = options.filter(({label}) => !label.hidden);
+        const editable = visible.filter(({input}) => !input.disabled);
+        const count = options.filter(({input}) => input.checked && !input.disabled).length;
+        const locked = options.filter(({input}) => input.disabled).length;
+        dialog.querySelector('[data-count]').textContent = `${count} selected for the tracker · ${locked} already in TeacherScope`;
+        dialog.querySelector('[data-empty]').hidden = visible.length > 0;
+        selectVisible.disabled = !editable.some(({input}) => !input.checked);
+        clearVisible.disabled = !editable.some(({input}) => input.checked);
+        save.disabled = !options.some(({input, initial}) => input.checked !== initial);
       }
-      const save = dialog.querySelector('[data-save]');
-      const close = dialog.querySelector('[data-close]');
+      function selectFiltered(checked) {
+        for (const {label, input} of options) if (!label.hidden && !input.disabled) input.checked = checked;
+        updatePicker();
+      }
+      selectVisible.onclick = () => selectFiltered(true);
+      clearVisible.onclick = () => selectFiltered(false);
+      search.oninput = list.onchange = updatePicker;
+      updatePicker();
       close.onclick = () => dialog.close();
-      dialog.oncancel = event => { if (save.disabled) event.preventDefault(); };
+      dialog.oncancel = event => { if (close.disabled) event.preventDefault(); };
       dialog.onclose = () => dialog.remove();
       save.onclick = async () => {
         const questionIds = [...list.querySelectorAll(':checked')].map(input => input.value);
@@ -6497,7 +6540,7 @@
           });
           if (!response.ok) throw Error((await response.json()).error || 'Could not save task selection.');
           dialog.close();
-          toast(`${questionIds.length} tasks selected for TeacherScope trackers.`, 'ok');
+          toast('Selection saved. Open the class tracker in TeacherScope to sync marks.', 'ok');
         } catch (error) { dialog.querySelector('[role="status"]').textContent = error.message; }
         finally { controls.forEach(control => { control.disabled = false; }); }
       };
