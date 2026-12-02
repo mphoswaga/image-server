@@ -167,3 +167,17 @@ body{background:radial-gradient(ellipse at 15% 5%,#bce8dc 0,transparent 45%),rad
   .workspace-mode #program li{min-height:38px}
   .workspace-mode #program .codeStep,.workspace-mode #program .inlineRepeat input{min-height:30px}
 }
+
+/* The final podium keeps names still while the pirates dance and spin. */
+#final.awards-stage{min-height:620px;padding:26px clamp(12px,4vw,48px)}
+#final.awards-stage h1{font-size:clamp(30px,4.3vw,60px);margin:8px 0}
+#final.awards-stage #podium{perspective:900px;padding-top:14px}
+#final.awards-stage #podium .pirate.portrait{animation:pirateAwardsDance 4s ease-in-out infinite}
+#final.awards-stage[data-awards="complete"] #podium .pirate.portrait{animation:pirateAwardsParty 4s ease-in-out infinite;animation-delay:0s}
+#final.awards-stage #podium [data-rank="1"]{border:1px solid #ffe28b88;background:linear-gradient(0deg,#d3a42a65,transparent 85%)}
+#final.awards-stage[data-awards="revealing"]:before{animation:none;opacity:.12}
+@keyframes pirateAwardsDance{0%,100%{transform:translateY(0) rotate(-7deg)}15%{transform:translateY(-18px) rotate(9deg)}30%{transform:translateY(0) rotate(-8deg)}40%{transform:translateY(-10px) rotateY(0)}70%{transform:translateY(-10px) rotateY(360deg)}85%{transform:translateY(-22px) rotate(8deg)}}
+@keyframes pirateAwardsParty{0%,100%{transform:translateY(0) rotate(-7deg)}15%{transform:translateY(-18px) rotate(9deg)}30%{transform:translateY(0) rotate(-8deg)}40%{transform:translateY(-10px) rotateY(0)}70%{transform:translateY(-10px) rotateY(360deg)}85%{transform:translateY(-22px) rotate(8deg)}}
+@media(max-width:550px){#final.awards-stage{min-height:480px}#final.awards-stage #podium .victoryCaptain strong{font-size:16px}}
+@media(prefers-reduced-motion:reduce){#final.awards-stage #podium .pirate.portrait{animation:none!important}}
+@media(min-width:1000px){#final.awards-stage{padding-top:18px;padding-bottom:18px}#final.awards-stage #podium .pirate.portrait{width:135px;height:150px}#final.awards-stage #podium [data-rank="1"]{padding-bottom:35px}#final.awards-stage #podium [data-rank="2"]{padding-bottom:20px}#final.awards-stage #podium .victoryCaptain{gap:8px}#final.awards-stage>p{margin:8px 0}}

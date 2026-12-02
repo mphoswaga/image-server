@@ -1,0 +1,43 @@
+const {test,expect}=require('@playwright/test');
+const E=require('../../codequest-engine');
+test('CodeQuest reveals third, second, first then dances together without poll restarts',async({page},info)=>{
+ const s=E.create({students:['Mia','Leo','Ava'].map((name,i)=>({id:String(i),name})),preview:true,staged:false},Date.now());s.phase='ended';s.round=3;
+ Object.values(s.players).forEach((p,i)=>{p.wins=3-i;p.solved=3-i;});
+ await page.route('**/api/game/awards/codequest**',r=>r.fulfill({json:{teacher:false,preview:true,state:E.view(s,'0',false)}}));
+ await page.clock.install();await page.goto('/codequest.html?game=awards');
+ const third=page.locator('#podium [data-rank="3"]'),second=page.locator('#podium [data-rank="2"]'),first=page.locator('#podium [data-rank="1"]');
+ await expect(first).toBeHidden();await expect(third).toBeHidden();await expect(page.locator('#final details')).toBeHidden();
+ await page.clock.runFor(2800);await expect(third).toBeVisible();await expect(second).toBeHidden();await expect(first).toBeHidden();
+ await page.clock.runFor(4000);await expect(second).toBeVisible();await expect(first).toBeHidden();
+ await page.clock.runFor(5600);await expect(first).toBeVisible();await expect(page.locator('#finalTitle')).toContainText('1st place · Mia');
+ await page.clock.runFor(4000);await expect(page.locator('#final')).toHaveAttribute('data-awards','complete');await expect(page.locator('#final details')).toBeVisible();
+ expect(await first.locator('.pirate').evaluate(el=>getComputedStyle(el).animationName)).toBe('pirateAwardsParty');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('pirates-final.png'),fullPage:true});
+});
+test('ColonyQuest reveal keeps winner secret, reveals ties together and can be dismissed mid-reveal',async({page},info)=>{
+ await page.route('**/colonyquest-live.js*',r=>r.fulfill({contentType:'application/javascript',body:''}));
+ await page.goto('/colonyquest-live.html');await page.clock.install();
+ await page.evaluate(()=>ColonyCelebration.show('awards',[{rank:1,name:'Mia',score:30},{rank:2,name:'Leo',score:20},{rank:3,name:'Ava',score:10}]));
+ await expect(page.locator('.cq-winners')).toBeHidden();await expect(page.locator('.cq-rank-1')).toBeHidden();
+ await page.clock.runFor(2800);await expect(page.locator('.cq-rank-3')).toBeVisible();await expect(page.locator('.cq-rank-2')).toBeHidden();
+ await page.clock.runFor(4000);await expect(page.locator('.cq-rank-2')).toBeVisible();await expect(page.locator('.cq-rank-1')).toBeHidden();
+ await page.clock.runFor(5600);await expect(page.locator('.cq-rank-1')).toBeVisible();
+ await page.clock.runFor(4000);await expect(page.locator('#cqCelebration')).toHaveAttribute('data-awards','complete');
+ expect(await page.locator('#cqCelebration').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('colonies-final.png'),fullPage:true});
+ await page.getByRole('button',{name:'View results',exact:true}).click();
+ await page.evaluate(()=>ColonyCelebration.show('ties',[{rank:1,name:'Mia',score:30},{rank:1,name:'Leo',score:30},{rank:3,name:'Ava',score:10}]));
+ await page.clock.runFor(2800);await expect(page.locator('.cq-rank-3')).toBeVisible();
+ await page.clock.runFor(5600);await expect(page.locator('.cq-rank-1').first()).toBeVisible();await expect(page.locator('.cq-rank-1').last()).toBeVisible();
+ await page.keyboard.press('Escape');await page.clock.runFor(20000);await expect(page.locator('#cqCelebration')).toHaveCount(0);
+});
+test('one winner, reduced motion, and skip complete without pending timers',async({page})=>{
+ await page.route('**/colonyquest-live.js*',r=>r.fulfill({contentType:'application/javascript',body:''}));
+ await page.goto('/colonyquest-live.html');await page.emulateMedia({reducedMotion:'reduce'});await page.clock.install();
+ await page.evaluate(()=>ColonyCelebration.show('solo',[{rank:1,name:'Mia',score:30}]));
+ await page.getByRole('button',{name:'Show all winners',exact:true}).click();
+ await expect(page.locator('.cq-rank-1')).toBeVisible();await expect(page.locator('#cqCelebration h1')).toHaveText('Mia wins!');
+ await page.clock.runFor(20000);await expect(page.locator('#cqCelebration h1')).toHaveText('Mia wins!');
+ expect(await page.locator('.cq-rank-1 img').evaluate(el=>getComputedStyle(el).animationName)).toBe('cq-gentle-celebration');
+});

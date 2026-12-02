@@ -4,6 +4,7 @@ test('colony celebrations show named winners, tied podiums and dismiss safely', 
   await page.goto('/colonyquest-live.html');
   await page.evaluate(() => window.ColonyCelebration.multiplayer({id:'celebration-test',players:[{name:'Amina',strength:120},{name:'Bao',strength:120},{name:'Chi',strength:90},{name:'Dan',strength:70}]}));
   await expect(page.locator('#cqCelebration')).toBeVisible();
+  await page.getByRole('button',{name:'Show all winners',exact:true}).click();
   await expect(page.locator('#cqCelebration h1')).toHaveText('Shared champions!');
   await expect(page.locator('.cq-winners figcaption')).toHaveText(['Amina','Bao']);
   await expect(page.locator('.cq-place')).toHaveCount(3);
@@ -15,6 +16,7 @@ test('colony celebrations show named winners, tied podiums and dismiss safely', 
   await expect(page.locator('#cqCelebration')).toHaveCount(0);
   await page.evaluate(() => window.ColonyCelebration.show('board-test',[{name:'Leaf Legends',score:200,rank:1,members:[{name:'Amina'},{name:'Bao'}]},{name:'Root Rangers',score:150,rank:2,members:[]}]));
   await expect(page.locator('.cq-winners figcaption')).toHaveText(['Amina','Bao']);
+  await page.getByRole('button',{name:'Show all winners',exact:true}).click();
   await expect(page.locator('#cqCelebration h1')).toHaveText('Leaf Legends wins!');
   await page.keyboard.press('Escape');
   await expect(page.locator('#cqCelebration')).toHaveCount(0);
@@ -33,12 +35,14 @@ test('smartboard finish early opens a celebration with winning team members', as
   page.on('dialog', dialog=>dialog.accept());
   await page.locator('#endGameBtn').click();
   await expect(page.locator('#cqCelebration')).toBeVisible({timeout:20000});
+  await page.getByRole('button',{name:'Show all winners',exact:true}).click();
   await expect(page.locator('.cq-winners')).toContainText('Amina');
 });
 test('dance spins and jumps while learner labels stay still; reduced motion keeps a gentle celebration',async({page})=>{
  await page.route('**/colonyquest-live.js*',route=>route.fulfill({contentType:'application/javascript',body:''}));
  await page.goto('/colonyquest-live.html');
  await page.evaluate(()=>window.ColonyCelebration.show('dance',[{rank:1,name:'Champions',score:100,members:[{name:'Nguyễn Hoàng Trác Việt'},{name:'Amina'}]}]));
+ await page.getByRole('button',{name:'Show all winners',exact:true}).click();
  const label=page.locator('.cq-winners figcaption').first();
  const before=await label.boundingBox();
  const poses=await page.locator('.cq-winners img').first().evaluate(img=>{
@@ -56,6 +60,7 @@ test('a whole winning team keeps readable names alongside the podium',async({pag
  await page.route('**/colonyquest-live.js*',route=>route.fulfill({contentType:'application/javascript',body:''}));
  await page.goto('/colonyquest-live.html');
  await page.evaluate(()=>ColonyCelebration.show('large-team',[{name:'Leaf Legends',rank:1,score:200,members:Array.from({length:25},(_,i)=>({name:i===0?'Nguyễn Hoàng Trác Việt':`Learner ${i+1}`}))},{name:'Root Rangers',rank:2,score:150}]));
+ await page.getByRole('button',{name:'Show all winners',exact:true}).click();
  await expect(page.locator('.cq-winners figcaption')).toHaveCount(25);
  const results=await page.locator('.cq-results').boundingBox();expect(results.y+results.height).toBeLessThanOrEqual(768);
  expect(await page.locator('#cqCelebration').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
@@ -67,6 +72,7 @@ test('small dance groups do not create an inner scrollbar',async({page})=>{
  await page.route('**/colonyquest-live.js*',route=>route.fulfill({contentType:'application/javascript',body:''}));
  await page.goto('/colonyquest-live.html');
  await page.evaluate(()=>ColonyCelebration.show('small-dance',[{name:'Team 2',rank:1,score:687,members:[]},{name:'Team 1',rank:2,score:676}]));
+ await page.getByRole('button',{name:'Show all winners',exact:true}).click();
  await expect(page.locator('.cq-winners')).toHaveCSS('overflow-y','visible');
  await expect(page.locator('.cq-winners')).toHaveCSS('scrollbar-width','none');
  await expect(page.getByRole('button',{name:'View results',exact:true})).toBeInViewport();

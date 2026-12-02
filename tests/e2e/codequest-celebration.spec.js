@@ -21,7 +21,8 @@ test('final podium shows the top three named pirates and moving gold scene',asyn
  await page.route('**/api/game/podium/codequest**',r=>r.fulfill({json:{teacher:false,preview:true,state:E.view(s,'0',false)}}));
  await page.goto('/codequest.html?game=podium');await page.locator('header strong').click();
  await expect(page.locator('#podium .victoryCaptain')).toHaveCount(3);await expect(page.locator('#podium strong')).toHaveText(['Mia','Leo','Ava']);
- await expect(page.locator('#podium .celebrationGold')).toHaveCount(3);expect(await page.locator('#podium .pirate').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('podiumJump');
+ await page.getByRole('button',{name:'Show all winners',exact:true}).click();
+ await expect(page.locator('#podium .celebrationGold')).toHaveCount(3);expect(await page.locator('#podium .pirate').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('pirateAwardsParty');
  await expect.poll(()=>page.locator('audio[data-codequest-celebration]').evaluate(a=>!a.paused&&a.currentTime>0)).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:'/tmp/codequest-podium-'+test.info().project.name+'.png',fullPage:true});
