@@ -255,3 +255,11 @@ test("changing opponents after a submitted answer opens the next question exactl
     assert.equal(a.answers.length, 2);
   }
 });
+
+test('teacher live student work updates answers and stays out of learner snapshots',()=>{
+ const {m,a,b}=room();assert.equal(m.snapshot(null,true).studentWork.find(p=>p.id===a.id).answers.length,0);
+ m.answer(a.id,0,0,5100);
+ const work=m.snapshot(null,true).studentWork.find(p=>p.id===a.id);
+ assert.equal(work.answers[0].answer,'Yes');assert.equal(work.answers[0].correct,true);
+ assert.equal(work.phase,'upgrade');assert.equal(m.snapshot(b.id,false).studentWork,undefined);
+});

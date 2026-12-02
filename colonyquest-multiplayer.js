@@ -616,6 +616,17 @@ class ColonyMatch {
           }
         : null,
     };
+    if (teacher) snapshot.studentWork = this.active().filter(p => !p.npc).map(p => {
+      const round = s.pacing === 'individual' ? p.round || 0 : s.round;
+      const question = s.questions[round];
+      return {id:p.id, name:p.name, phase:p.teacherPaused?'paused':p.phase || s.phase,
+        connected:p.connected, round, question:question?.question || 'Questions complete',
+        options:question?.options || [], colony:p.colony,
+        answers:p.answers.map(a => ({...a, question:s.questions[a.round]?.question,
+          answer:s.questions[a.round]?.options[a.choice] ?? 'No answer',
+          expected:s.questions[a.round]?.options[s.questions[a.round]?.correctIndex]})),
+        upgrades:p.upgrades.slice(-10)};
+    });
     return s.pacing === 'individual' ? this.individualSnapshot(snapshot, p, teacher, now, watchId) : snapshot;
   }
   report() {

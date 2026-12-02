@@ -19,3 +19,13 @@ test('configurable lives and first correct submission decide the duel',()=>{
   assert.equal(E.view(s,'a',false).startingLives,startingLives);
  }
 });
+
+test('teacher can inspect live code and test frames without exposing them to opponents',()=>{
+ const s=create();E.start(s,2000);const program=[{op:'move'}];
+ E.action(s,'0',{action:'save',round:s.round,revision:0,program},2001);
+ E.action(s,'0',{action:'test',round:s.round,program},2002);
+ const teacher=E.view(s,null,true).players.find(p=>p.id==='0');
+ assert.deepEqual(teacher.program,program);assert.ok(teacher.lastTest.result.frames.length>1);
+ const rival=E.view(s,'1',false).players.find(p=>p.id==='0');
+ assert.equal(rival.program,undefined);assert.equal(rival.lastTest,undefined);
+});

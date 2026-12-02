@@ -753,6 +753,28 @@
       hostPolling = false;
     }
   }
+  let watchedStudent = '';
+  function renderStudentWork(s) {
+    let panel = $('studentWork');
+    if (!panel) {
+      panel = document.createElement('section'); panel.id = 'studentWork'; panel.className = 'colony-card';
+      panel.innerHTML = '<h2>Watch a student live</h2><label>Student <select id="studentWorkSelect"></select></label><p>Updates every few seconds · teacher view only</p><div id="studentWorkDetail"></div>';
+      $('leaderboard').before(panel);
+      $('studentWorkSelect').onchange = e => { watchedStudent = e.target.value; renderStudentWork(state); };
+    }
+    const rows = s.studentWork || [], select = $('studentWorkSelect');
+    const signature = JSON.stringify(rows.map(p => [p.id,p.name]));
+    if (select.dataset.signature !== signature) {
+      select.dataset.signature = signature;
+      select.innerHTML = '<option value="">Choose a student</option>' + rows.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    }
+    if (!rows.some(p => p.id === watchedStudent)) watchedStudent = '';
+    select.value = watchedStudent;
+    const p = rows.find(p => p.id === watchedStudent), detail = $('studentWorkDetail');
+    if (!p) { detail.textContent = 'Select a learner to see their questions, answers and colony actions.'; return; }
+    const html = `<h3>${esc(p.name)} · ${p.connected ? 'Connected' : 'Reconnecting'} · ${esc(p.phase)}</h3><p><b>Question ${p.round+1}:</b> ${esc(p.question)}</p><p>${p.options.map(esc).join(' · ')}</p><p>🌾 Food ${p.colony.food} · 🐜 Workers ${p.colony.workers} · 🛡 Soldiers ${p.colony.soldiers}</p><h3>Submitted answers (${p.answers.length})</h3><div style="max-height:320px;overflow:auto">${p.answers.slice().reverse().map(a => `<p><b>${a.round+1}. ${esc(a.question)}</b><br>${esc(a.answer)} — ${a.correct ? '✓ Correct' : 'Incorrect · expected '+esc(a.expected)}</p>`).join('') || 'No answers submitted yet.'}</div><h3>Recent colony actions</h3><p>${p.upgrades.map(u => esc(u.key)+' (question '+(u.round+1)+')').join(' · ') || 'No upgrades yet.'}</p>`;
+    if (detail.innerHTML !== html) detail.innerHTML = html;
+  }
   function renderHost(data) {
     if (!Array.isArray(data.classes) || !Array.isArray(data.rosterIds) ||
         !Array.isArray(data.history) || !Object.hasOwn(data, 'match') ||
@@ -828,6 +850,7 @@
         )
         .join('') ||
       '<article class="colony-card"><strong>Waiting for your learners</strong><p>Share the learner link above.</p></article>';
+    renderStudentWork(s);
     renderActivity(s);
     $('attendance').innerHTML =
       data.attendance.map((p) => `<span>${p.joined ? '✓' : '○'} ${esc(p.name)}</span>`).join('') ||
