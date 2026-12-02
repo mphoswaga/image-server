@@ -6,6 +6,7 @@ test('teacher invites a future account to copy roster without sharing original r
  const original=await result.json();
  const email=`roster-recipient-${Date.now()}@example.test`;
  await page.locator('#rostersBtn').click();
+ await page.locator('summary').filter({hasText:'Share class rosters'}).click();
  await page.locator('#rosterShareEmail').fill(email);
  await page.locator('#rosterShareClasses input').check();
  await page.getByRole('button',{name:'Invite to copy rosters'}).click();
@@ -13,7 +14,9 @@ test('teacher invites a future account to copy roster without sharing original r
  const context=await browser.newContext(),other=await context.newPage();
  try{
   const signup=await context.request.post('http://127.0.0.1:4341/api/signup',{data:{email,password:'Test-password-123!',name:'Other Teacher'}});expect(signup.ok()).toBeTruthy();
+  await other.addInitScript(()=>localStorage.setItem('lc_wizard_done','1'));
   await other.goto('http://127.0.0.1:4341/');await other.locator('#rostersBtn').click();
+  await other.locator('summary').filter({hasText:'Share class rosters'}).click();
   await expect(other.locator('#rosterShareInvites')).toContainText('Shared 3B4');
   await other.getByRole('button',{name:'Accept roster copies'}).click();
   await expect(other.locator('#rosterList')).toContainText('Shared 3B4');

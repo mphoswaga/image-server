@@ -65,6 +65,12 @@ test('answer corrections persist and propagate across grades only for matching t
   expect((await saved).ok()).toBeTruthy();
   await expect(page.locator('#answerMarkResults .answer-mark-control').first().locator('input')).toHaveValue(draftMark);
   expect((await (await page.request.get(source.api+'/results')).json()).submissions[0].grades[source.question.id].criteria[0].awarded).toBe(field.marks);
+  const preview=await (await page.request.patch(source.api+'/grade/answer',{data:{...payload,applyToAll:true,preview:true}})).json();
+  expect(preview).toMatchObject({updated:2,classes:2,skipped:0});
+  const bulkResult=await (await page.request.patch(source.api+'/grade/answer',{data:{...payload,applyToAll:true,signature:preview.signature}})).json();
+  const undo=await page.request.post(source.api+'/grade/undo',{data:{token:bulkResult.undoToken}});
+  expect(undo.ok(),await undo.text()).toBeTruthy();
+  expect((await (await page.request.get(source.api+'/results')).json()).submissions[0].grades[source.question.id].criteria[0].awarded).toBe(field.marks);
   const all=await page.request.patch(source.api+'/grade/answer',{data:{...payload,applyToAll:true}});
   expect(await all.json()).toMatchObject({ok:true,updated:2,classes:2});
   expect((await (await page.request.get(copy.api+'/results')).json()).submissions[0].grades[copy.question.id].criteria[0].awarded).toBe(0);

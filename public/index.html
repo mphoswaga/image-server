@@ -1282,6 +1282,9 @@
     /* Entry-mode selector: start fresh, or bring your own plan / slides */
     .mode-select { max-width:880px; margin:0 auto 18px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
     .mode-card { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; padding:16px; border:1.5px solid var(--border); border-radius:14px; background:var(--card); cursor:pointer; font-family:inherit; transition:border-color .15s, box-shadow .15s, transform .06s; }
+    .lesson-desk-actions {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.6rem;border-bottom:1px solid var(--border);padding-bottom:1rem}
+    .lesson-desk-actions button {display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.55rem .95rem;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}
+    .lesson-desk-actions button:first-child {color:white;background:#15604c}
     .mode-card:hover { border-color:var(--accent); transform:translateY(-1px); box-shadow:var(--sh); }
     .mode-card:active { transform:translateY(0); box-shadow:var(--sh-sm); }
     .mode-card.active { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -2944,6 +2947,11 @@
 
     <!-- Entry mode: start fresh, or bring your own plan / slides -->
     <div class="mode-select" id="modeSelect" aria-label="Choose your starting point">
+      <nav class="lesson-desk-actions" aria-label="Your teaching desk">
+        <button type="button" id="deskContinue"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg>Continue planning</button>
+        <button type="button" id="deskClass"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Open a class</button>
+        <button type="button" id="deskMark"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Mark submitted work</button>
+      </nav>
       <button type="button" class="mode-card active" data-mode="plan">
         <svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg>
         <span class="mc-title">Start with objectives</span>
@@ -6548,6 +6556,19 @@
       dialog.showModal();
     }
 
+    function reviewMarkChange(title, detail, action) {
+      const dialog=document.createElement('dialog');
+      dialog.className='assessment-cross-class';
+      dialog.style.maxWidth='520px';
+      dialog.setAttribute('aria-label',title);
+      const heading=document.createElement('h3'),summary=document.createElement('p'),footer=document.createElement('footer');
+      heading.textContent=title;summary.textContent=detail;footer.className='assessment-cross-actions';
+      const close=document.createElement('button'),apply=document.createElement('button');
+      close.className='btn ghost';apply.className='btn accent';close.textContent='Close';apply.textContent=action;
+      close.onclick=()=>dialog.close();apply.onclick=()=>dialog.close('apply');
+      footer.append(close,apply);dialog.append(heading,summary,footer);document.body.append(dialog);
+      return new Promise(resolve=>{dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='apply');};dialog.showModal();close.focus();});
+    }
     async function handleAssignmentPanelClick(e){
       const taskPicker = e.target.closest('[data-teacherscope-tasks]');
       if (taskPicker) {
@@ -6641,17 +6662,30 @@
         buttons.forEach(button=>button.disabled=true);
         answerGrade.textContent=applyAll?'Checking matching answers…':'Saving…';
         try{
-          const response=await fetch('/api/assignment/'+encodeURIComponent(assignId)+'/grade/answer',{
-            method:'PATCH',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({studentId,questionId,marksAwarded:input.valueAsNumber,
-              ...(fieldIndex!==undefined?{fieldIndex:Number(fieldIndex)}:{}),applyToAll:applyAll==='true'})
-          });
+          const url='/api/assignment/'+encodeURIComponent(assignId)+'/grade/answer';
+          const payload={studentId,questionId,marksAwarded:input.valueAsNumber,...(fieldIndex!==undefined?{fieldIndex:Number(fieldIndex)}:{}),applyToAll:applyAll==='true'};
+          const request=body=>fetch(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+          if(payload.applyToAll){
+            const preview=await request({...payload,preview:true}), plan=await preview.json();
+            if(!preview.ok)throw Error(plan.error);
+            const answer=typeof plan.answer==='string'?plan.answer:JSON.stringify(plan.answer);
+            const accepted=await reviewMarkChange(plan.field || plan.question,
+              'Answer “'+answer+'” · Set '+plan.marks+' marks for '+plan.updated+' learners across '+plan.classes+' classes. '+plan.skipped+' locked matches skipped.',
+              'Apply to matching answers');
+            if(!accepted){buttons.forEach(button=>button.disabled=false);answerGrade.textContent='Apply to all students and all grades';return;}
+            payload.signature=plan.signature;
+          }
+          const response=await request(payload);
           const result=await response.json();
           if(!response.ok)throw new Error(result.error||'Could not save answer marks.');
           toast(applyAll
             ? result.updated+' student results updated across '+result.classes+' classes.'+
               (result.skipped?' '+result.skipped+' matching answers are locked. Recall their results to update them.':'')
             : 'Answer mark and totals updated.','ok');
+          if(result.undoToken && await reviewMarkChange('Marks updated',result.updated+' learner results across '+result.classes+' classes.','Undo this change')){
+            const undo=await fetch('/api/assignment/'+encodeURIComponent(assignId)+'/grade/undo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:result.undoToken})});
+            const restored=await undo.json();if(!undo.ok)throw Error(restored.error);toast('Previous marks restored.','ok');
+          }
           await loadAssignmentResults(assignId,wrapId||'assignSubmissions');
         }catch(error){
           toast(error.message);
@@ -7985,7 +8019,27 @@
     $('navMenuBtn')?.addEventListener('click', toggleMainNavMenu);
     $('mainNavMenu')?.addEventListener('click', e=>{ if(e.target.closest('.nav-link')) closeMainNavMenu(); });
     document.addEventListener('click', e=>{ if(!$('nav')?.contains(e.target)) closeMainNavMenu(); });
-    $('homeBtn').onclick=goHome;
+    $('homeBtn').onclick=async()=>{
+      if(!currentWorkspaceId || !ctx?.assessmentDraft) return goHome();
+      await saveWorkspaceNow();
+      hideAllPanels(); stepsEl.style.display='flex'; show('plan'); setActiveNav('homeBtn');
+    };
+    $('deskContinue').onclick=async()=>{
+      try {
+        const response=await fetch('/api/lesson-workspaces');
+        if(!response.ok) throw Error('Could not open saved lessons.');
+        const {lessons=[]}=await response.json();
+        const latest=lessons.filter(lesson=>!lesson.archived).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt))[0];
+        if(latest) await resumeLessonWorkspace(latest.id);
+        else setStartMode('plan',true);
+      } catch(error){toast(error.message);}
+    };
+    $('deskClass').onclick=()=>$('rostersBtn').click();
+    $('deskMark').onclick=()=>{
+      assignmentStatusFilter='pending';
+      $('assignmentClassFilter').value=$('assignmentTypeFilter').value=$('assignmentSearch').value='';
+      openAssignments(); resetAssignmentFilters();
+    };
     $('lessonsBack').onclick=goHome;
     $('lessonsBackTop').onclick=goHome;
     $('newLessonBtn').onclick=goHome;

@@ -265,7 +265,7 @@
         $('submitBtn').hidden = false;
       }
       editedTasks.add(id);
-      if (!practicalSaving) return saveDraft();
+      if (!practicalSaving) return saveDraft(id);
       pendingPractical.set(id, (pendingPractical.get(id) || 0) + 1);
       keepPendingDraft();
       saveStatus('Saving your work…');
@@ -376,16 +376,48 @@
     // The generator sometimes bakes "(N marks)" into the question text itself;
     // strip it since the marks badge is always rendered separately below.
     function stripMarks(q) { return String(q || '').replace(/\s*\(\d+\s*marks?\)\s*$/i, ''); }
-    function saveDraft() {
-      // Formal assessments use the authenticated server draft only. Ordinary
-      // lesson-pack assignments retain local recovery, keyed to this learner
-      // so another child on the same device cannot inherit the answers.
+    const pendingAnswers = new Map();
+    let answerTimer, answerWrite, connectionInterrupted = false;
+    function storePendingAnswers() {
+      if (!draftKey) return;
+      try {
+        if (pendingAnswers.size) sessionStorage.setItem(draftKey + '_answers',JSON.stringify(Object.fromEntries(pendingAnswers)));
+        else sessionStorage.removeItem(draftKey + '_answers');
+      } catch {}
+    }
+    function queueAnswerSave(delay=650) {
+      clearTimeout(answerTimer);
+      if (pendingAnswers.size && delivery.phase === 'open') answerTimer=setTimeout(()=>flushAnswers().catch(()=>{}),delay);
+    }
+    async function flushAnswers() {
+      if (answerWrite) {await answerWrite; return flushAnswers();}
+      const available=new Set(questions.map(q=>q.id));
+      const entries=[...pendingAnswers].filter(([id])=>available.has(id));
+      if (!entries.length || delivery.phase !== 'open') return;
+      const snapshot=Object.fromEntries(entries);
+      answerWrite=saveServerDraft(false,snapshot).then(result=>{
+        for (const id of result.savedQuestionIds || []) {
+          if (pendingAnswers.has(id) && JSON.stringify(pendingAnswers.get(id))===JSON.stringify(snapshot[id])) pendingAnswers.delete(id);
+        }
+        storePendingAnswers();
+        saveStatus(pendingAnswers.size ? 'Waiting to save. Keep this tab open.' : 'Your answers are saved.');
+        if (pendingAnswers.size) queueAnswerSave(2000);
+      }).catch(error=>{
+        saveStatus('Waiting to save. Keep this tab open.');
+        if (!error.status || error.status>=500 || error.status===429) queueAnswerSave(2500);
+        throw error;
+      }).finally(()=>{answerWrite=null;});
+      return answerWrite;
+    }
+    window.addEventListener('online',()=>{if(delivery.mode==='live')refreshLiveTake();queueAnswerSave(0);});
+    function saveDraft(changedId) {
+      // Pending exam edits live in this learner’s tab until the server acknowledges them.
       if (assignmentType !== 'assessment' && draftKey) {
         try { localStorage.setItem(draftKey, JSON.stringify({ answers, savedAt: Date.now() })); } catch {}
       }
       if (assignmentType === 'assessment' && delivery.phase === 'open') {
-        clearTimeout(serverDraftTimer);
-        serverDraftTimer = setTimeout(() => saveServerDraft(false).catch(() => {}), 650);
+        for (const id of changedId ? [changedId] : Object.keys(answers)) pendingAnswers.set(id,structuredClone(answers[id]));
+        storePendingAnswers();saveStatus('Waiting to save…');queueAnswerSave();
       }
     }
 
@@ -565,11 +597,11 @@
           opt.classList.add('sel');
           opt.querySelector('input').checked = true;
           answers[box.dataset.qid] = Number(opt.dataset.i);
-          saveDraft();
+          saveDraft(box.dataset.qid);
         });
       });
       $('questions').querySelectorAll('textarea').forEach(ta => {
-        ta.addEventListener('input', () => { answers[ta.dataset.qid] = ta.value; saveDraft(); });
+        ta.addEventListener('input', () => { answers[ta.dataset.qid] = ta.value; saveDraft(ta.dataset.qid); });
       });
     }
 
@@ -620,16 +652,18 @@
       delivery = take.delivery || delivery;
       const nextActiveQuestion = take.activeQuestion || null;
       const stateKey = [delivery.phase, delivery.activeSectionIndex, delivery.classPhase || '', delivery.classActiveSectionIndex == null ? '' : delivery.classActiveSectionIndex, delivery.activeQuestionIndex == null ? '' : delivery.activeQuestionIndex, nextActiveQuestion && nextActiveQuestion.id || '', take.sectionCompleted].join(':');
-      if (stateKey === liveStateKey) return;
+      if (stateKey === liveStateKey && !connectionInterrupted) return;
+      connectionInterrupted=false;
       liveStateKey = stateKey;
       questions = take.questions || [];
       questionSyncActive = !!take.questionSyncActive;
       activeQuestion = nextActiveQuestion;
       // The authenticated server draft is authoritative on every live-state
       // transition; clear any previous learner's in-memory answers first.
-      replaceAnswers(take.draftAnswers || {});
+      replaceAnswers({...take.draftAnswers,...Object.fromEntries(pendingAnswers)});
+      queueAnswerSave(0);
       if (delivery.phase === 'lobby') return showLiveStatus('Waiting for your teacher', 'You are safely in the classroom lobby. The first section will appear when your teacher starts.');
-      if (delivery.phase === 'paused') return showLiveStatus('Assessment paused', 'Your answers are saved. Wait for your teacher to resume.');
+      if (delivery.phase === 'paused') return showLiveStatus('Assessment paused', pendingAnswers.size ? 'Your answer is waiting to save when the assessment resumes.' : 'Wait for your teacher to resume.');
       if (delivery.phase === 'closed') return showLiveStatus('Assessment closed', 'Your teacher has closed this assessment.');
       if (delivery.phase === 'marking') {
         $('liveStatus').style.display = 'none'; $('form').style.display = 'block'; $('questions').style.display = 'none';
@@ -664,13 +698,15 @@
         const take = await response.json();
         if (!response.ok) throw new Error(take.error || 'Could not update this assessment.');
         if (take.alreadySubmitted) {
+          clearTimeout(answerTimer);pendingAnswers.clear();storePendingAnswers();
           if (take.schoolFair && !showScratchAfterProject) { location.replace(codeQuestPlay); return; }
           const myRes = await fetch('/api/assignment/' + assignmentId + '/my-results');
           const mine = await myRes.json();
           if (myRes.ok) { questions = take.questions; renderResults(mine, mine.answers); }
         } else applyLiveTake(take);
       } catch (error) {
-        if (!navigator.onLine) showLiveStatus('Connection lost', 'Your work remains saved on this device. Reconnecting…');
+        connectionInterrupted=true;
+        if (!navigator.onLine) showLiveStatus('Connection lost','Keep this tab open. Your question will return when you reconnect.');
       } finally { livePollBusy = false; }
     }
 
@@ -707,6 +743,10 @@
         showScratchAfterProject = meta.assessmentType === 'project' &&
           /^(?:(?:grade|year)\s*)?2(?:\s*[a-z]\d*)?$/i.test(String(meta.grade || '').trim());
         draftKey = meta.draftScope ? `${draftKeyBase}_${meta.draftScope}` : null;
+        pendingAnswers.clear();clearTimeout(answerTimer);
+        if (draftKey && assignmentType==='assessment') {
+          try {for (const [key,value] of Object.entries(JSON.parse(sessionStorage.getItem(draftKey+'_answers')||'{}'))) pendingAnswers.set(key,value);} catch {}
+        }
         replaceAnswers({});
         liveStateKey = '';
         if (meta.hasRoster === false) {
@@ -722,6 +762,7 @@
         $('loading').style.display = 'none';
 
         if (take.alreadySubmitted) {
+          clearTimeout(answerTimer);pendingAnswers.clear();storePendingAnswers();
           if (take.schoolFair && !showScratchAfterProject) { location.replace(codeQuestPlay); return; }
           const myRes = await fetch('/api/assignment/' + assignmentId + '/my-results');
           const my = await myRes.json();
@@ -737,8 +778,9 @@
         const localAnswers = restoreDraft();
         // Start from a clean object when the authenticated identity changes;
         // the server copy wins over the same learner's scoped local fallback.
-        replaceAnswers({ ...localAnswers, ...(take.draftAnswers || {}) });
+        replaceAnswers({ ...localAnswers, ...(take.draftAnswers || {}), ...Object.fromEntries(pendingAnswers) });
         delivery = take.delivery || delivery;
+        queueAnswerSave();
         if (delivery.mode === 'live') {
           applyLiveTake(take);
           clearInterval(livePollTimer);
@@ -890,7 +932,7 @@
       const btn = $('submitBtn'); btn.disabled = true; $('submitErr').textContent = '';
       if (btn.dataset.mode === 'section') {
         btn.innerHTML = '<span class="spinner"></span>Saving…';
-        try { await saveServerDraft(true); btn.disabled = false; btn.textContent = 'I’m ready for the next section'; liveStateKey = ''; await refreshLiveTake(); }
+        try { if(answerWrite)await answerWrite;clearTimeout(answerTimer);const receipt=await saveServerDraft(true);for(const id of receipt.savedQuestionIds || [])pendingAnswers.delete(id);storePendingAnswers(); btn.disabled = false; btn.textContent = 'I’m ready for the next section'; liveStateKey = ''; await refreshLiveTake(); }
         catch (err) { $('submitErr').textContent = err.message; btn.disabled = false; btn.textContent = 'I’m ready for the next section'; }
         return;
       }
@@ -948,7 +990,7 @@
           }
         }
         if (!r.ok && !(schoolFair && d.code === 'assessment_already_submitted')) throw new Error(d.error);
-        clearDraft();
+        clearTimeout(answerTimer);pendingAnswers.clear();storePendingAnswers();clearDraft();
         if (recoveryKey) { try { sessionStorage.removeItem(recoveryKey); } catch {} }
         if (schoolFair && !showScratchAfterProject) { location.href = codeQuestPlay; return; }
         if (lessonTask) { await init(); return; }

@@ -4361,6 +4361,30 @@ for(const method of ['post','patch'])app[method]('/api/assignment/:id/feedback',
 
 // Correct an answer field, or apply a reviewed mark to the same response
 // across this teacher's matching tasks, including copies in other grades.
+function markUndoPath(userId) {
+  return path.join(DATA_DIR,'mark-undo',crypto.createHash('sha256').update(String(userId)).digest('hex')+'.json');
+}
+function markDigest(submission) {
+  return crypto.createHash('sha256').update(JSON.stringify(submission)).digest('hex');
+}
+app.post('/api/assignment/:id/grade/undo',requireAuth,(req,res)=>{
+  const filename=markUndoPath(req.userId);
+  if (!fs.existsSync(filename)) return res.status(409).json({error:'There is no bulk change to undo.'});
+  const batch=JSON.parse(fs.readFileSync(filename,'utf8'));
+  if (batch.token!==req.body?.token || batch.assignment!==req.params.id) return res.status(409).json({error:'Only the latest bulk change can be undone.'});
+  const restore=[];
+  for (const item of batch.items) {
+    const record=assignments.getAssignment(item.assignment);
+    if (!record || record.teacherId!==req.userId || bulkMarkLock(record)) return res.status(409).json({error:'A matching assessment is locked. Check its results first.'});
+    const current=assignments.getSubmission(record.id,item.before.studentId);
+    if (current && markDigest(current)===markDigest(item.before)) continue;
+    if (!current || markDigest(current)!==item.after) return res.status(409).json({error:'A learner’s work has changed since this update. Review the marks individually.'});
+    restore.push(item);
+  }
+  for (const item of restore) assignments.saveSubmission(item.assignment,item.before);
+  fs.unlinkSync(filename);
+  res.json({updated:restore.length});
+});
 app.patch('/api/assignment/:id/grade/answer', requireAuth, (req, res) => {
   const source = assignments.getAssignment(req.params.id);
   if (!source || source.teacherId !== req.userId) return res.status(404).json({error:'Assessment not found.'});
@@ -4397,8 +4421,21 @@ app.patch('/api/assignment/:id/grade/answer', requireAuth, (req, res) => {
         }
       }
     }
+    let token;
+    if (applyToAll) {
+      const items=[...targets.values()].map(({record,submission})=>({
+        assignment:record.id,before:assignments.getSubmission(record.id,submission.studentId),after:markDigest(submission)
+      }));
+      const signature=markDigest(items.map(item=>[item.assignment,item.before.studentId,markDigest(item.before),item.after]));
+      if(req.body.preview) return res.json({updated:items.length,classes:classes.size,skipped,signature,
+        question:question.question,field:fieldIndex===undefined?'':question.activity.inputs[fieldIndex].label,
+        answer:adjustment.response(question,original,fieldIndex),marks:marksAwarded});
+      if(req.body.signature && req.body.signature!==signature)return res.status(409).json({error:'Matching results changed. Preview the marks again.'});
+      token=crypto.randomUUID();
+      writeJsonAtomic(markUndoPath(req.userId),{token,assignment:source.id,items});
+    }
     for (const {record, submission} of targets.values()) assignments.saveSubmission(record.id, submission);
-    res.json({ok:true, updated:targets.size, classes:classes.size, skipped});
+    res.json({ok:true, updated:targets.size, classes:classes.size, skipped, undoToken:token});
   } catch (error) {
     res.status(400).json({error:error.message});
   }

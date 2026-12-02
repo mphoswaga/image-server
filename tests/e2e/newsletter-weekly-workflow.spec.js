@@ -10,18 +10,22 @@ test("coordinator creates a week, reuses content, previews and shares a class ar
   ).json();
   await page.goto("/newsletters.html");
   await page.locator("#spaces").selectOption(w.id);
+  await page.locator("#demoRole").selectOption("coordinator");
+  await page.locator("#newsletterNav [data-page=settings]").click();
   await page.getByText("Set up next week", { exact: true }).click();
   await page.locator("#nextWeekForm [name=week]").fill("Week 11");
-  await page.locator("#nextWeekForm [name=deadline]").fill("2026-10-27");
-  await page.locator("#nextWeekForm [name=sendDate]").fill("2026-10-30");
+  await page.locator("#nextWeekForm [name=deadline]").fill(new Date(Date.now()+4*86400000).toISOString().slice(0,10));
+  await page.locator("#nextWeekForm [name=sendDate]").fill(new Date(Date.now()+7*86400000).toISOString().slice(0,10));
   await page
     .getByRole("button", { name: "Create next week", exact: true })
     .click();
+  await page.locator("#newsletterNav [data-page=newsletter]").click();
   await expect(page.locator(".report-heading")).toContainText("Week 11");
   await page
     .locator("#reports")
     .getByRole("button", { name: /Demo Grade 3.*Sample week/ })
     .click();
+  await page.locator("#newsletterNav [data-page=sharing]").click();
   await page
     .getByText("Copy a saved subject to other classes", { exact: true })
     .click();
