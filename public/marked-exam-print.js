@@ -64,8 +64,42 @@
  async function open(assignId,studentId){
   const popup=window.open('','_blank');if(!popup)throw Error('Allow pop-ups to open the printable exam.');
   popup.opener=null;popup.document.body.textContent='Preparing the latest saved marks…';
-  try{const r=await fetch('/api/assignment/'+encodeURIComponent(assignId)+'/results?printStudent='+encodeURIComponent(studentId),{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'Could not load the marked exam.');popup.document.open();popup.document.write(html(d,studentId));popup.document.close();popup.document.getElementById('printExam').addEventListener('click',()=>popup.print());popup.focus();}
-  catch(e){popup.close();throw e;}
+  try {
+    const r=await fetch('/api/assignment/'+encodeURIComponent(assignId)+'/results?printStudent='+encodeURIComponent(studentId),{cache:'no-store'});
+    const d=await r.json();
+    if(!r.ok)throw Error(d.error||'Could not load the marked exam.');
+    const doc=new DOMParser().parseFromString(html(d,studentId),'text/html');
+    const assets=new Map();
+    for(const img of doc.querySelectorAll('img.task-art')){
+      const url=new URL(img.getAttribute('src'),window.location.origin);
+      if(!assets.has(url.href)) assets.set(url.href,(async()=>{
+        const response=await fetch(url);
+        if(!response.ok)throw Error('A task illustration could not be loaded. Reopen the paper to retry.');
+        const blob=await response.blob();
+        return new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.onerror=()=>reject(Error('Could not read a task illustration.'));
+          reader.readAsDataURL(blob);
+        });
+      })());
+      img.src=await assets.get(url.href);
+    }
+    if(d.questions.some(q=>q.kind==='data-table') && !doc.querySelector('.station'))
+      throw Error('The station materials are missing from the saved paper.');
+    popup.document.open();
+    popup.document.write('<!doctype html>'+doc.documentElement.outerHTML);
+    popup.document.close();
+    const printButton=popup.document.getElementById('printExam');
+    printButton.disabled=true;
+    await Promise.all(Array.from(popup.document.images,img=>img.decode()));
+    printButton.addEventListener('click',()=>popup.print());
+    printButton.disabled=false;
+    popup.focus();
+  } catch(e){
+    if(!popup.closed)popup.document.body.textContent='The marked paper could not be prepared. '+e.message;
+    throw e;
+  }
  }
  async function feedback(assignId,studentId){
   if(document.getElementById('examFeedbackReview'))return;

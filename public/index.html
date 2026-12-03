@@ -2658,7 +2658,7 @@
     }
 </style>
   <link rel="stylesheet" href="/byte-feedback.css" />
-<link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=4"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=2"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
+<link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=5"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=2"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
   <link rel="stylesheet" href="/teacher-workspace.css?v=6">
 </head>
 <body data-byte-ui="teacher">
@@ -6949,7 +6949,7 @@
         const rows=d.questions.map(q=>gradeRowHTML(q, s, assignId, wrapId, (q.sectionTitle?`${q.sectionTitle} · `:'')+stripMarksText(q.question))).join('');
         if(isDataMarking(d)) return `<details class="data-student" data-marking-detail="student:${esc(s.studentId)}" data-marking-student="${esc(s.name)} ${esc(s.studentId)}">
           <summary><strong class="data-work-title">${esc(s.name)}</strong><span class="data-score">${s.draftOnly?'Still working':s.totalMarks+' / '+s.maxMarks}</span></summary>
-          ${!s.draftOnly?`<button type="button" class="btn ghost print-marked-exam" data-assign-id="${esc(assignId)}" data-student-id="${esc(s.studentId)}" data-wrap-id="${esc(wrapId)}">Print marked exam / PDF</button> <button type="button" class="btn ghost generate-exam-feedback" data-assign-id="${esc(assignId)}" data-student-id="${esc(s.studentId)}" data-wrap-id="${esc(wrapId)}">AI feedback for lost marks</button>`:''}
+          ${!s.draftOnly?`<button type="button" class="btn ghost print-marked-exam" data-assign-id="${esc(assignId)}" data-student-id="${esc(s.studentId)}" data-wrap-id="${esc(wrapId)}">Print illustrated paper / PDF</button> <button type="button" class="btn ghost generate-exam-feedback" data-assign-id="${esc(assignId)}" data-student-id="${esc(s.studentId)}" data-wrap-id="${esc(wrapId)}">AI feedback for lost marks</button>`:''}
           ${rows}</details>`;
         return `<div data-marking-student="${esc(s.name)} ${esc(s.studentId)}" style="margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:10px">
           <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px"><span>${esc(s.name)}${s.draftOnly?' <small style="color:var(--muted);font-weight:500">working</small>':''}</span><span>${s.totalMarks}/${s.maxMarks}</span></div>
