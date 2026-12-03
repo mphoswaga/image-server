@@ -24,6 +24,56 @@
   }).join('');
   return `${q.sectionInstructions?`<p>${esc(q.sectionInstructions)}</p>`:''}${art[topic]?image(art[topic],q.sectionTitle||'Station illustration'):''}${sources?`<ul>${sources}</ul>`:''}<table>${grid}</table><h3>Submitted work</h3><table><thead><tr><th>Field or instruction</th><th>Student answer</th><th>Marks</th></tr></thead><tbody>${answers}</tbody></table>`;
  }
+ const isCodeQuest=q=>q.kind==='codequest' && q.activity?.mission;
+ function codeQuestPaper(q,answer,grade){
+  const labels={move:'Move forward',left:'Turn left',right:'Turn right',collect:'Collect'};
+  const describe=program=>Array.isArray(program)&&program.length ? program.map(block=>block.op==='repeat'
+    ? 'Repeat '+block.count+' × ('+describe(block.body)+')' : labels[block.op]||block.op).join(' → ') : 'No blocks';
+  const criteria=Array.isArray(grade.criteria)?grade.criteria:[];
+  return `<figure><figcaption>Starting island in CodeQuest</figcaption><div data-codequest-board></div></figure>
+    ${q.activity.starter?.length?`<h3>Starting program</h3><div class="answer">${esc(describe(q.activity.starter))}</div>`:''}
+    <h3>Submitted program</h3><div class="answer">${esc(describe(answer))}</div>
+    ${criteria.length?`<h3>Mark breakdown</h3><ul>${criteria.map(item=>`<li>${esc(item.label)} · ${esc(item.awarded)} / ${esc(item.max)}</li>`).join('')}</ul>`:''}`;
+ }
+ async function renderCodeQuestBoards(popup,questions){
+  const boards=[...popup.document.querySelectorAll('[data-codequest-board]')];
+  if(!boards.length)return;
+  const frame=document.createElement('iframe');
+  frame.hidden=true;
+  try{
+   await new Promise((resolve,reject)=>{
+    frame.onload=resolve;
+    frame.onerror=reject;
+    frame.src='/codequest.html?assessment';
+    document.body.append(frame);
+   });
+   const game=frame.contentDocument;
+   const stylesheet=game.querySelector('link[href*="codequest.css"]');
+   const loadBoards=boards.map((host,index)=>{
+    const activity=questions[index].activity;
+    frame.contentWindow.mountAssessmentStage({
+     ...activity,checkpoint:activity.rubric?.checkpoint?.cell,secondCheckpoint:activity.rubric?.secondCheckpoint?.cell
+    },activity.starter,()=>{},()=>{});
+    const shadow=host.attachShadow({mode:'open'});
+    const wrapper=popup.document.createElement('div');
+    wrapper.className='assessment-workspace';
+    wrapper.append(game.getElementById('island').cloneNode(true));
+    const css=popup.document.createElement('link');
+    css.rel='stylesheet';
+    css.href=stylesheet.href;
+    const sizing=popup.document.createElement('style');
+    sizing.textContent='.assessment-workspace #island {width: min(85mm, 100%); height: auto; aspect-ratio: 1; margin: 0; animation: none;}';
+    return new Promise((resolve,reject)=>{
+     css.onload=resolve;
+     css.onerror=()=>reject(Error('The CodeQuest artwork could not be loaded.'));
+     shadow.append(css,sizing,wrapper);
+    });
+   });
+   await Promise.all(loadBoards);
+  }finally{
+   frame.remove();
+  }
+ }
  function html(d,id){
   const s=(d.submissions||[]).find(s=>String(s.studentId)===String(id));
   if(!s||s.draftOnly)throw Error('This student must submit before printing a marked exam.');
@@ -35,12 +85,13 @@
    const confirmed=marked&&['auto','teacher','ai-confirmed'].includes(g.source);
    max+=Number(q.marks)||0;if(marked)earned+=g.marksAwarded;if(!confirmed)pending++;
    const text=q.kind==='practical'?'Teacher observation':q.kind==='mcq'?(q.options?.[answer]??'No answer provided'):(answer===null||answer===undefined||answer===''?'No answer provided':answer);
-   const paper=stationPaper(q,answer,g);
+   const paper=isCodeQuest(q)?codeQuestPaper(q,answer,g):stationPaper(q,answer,g);
    if(paper) overview.push(`<tr><td>${i+1}</td><th>${esc(q.sectionTitle||q.question)}</th><td>${marked?esc(g.marksAwarded):'—'} / ${esc(q.marks)}</td></tr>`);
    return `<article class="${paper?'station':''}">${q.sectionTitle?`<p class="section">${esc(q.sectionTitle)}</p>`:''}<h2>${i+1}. ${esc(q.question)}</h2>${q.kind==='mcq'?`<ol type="A" class="options">${(q.options||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}<p class="mark">Mark: ${marked?esc(g.marksAwarded):'—'} / ${esc(q.marks)}${!marked?' · Awaiting marking':!confirmed?' · Provisional':''}</p>${paper || `<h3>Student answer</h3><div class="answer">${esc(typeof text==='object'?JSON.stringify(text):text)}</div>`}</article>`;
   }).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(s.name)} — ${esc(d.title||'Marked exam')}</title><style>
   *{box-sizing:border-box}body{font:12pt Arial,sans-serif;color:#182c39;margin:28px auto;max-width:800px;padding:0 20px;line-height:1.5}h1{font-size:22pt;margin-bottom:12px}h2{font-size:13pt;white-space:pre-wrap;overflow-wrap:anywhere}h3{font-size:10pt;margin:12px 0 4px}.meta{border-bottom:2px solid #213d52;padding-bottom:16px}.score{font-size:17pt;font-weight:bold}.section{font-weight:bold;color:#425665}article{border-bottom:1px solid #b9c3c9;padding:14px 0;break-inside:auto}h2,h3,.section,.mark{break-after:avoid}.answer{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#f4f6f8}.mark{font-weight:bold}.toolbar{padding:14px;background:#e9f2fa}button{padding:10px 18px;font:inherit;cursor:pointer}.options{font-size:11pt}@page{size:A4;margin:16mm}@media print{body{margin:0;padding:0;max-width:none;font-size:11pt}.toolbar{display:none}.answer{background:none;border-left:2px solid #c1c9ce}h1{margin-top:0}}
+  figure{margin:12px 0;break-inside:avoid}figcaption{font-weight:bold;margin-bottom:6px}
   .task-art{display:block;max-width:100%;max-height:36mm;object-fit:contain;margin:6px 0}.station table{width:100%;border-collapse:collapse;font-size:10pt}.station th,.station td{text-align:left;padding:5px;border:1px solid #bccacb;vertical-align:top}.station small{display:block;font-weight:normal}.station tr{break-inside:avoid}@media print{article+.station{break-before:page}}
   body{font-family:"Avenir Next",Arial,sans-serif;color:#183b40}
   .meta{border-top:6px solid #19706a;border-bottom:1px solid #9ebbb6;padding:18px 0}
@@ -91,7 +142,7 @@
     popup.document.close();
     const printButton=popup.document.getElementById('printExam');
     printButton.disabled=true;
-    await Promise.all(Array.from(popup.document.images,img=>img.decode()));
+    await Promise.all([renderCodeQuestBoards(popup,d.questions.filter(isCodeQuest)), ...Array.from(popup.document.images,img=>img.decode())]);
     printButton.addEventListener('click',()=>popup.print());
     printButton.disabled=false;
     popup.focus();
