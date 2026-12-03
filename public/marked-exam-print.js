@@ -93,7 +93,7 @@
   const signedTotal = `<div class="signed-total"><span>${earned} / ${max}</span><img id="printSignature" ${signature?`src="data:image/png;base64,${signature}"`:'hidden'} alt="Teacher signature"></div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(s.name)} — ${esc(d.title||'Marked exam')}</title><style>
   *{box-sizing:border-box}body{font:12pt Arial,sans-serif;color:#182c39;margin:28px auto;max-width:800px;padding:0 20px;line-height:1.5}h1{font-size:22pt;margin-bottom:12px}h2{font-size:13pt;white-space:pre-wrap;overflow-wrap:anywhere}h3{font-size:10pt;margin:12px 0 4px}.meta{border-bottom:2px solid #213d52;padding-bottom:16px}.score{font-size:17pt;font-weight:bold}.section{font-weight:bold;color:#425665}article{border-bottom:1px solid #b9c3c9;padding:14px 0;break-inside:auto}h2,h3,.section,.mark{break-after:avoid}.answer{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#f4f6f8}.mark{font-weight:bold}.toolbar{padding:14px;background:#e9f2fa}button{padding:10px 18px;font:inherit;cursor:pointer}.options{font-size:11pt}@page{size:A4;margin:16mm}@media print{body{margin:0;padding:0;max-width:none;font-size:11pt}.toolbar{display:none}.answer{background:none;border-left:2px solid #c1c9ce}h1{margin-top:0}}
-  .signed-total{float:right; margin:0 12px 6px 20px; text-align:center; color:#ce171c; break-inside:avoid}.signed-total span{display:block;font:36px "Bradley Hand","Segoe Print",cursive;transform:rotate(-7deg)}.signed-total img{display:block;width:110px;height:auto;margin-top:4px}
+  .signed-total{float:right; margin:0 12px 6px 20px; text-align:center; color:#ce171c; break-inside:avoid}.signed-total span{display:block;font:36px "Bradley Hand","Segoe Print",cursive;transform:rotate(-7deg)}.signed-total img:not([hidden]){display:block;width:110px;height:auto;margin-top:4px}
   figure{margin:12px 0;break-inside:avoid}figcaption{font-weight:bold;margin-bottom:6px}
   .task-art{display:block;max-width:100%;max-height:36mm;object-fit:contain;margin:6px 0}.station table{width:100%;border-collapse:collapse;font-size:10pt}.station th,.station td{text-align:left;padding:5px;border:1px solid #bccacb;vertical-align:top}.station small{display:block;font-weight:normal}.station tr{break-inside:avoid}@media print{article+.station{break-before:page}}
   body{font-family:"Avenir Next",Arial,sans-serif;color:#183b40}
@@ -151,10 +151,14 @@
      const file=signatureInput.files[0];
      if(!file)return;
      const img=popup.document.getElementById('printSignature');
-     const url=URL.createObjectURL(file);
      printButton.disabled=true;
      try{
-      img.src=url;
+      img.src=await new Promise((resolve,reject)=>{
+       const reader=new FileReader();
+       reader.onload=()=>resolve(reader.result);
+       reader.onerror=reject;
+       reader.readAsDataURL(file);
+      });
       await img.decode();
       img.hidden=false;
      }catch{
@@ -162,7 +166,6 @@
       img.removeAttribute('src');
       popup.alert('Choose a readable PNG or JPEG signature.');
      }finally{
-      URL.revokeObjectURL(url);
       printButton.disabled=false;
      }
     });
