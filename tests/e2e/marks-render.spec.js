@@ -11,6 +11,14 @@ test('Marks sheet supports search, weighting, class switching and export options
   gbClasses=['Grade 2B1','Grade 2B2','Grade 2B3','Grade 2B4','Grade 2B5','Grade 2B6','Grade 2B7','Grade 3B1','Grade 3B2','Grade 3B3','Grade 3B4','Grade 3B5','Grade 3B6','Grade 3B7'].map((name,i)=>({rosterId:name==='Grade 3B7'?'class3':'sample-class-'+i,name,assignments:3,games:3}));gbSelected='class3';renderClassBar();renderGradebook(mockMarks);
  });
  await expect(page.locator('.gb')).toBeVisible();await expectNoPageOverflow(page);
+ await page.locator('.marks-task-filter > summary').click();
+ await page.getByRole('checkbox',{name:/Exploring Output Devices/}).uncheck();
+ await expect(page.getByRole('columnheader',{name:/Exploring Output Devices/})).toHaveCount(0);
+ await expect(page.locator('.gb tbody tr').first().locator('td:visible')).toHaveCount(7);
+ await expect(page.locator('.gb tfoot td:visible')).toHaveCount(7);
+ await page.getByRole('button',{name:'Show all tasks'}).click();
+ await expect(page.getByRole('columnheader',{name:/Exploring Output Devices/})).toBeVisible();
+ await page.locator('.marks-task-filter > summary').click();
  await page.route('**/api/assignment/project/results',route=>route.fulfill({json:{
   title:'ICT Project Assessment: Presenting Information on Screen',teacherMarked:true,
   questions:[{id:'code',kind:'codequest',question:'Collect the treasure',marks:5}],

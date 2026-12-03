@@ -8981,6 +8981,7 @@
       };
       dialog.showModal();
     }
+    const marksTaskViews = new Map();
     function renderGradebook(g){
       $('marksBody').classList.remove('show-weights');
       if(!g.assessments.length){ $('marksBody').innerHTML='<div class="empty-state"><p>No recorded assessments for this class yet</p><p style="font-size:13px;color:var(--muted)">Tick “Marked by teacher” on a completed test or project. Games appear here automatically.</p></div>'; return; }
@@ -9006,7 +9007,34 @@
         <td class="avg">${r.average!=null?`<span class="gb-cell ${pctClass(r.average)}">${pctTxt(r.average)}</span>`:'<span class="gb-none">—</span>'}</td>
       </tr>`).join('');
       const foot=`<tr><td class="sticky">Class average</td>${g.assessments.map(a=>`<td>${pctTxt(a.average)}</td>`).join('')}<td>${pctTxt(g.classAverage)}</td></tr>`;
-      $('marksBody').innerHTML=summary+`<div class="marks-sheet-tools"><div><h3>Class mark sheet</h3><p>Select a test or project mark to adjust it, or its title to review submitted work. * marks an adjusted total.</p></div><label class="marks-search">Find a student<input id="marksStudentSearch" type="search" placeholder="Search by name"></label></div><details class="marks-average-settings"><summary>Average settings</summary><p>Weight 1 counts normally, 0.5 counts half, and 0 excludes an assessment from the weighted average.</p></details><div class="gb-scroll" tabindex="0" role="region" aria-label="Class mark sheet"><table class="gb" style="--marks-sheet-width:${190+132*g.assessments.length+95}px"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div><p id="marksSearchEmpty" class="hint" hidden>No students match this name.</p><details class="marks-overview"><summary><span>Assessment overview</span><small>Compare results and identify areas to revisit</small></summary>${LearningReport.html(LearningReport.gradebook(g))}</details>`;
+      $('marksBody').innerHTML=summary+`<div class="marks-sheet-tools"><div><h3>Class mark sheet</h3><p>Select a test or project mark to adjust it, or its title to review submitted work. * marks an adjusted total.</p></div><label class="marks-search">Find a student<input id="marksStudentSearch" type="search" placeholder="Search by name"></label></div><details class="marks-task-filter"><summary>Filter tasks <span id="marksTaskCount" aria-live="polite"></span></summary><fieldset style="display:grid;gap:8px;margin:8px 0;padding:12px;border:1px solid var(--border);border-radius:8px"><legend>Tasks to show</legend><div><button type="button" class="btn" id="marksAllTasks">Show all tasks</button></div>${g.assessments.map((task,index)=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-marks-task-index="${index}" checked> <span>${esc(task.title)} <small>· ${task.kind==='game'?'Game':esc(task.type||'Assessment')}</small></span></label>`).join('')}<small>The Average column and Excel export still use the full mark sheet.</small></fieldset></details><details class="marks-average-settings"><summary>Average settings</summary><p>Weight 1 counts normally, 0.5 counts half, and 0 excludes an assessment from the weighted average.</p></details><div class="gb-scroll" tabindex="0" role="region" aria-label="Class mark sheet"><table class="gb" style="--marks-sheet-width:${190+132*g.assessments.length+95}px"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div><p id="marksSearchEmpty" class="hint" hidden>No students match this name.</p><details class="marks-overview"><summary><span>Assessment overview</span><small>Compare results and identify areas to revisit</small></summary>${LearningReport.html(LearningReport.gradebook(g))}</details>`;
+      const taskChecks = [...$('marksBody').querySelectorAll('[data-marks-task-index]')];
+      const table = $('marksBody').querySelector('table.gb');
+      const savedTasks = marksTaskViews.get(g.rosterId);
+      if (savedTasks) {
+        taskChecks.forEach((box,index) => { box.checked = savedTasks.has(g.assessments[index].id); });
+        if (!taskChecks.some(box => box.checked)) taskChecks.forEach(box => { box.checked = true; });
+      }
+      function updateTaskColumns() {
+        const shown = taskChecks.filter(box => box.checked).length;
+        const selected = new Set();
+        taskChecks.forEach((box,index) => {
+          if (box.checked) selected.add(g.assessments[index].id);
+          box.disabled = box.checked && shown === 1;
+          for (const row of table.rows) row.cells[index+1].style.display = box.checked ? '' : 'none';
+        });
+        if (shown === taskChecks.length) marksTaskViews.delete(g.rosterId);
+        else marksTaskViews.set(g.rosterId, selected);
+        $('marksTaskCount').textContent = `· ${shown} of ${taskChecks.length} shown`;
+        table.style.setProperty('--marks-sheet-width', `${190+132*shown+95}px`);
+        table.parentElement.scrollLeft = 0;
+      }
+      taskChecks.forEach(box => box.addEventListener('change', updateTaskColumns));
+      $('marksAllTasks').onclick = () => {
+        taskChecks.forEach(box => { box.checked = true; });
+        updateTaskColumns();
+      };
+      updateTaskColumns();
       $('marksBody').querySelectorAll('.gb-adjust-mark').forEach(button => {
         button.onclick = () => openMarksAdjustment(g, button);
       });
