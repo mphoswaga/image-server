@@ -89,9 +89,8 @@
    if(paper) overview.push(`<tr><td>${i+1}</td><th>${esc(q.sectionTitle||q.question)}</th><td>${marked?esc(g.marksAwarded):'—'} / ${esc(q.marks)}</td></tr>`);
    return `<article class="${paper?'station':''}">${q.sectionTitle?`<p class="section">${esc(q.sectionTitle)}</p>`:''}<h2>${i+1}. ${esc(q.question)}</h2>${q.kind==='mcq'?`<ol type="A" class="options">${(q.options||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}<p class="mark">Mark: ${marked?esc(g.marksAwarded):'—'} / ${esc(q.marks)}${!marked?' · Awaiting marking':!confirmed?' · Provisional':''}</p>${paper || `<h3>Student answer</h3><div class="answer">${esc(typeof text==='object'?JSON.stringify(text):text)}</div>`}</article>`;
   }).join('');
-  const signature = !pending && d.questions.some(isCodeQuest)
-    && /^[A-Za-z0-9+/]+={0,2}$/.test(d.printSignature || '') ? d.printSignature : '';
-  const signedTotal = signature ? `<div class="signed-total"><span>${earned} / ${max}</span><img src="data:image/png;base64,${signature}" alt="Teacher signature"></div>` : '';
+  const signature = /^[A-Za-z0-9+/]+={0,2}$/.test(d.printSignature || '') ? d.printSignature : '';
+  const signedTotal = `<div class="signed-total"><span>${earned} / ${max}</span><img id="printSignature" ${signature?`src="data:image/png;base64,${signature}"`:'hidden'} alt="Teacher signature"></div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(s.name)} — ${esc(d.title||'Marked exam')}</title><style>
   *{box-sizing:border-box}body{font:12pt Arial,sans-serif;color:#182c39;margin:28px auto;max-width:800px;padding:0 20px;line-height:1.5}h1{font-size:22pt;margin-bottom:12px}h2{font-size:13pt;white-space:pre-wrap;overflow-wrap:anywhere}h3{font-size:10pt;margin:12px 0 4px}.meta{border-bottom:2px solid #213d52;padding-bottom:16px}.score{font-size:17pt;font-weight:bold}.section{font-weight:bold;color:#425665}article{border-bottom:1px solid #b9c3c9;padding:14px 0;break-inside:auto}h2,h3,.section,.mark{break-after:avoid}.answer{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#f4f6f8}.mark{font-weight:bold}.toolbar{padding:14px;background:#e9f2fa}button{padding:10px 18px;font:inherit;cursor:pointer}.options{font-size:11pt}@page{size:A4;margin:16mm}@media print{body{margin:0;padding:0;max-width:none;font-size:11pt}.toolbar{display:none}.answer{background:none;border-left:2px solid #c1c9ce}h1{margin-top:0}}
   .signed-total{float:right; margin:0 12px 6px 20px; text-align:center; color:#ce171c; break-inside:avoid}.signed-total span{display:block;font:36px "Bradley Hand","Segoe Print",cursive;transform:rotate(-7deg)}.signed-total img{display:block;width:110px;height:auto;margin-top:4px}
@@ -113,7 +112,7 @@
   .station tbody tr:nth-child(even){background:#f3f7f6}.station thead th:last-child{white-space:nowrap}
   .station ul{padding:7px 12px 7px 26px;background:#f1f6f4}.station li{margin:2px 0}
   @media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.station{break-before:page}.station .task-art{max-height:26mm}.station p{margin:5px 0}}
-  </style></head><body><div class="toolbar"><button id="printExam">Print / Save as PDF</button><p>Choose “Save as PDF” in the print window. Turn off browser headers and footers for a clean copy.</p></div><header class="meta"><h1>${esc(d.title||'Marked exam')}</h1>${signedTotal}<p><strong>Student:</strong> ${esc(s.name)}<br><strong>Student ID:</strong> ${esc(s.studentId)}${d.rosterName?`<br><strong>Class:</strong> ${esc(d.rosterName)}`:''}${d.subject?`<br><strong>Subject:</strong> ${esc(d.subject)}`:''}${d.grade?`<br><strong>Grade:</strong> ${esc(d.grade)}`:''}</p><div class="score">${pending?'Provisional total':'Total'}: ${earned} / ${max}</div>${pending?`<p>${pending} question${pending===1?'':'s'} awaiting final marking.</p>`:''}</header>${d.instructions?`<p>${esc(d.instructions)}</p>`:''}${overview.length?`<section class="overview"><h2>Station results</h2><table><thead><tr><th scope="col">Station</th><th scope="col">Task</th><th scope="col">Marks</th></tr></thead><tbody>${overview.join('')}</tbody></table></section>`:''}${rows}</body></html>`;
+  </style></head><body><div class="toolbar"><button id="printExam">Print / Save as PDF</button>${signature?'':'<label> Add signature <input id="choosePrintSignature" type="file" accept="image/png,image/jpeg"></label>'}<p>Choose “Save as PDF” in the print window. Turn off browser headers and footers for a clean copy.</p></div><header class="meta"><h1>${esc(d.title||'Marked exam')}</h1>${signedTotal}<p><strong>Student:</strong> ${esc(s.name)}<br><strong>Student ID:</strong> ${esc(s.studentId)}${d.rosterName?`<br><strong>Class:</strong> ${esc(d.rosterName)}`:''}${d.subject?`<br><strong>Subject:</strong> ${esc(d.subject)}`:''}${d.grade?`<br><strong>Grade:</strong> ${esc(d.grade)}`:''}</p><div class="score">${pending?'Provisional total':'Total'}: ${earned} / ${max}</div>${pending?`<p>${pending} question${pending===1?'':'s'} awaiting final marking.</p>`:''}</header>${d.instructions?`<p>${esc(d.instructions)}</p>`:''}${overview.length?`<section class="overview"><h2>Station results</h2><table><thead><tr><th scope="col">Station</th><th scope="col">Task</th><th scope="col">Marks</th></tr></thead><tbody>${overview.join('')}</tbody></table></section>`:''}${rows}</body></html>`;
  }
  async function open(assignId,studentId){
   const popup=window.open('','_blank');if(!popup)throw Error('Allow pop-ups to open the printable exam.');
@@ -146,7 +145,27 @@
     popup.document.close();
     const printButton=popup.document.getElementById('printExam');
     printButton.disabled=true;
-    await Promise.all([renderCodeQuestBoards(popup,d.questions.filter(isCodeQuest)), ...Array.from(popup.document.images,img=>img.decode())]);
+    await Promise.all([renderCodeQuestBoards(popup,d.questions.filter(isCodeQuest)), ...Array.from(popup.document.images).filter(img=>img.hasAttribute('src')).map(img=>img.decode())]);
+    const signatureInput=popup.document.getElementById('choosePrintSignature');
+    signatureInput?.addEventListener('change',async()=>{
+     const file=signatureInput.files[0];
+     if(!file)return;
+     const img=popup.document.getElementById('printSignature');
+     const url=URL.createObjectURL(file);
+     printButton.disabled=true;
+     try{
+      img.src=url;
+      await img.decode();
+      img.hidden=false;
+     }catch{
+      img.hidden=true;
+      img.removeAttribute('src');
+      popup.alert('Choose a readable PNG or JPEG signature.');
+     }finally{
+      URL.revokeObjectURL(url);
+      printButton.disabled=false;
+     }
+    });
     printButton.addEventListener('click',()=>popup.print());
     printButton.disabled=false;
     popup.focus();
