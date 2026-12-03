@@ -1,6 +1,29 @@
 (function(root){
  'use strict';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function stationPaper(q,answer,grade){
+  const a=q.activity;
+  if(!a?.kind?.startsWith('data-') || !Array.isArray(a.inputs) || !a.table?.[0])return '';
+  const topic=(typeof module==='object' && module.exports ? require('./data-station-topic') : root.dataStationTopic)(a);
+  const art={register:'badge.webp',repair:'badge.webp',types:'tickets.webp',stock:'kits.webp',storage:'folder.webp',order:'folder.webp',paper:'library-card-drawer.webp',tally:'fair-ballot-booths.webp',decision:'fair-ballot-booths.webp'};
+  const image=(file,alt)=>`<img class="task-art" src="/assets/data-lab/${file}" alt="${esc(alt)}">`;
+  const sources=(a.source||[]).map(source=>`<li>${esc(source)}</li>`).join('');
+  const grid=a.table.map((row,i)=>'<tr>'+row.map(cell=>{
+    const tag=i?'td':'th';
+    let graphic='';
+    if(topic==='files' && i && typeof cell==='string'){
+      if(/\.png$/i.test(cell))graphic=image('art-poster.png',cell);
+      if(/\.mp4$/i.test(cell))graphic=image('fair-preview.jpg',cell+' preview');
+    }
+    return '<'+tag+'>'+graphic+esc(cell)+'</'+tag+'>';
+  }).join('')+'</tr>').join('');
+  const answers=a.inputs.map((input,index)=>{
+    const mark=grade.criteria?.[index]?.awarded;
+    const value=answer?.[index];
+    return `<tr><th>${esc(input.label)}${input.options?.length?`<small>Choices: ${input.options.map(esc).join(' · ')}</small>`:''}</th><td>${value==null||value===''?'No response':esc(value)}</td><td>${Number.isFinite(mark)?mark:'—'} / ${esc(input.marks)}</td></tr>`;
+  }).join('');
+  return `${q.sectionInstructions?`<p>${esc(q.sectionInstructions)}</p>`:''}${art[topic]?image(art[topic],q.sectionTitle||'Station illustration'):''}${sources?`<ul>${sources}</ul>`:''}<table>${grid}</table><h3>Submitted work</h3><table><thead><tr><th>Field or instruction</th><th>Student answer</th><th>Marks</th></tr></thead><tbody>${answers}</tbody></table>`;
+ }
  function html(d,id){
   const s=(d.submissions||[]).find(s=>String(s.studentId)===String(id));
   if(!s||s.draftOnly)throw Error('This student must submit before printing a marked exam.');
@@ -11,16 +34,18 @@
    const confirmed=marked&&['auto','teacher','ai-confirmed'].includes(g.source);
    max+=Number(q.marks)||0;if(marked)earned+=g.marksAwarded;if(!confirmed)pending++;
    const text=q.kind==='practical'?'Teacher observation':q.kind==='mcq'?(q.options?.[answer]??'No answer provided'):(answer===null||answer===undefined||answer===''?'No answer provided':answer);
-   return `<article>${q.sectionTitle?`<p class="section">${esc(q.sectionTitle)}</p>`:''}<h2>${i+1}. ${esc(q.question)}</h2>${q.kind==='mcq'?`<ol type="A" class="options">${(q.options||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}<p class="mark">Mark: ${marked?esc(g.marksAwarded):'—'} / ${esc(q.marks)}${!marked?' · Awaiting marking':!confirmed?' · Provisional':''}</p><h3>Student answer</h3><div class="answer">${esc(typeof text==='object'?JSON.stringify(text):text)}</div>${g.rationale?`<h3>Feedback</h3><div class="feedback">${esc(g.rationale)}</div>`:''}</article>`;
+   const paper=stationPaper(q,answer,g);
+   return `<article class="${paper?'station':''}">${q.sectionTitle?`<p class="section">${esc(q.sectionTitle)}</p>`:''}<h2>${i+1}. ${esc(q.question)}</h2>${q.kind==='mcq'?`<ol type="A" class="options">${(q.options||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}<p class="mark">Mark: ${marked?esc(g.marksAwarded):'—'} / ${esc(q.marks)}${!marked?' · Awaiting marking':!confirmed?' · Provisional':''}</p>${paper || `<h3>Student answer</h3><div class="answer">${esc(typeof text==='object'?JSON.stringify(text):text)}</div>`}${g.rationale?`<h3>Feedback</h3><div class="feedback">${esc(g.rationale)}</div>`:''}</article>`;
   }).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(s.name)} — ${esc(d.title||'Marked exam')}</title><style>
   *{box-sizing:border-box}body{font:12pt Arial,sans-serif;color:#182c39;margin:28px auto;max-width:800px;padding:0 20px;line-height:1.5}h1{font-size:22pt;margin-bottom:12px}h2{font-size:13pt;white-space:pre-wrap;overflow-wrap:anywhere}h3{font-size:10pt;margin:12px 0 4px}.meta{border-bottom:2px solid #213d52;padding-bottom:16px}.score{font-size:17pt;font-weight:bold}.section{font-weight:bold;color:#425665}article{border-bottom:1px solid #b9c3c9;padding:14px 0;break-inside:auto}h2,h3,.section,.mark{break-after:avoid}.answer,.feedback{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#f4f6f8}.mark{font-weight:bold}.toolbar{padding:14px;background:#e9f2fa}button{padding:10px 18px;font:inherit;cursor:pointer}.options{font-size:11pt}@page{size:A4;margin:16mm}@media print{body{margin:0;padding:0;max-width:none;font-size:11pt}.toolbar{display:none}.answer,.feedback{background:none;border-left:2px solid #c1c9ce}h1{margin-top:0}}
-  </style></head><body><div class="toolbar"><button id="printExam">Print / Save as PDF</button><p>Choose “Save as PDF” in the print window. Turn off browser headers and footers for a clean copy.</p></div><header class="meta"><h1>${esc(d.title||'Marked exam')}</h1><p><strong>Student:</strong> ${esc(s.name)}<br><strong>Student ID:</strong> ${esc(s.studentId)}${d.rosterName?`<br><strong>Class:</strong> ${esc(d.rosterName)}`:''}${d.subject?`<br><strong>Subject:</strong> ${esc(d.subject)}`:''}${d.grade?`<br><strong>Grade:</strong> ${esc(d.grade)}`:''}</p><div class="score">${pending?'Provisional total':'Total'}: ${earned} / ${max}</div>${pending?`<p>${pending} question${pending===1?'':'s'} awaiting final marking.</p>`:''}</header>${rows}</body></html>`;
+  .task-art{display:block;max-width:100%;max-height:36mm;object-fit:contain;margin:6px 0}.station table{width:100%;border-collapse:collapse;font-size:10pt}.station th,.station td{text-align:left;padding:5px;border:1px solid #bccacb;vertical-align:top}.station small{display:block;font-weight:normal}.station tr{break-inside:avoid}@media print{article+.station{break-before:page}}
+  </style></head><body><div class="toolbar"><button id="printExam">Print / Save as PDF</button><p>Choose “Save as PDF” in the print window. Turn off browser headers and footers for a clean copy.</p></div><header class="meta"><h1>${esc(d.title||'Marked exam')}</h1><p><strong>Student:</strong> ${esc(s.name)}<br><strong>Student ID:</strong> ${esc(s.studentId)}${d.rosterName?`<br><strong>Class:</strong> ${esc(d.rosterName)}`:''}${d.subject?`<br><strong>Subject:</strong> ${esc(d.subject)}`:''}${d.grade?`<br><strong>Grade:</strong> ${esc(d.grade)}`:''}</p><div class="score">${pending?'Provisional total':'Total'}: ${earned} / ${max}</div>${pending?`<p>${pending} question${pending===1?'':'s'} awaiting final marking.</p>`:''}</header>${d.instructions?`<p>${esc(d.instructions)}</p>`:''}${rows}</body></html>`;
  }
  async function open(assignId,studentId){
   const popup=window.open('','_blank');if(!popup)throw Error('Allow pop-ups to open the printable exam.');
   popup.opener=null;popup.document.body.textContent='Preparing the latest saved marks…';
-  try{const r=await fetch('/api/assignment/'+encodeURIComponent(assignId)+'/results',{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'Could not load the marked exam.');popup.document.open();popup.document.write(html(d,studentId));popup.document.close();popup.document.getElementById('printExam').addEventListener('click',()=>popup.print());popup.focus();}
+  try{const r=await fetch('/api/assignment/'+encodeURIComponent(assignId)+'/results?printStudent='+encodeURIComponent(studentId),{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'Could not load the marked exam.');popup.document.open();popup.document.write(html(d,studentId));popup.document.close();popup.document.getElementById('printExam').addEventListener('click',()=>popup.print());popup.focus();}
   catch(e){popup.close();throw e;}
  }
  async function feedback(assignId,studentId){
