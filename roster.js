@@ -282,6 +282,17 @@ function setGradebookAdjustment(teacherId, rosterId, assessmentId, studentId, ad
   return true;
 }
 
+function setGradebookManualMark(teacherId, rosterId, assessmentId, studentId, mark) {
+  const record = getRoster(teacherId, rosterId);
+  if (!record) return false;
+  const marks = record.gradebookManualMarks ||= {};
+  const key = JSON.stringify([assessmentId, studentId]);
+  if (mark) marks[key] = mark;
+  else delete marks[key];
+  writeJsonAtomic(rosterPath(teacherId, rosterId), record);
+  return true;
+}
+
 function setGradebookWeights(teacherId, rosterId, weights) {
   const record = getRoster(teacherId, rosterId);
   if (!record) return null;
@@ -526,7 +537,7 @@ function buildStudentsFromMapping(rows, idCol, nameCol, genderCol) {
 }
 
 module.exports = {
-  transferHistory, removeStudent, moveStudent, displayNameFrom, normalizeGender, setStudentGenders, renameRoster, renameStudent, setGradebookExcludedIds, setGradebookWeights, setGradebookAdjustment, assignOrganization, reconcileOrganizationStudentNames,
+  transferHistory, removeStudent, moveStudent, displayNameFrom, normalizeGender, setStudentGenders, renameRoster, renameStudent, setGradebookExcludedIds, setGradebookWeights, setGradebookAdjustment, setGradebookManualMark, assignOrganization, reconcileOrganizationStudentNames,
   saveRoster, getRoster, getRosterOrMerged, listRosters, deleteRoster,
   findStudent, findStudentInRoster, findStudentAcrossAllTeachers, parseCSV,
   parseRosterFile, buildStudentsFromMapping, buildRosterTemplateWorkbook, normalizeStudentId,

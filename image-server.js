@@ -6202,13 +6202,48 @@ app.get('/api/gradebook/:rosterId', requireAuth, (req, res) => {
   res.json(gb);
 });
 
+app.patch('/api/gradebook/:rosterId/manual-mark', requireAuth, (req, res) => {
+  if (req.user.role === 'student') return res.status(403).json({ error: 'Teachers only.' });
+  const { assessmentId, studentId, mark, note = '', expectedVersion = null } = req.body || {};
+  if (typeof assessmentId !== 'string' || typeof studentId !== 'string') {
+    return res.status(400).json({ error: 'Choose an assessment and learner.' });
+  }
+  const id = roster.normalizeStudentId(studentId);
+  const sheet = gradebook.buildGradebook(req.userId, req.params.rosterId);
+  const assessment = sheet?.assessments.find(item => item.id === assessmentId && item.manualMaximum);
+  const record = assessment && assignments.getAssignment(assessmentId);
+  const assignmentRoster = record && roster.getRoster(req.userId, record.rosterId);
+  if (!assignmentRoster?.students.some(student => roster.normalizeStudentId(student.id) === id)) {
+    return res.status(404).json({ error: 'This learner does not belong to the assessment’s class.' });
+  }
+  const cell = sheet.rows.find(row => row.studentId === id)?.cells[assessmentId];
+  if (cell && !cell.manual) return res.status(409).json({ error: 'A marked submission is now available. Refresh and use the assessment adjustment instead.' });
+  if ((cell?.manual?.version ?? null) !== expectedVersion) {
+    return res.status(409).json({ error: 'This mark changed in another tab. Reopen Marks before trying again.' });
+  }
+  if (mark !== null && (!Number.isSafeInteger(mark) || mark < 0 || mark > assessment.manualMaximum)) {
+    return res.status(400).json({ error: `Enter a whole mark from 0 to ${assessment.manualMaximum}.` });
+  }
+  if (typeof note !== 'string' || note.length > 500) {
+    return res.status(400).json({ error: 'Keep the evidence note within 500 characters.' });
+  }
+  const manual = mark === null ? null : {
+    mark, max: assessment.manualMaximum, note: note.trim(),
+    updatedAt: new Date().toISOString(), version: crypto.randomUUID()
+  };
+  if (!roster.setGradebookManualMark(req.userId, record.rosterId, assessmentId, id, manual)) {
+    return res.status(404).json({ error: 'Class not found.' });
+  }
+  res.json({ ok: true });
+});
+
 app.patch('/api/gradebook/:rosterId/adjustment', requireAuth, (req, res) => {
   if (req.user.role === 'student') return res.status(403).json({ error: 'Teachers only.' });
   const { assessmentId, studentId, adjustment, preview, confirmedChanges } = req.body || {};
   const sheet = gradebook.buildGradebook(req.userId, req.params.rosterId);
   const assessment = sheet?.assessments.find(item => item.id === assessmentId && item.kind === 'assignment');
   const cell = assessment && sheet.rows.find(row => row.studentId === studentId)?.cells[assessmentId];
-  if (!cell) return res.status(404).json({ error: 'Recorded assessment mark not found.' });
+  if (!cell || cell.manual) return res.status(404).json({ error: 'Recorded assessment mark not found.' });
   const earnedMark = cell.earnedMark ?? cell.mark;
   if (!Number.isSafeInteger(adjustment) || earnedMark + adjustment < 0 || earnedMark + adjustment > cell.max) {
     return res.status(400).json({ error: 'Use a whole-point adjustment that keeps the mark in range.' });
@@ -7081,6 +7116,25 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
       lessonWorkspaceId: a.lessonWorkspaceId || null, unitId: a.unitId || null, unitName: a.unitName || null,
       teacherScopeQuestionIds: a.teacherScopeQuestionIds,
       objectiveEvidence: a.objectiveEvidence || [], questionEvidence, at: a.at, updatedAt: a.at });
+  }
+  for (const assessment of currentGradebook?.assessments || []) {
+    if (!assessment.manualMaximum || assessment.excluded || assessment.weight <= 0) continue;
+    const record = assignments.getAssignment(assessment.id);
+    if (!record) continue;
+    for (const row of currentGradebook.rows) {
+      const cell = row.cells[assessment.id];
+      if (!cell?.manual || !inRoster(row.studentId)) continue;
+      push(row.studentId, {
+        kind: 'assignment', type: record.type, assignmentId: record.id, activityId: `assignment:${record.id}`,
+        title: record.title, topic: record.topic, subject: record.subject, mode: 'classwork',
+        assessmentType: record.assessmentType, version: record.version,
+        lessonWorkspaceId: record.lessonWorkspaceId, unitId: record.unitId, unitName: record.unitName,
+        officialScore: cell.mark, officialTotal: cell.max, markSource: 'classwork',
+        percentage: cell.pct * 100, activityWeight: assessment.weight,
+        teacherMarked: true, learnerVisible: false, provisional: false, status: 'marked',
+        objectiveEvidence: [], questionEvidence: [], at: cell.manual.updatedAt, updatedAt: cell.manual.updatedAt
+      });
+    }
   }
   const practiceCatalog = new Map(practice.listActivities().map(activity => [activity.id, activity]));
   const masteryPercentage = mastery => mastery === 'independent' ? 95 : mastery === 'developing_independence' ? 68 : 38;

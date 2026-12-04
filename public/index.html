@@ -1318,11 +1318,13 @@
     .gb-review-test { background:none;border:0;padding:0;color:var(--primary);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer; }
     .gb-adjust-mark { cursor:pointer; border:1px solid transparent; background:transparent; font:inherit; }
     .gb-adjust-mark:hover,.gb-adjust-mark:focus-visible { border-color:var(--primary); }
+    .gb-manual-mark { cursor:pointer; border:1px solid var(--border); background:white; color:var(--primary); }
+    .gb-manual-mark:hover,.gb-manual-mark:focus-visible { border-color:var(--primary); }
     .gb-teacherscope-tasks { margin-top:3px;padding:4px 7px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--primary);font:inherit;font-size:11px;cursor:pointer; }
-    #marksAdjustmentDialog { width:min(420px,calc(100% - 24px));padding:20px;border:1px solid var(--border);border-radius:14px;background:white;color:inherit; }
-    #marksAdjustmentDialog::backdrop { background:#172b2866; }
-    #marksAdjustmentDialog form { display:grid;gap:12px; }
-    #marksAdjustmentDialog footer { display:flex;gap:8px; }
+    #marksAdjustmentDialog, #manualMarkDialog { width:min(420px,calc(100% - 24px));padding:20px;border:1px solid var(--border);border-radius:14px;background:white;color:inherit; }
+    #marksAdjustmentDialog::backdrop, #manualMarkDialog::backdrop { background:#172b2866; }
+    #marksAdjustmentDialog form, #manualMarkDialog form { display:grid;gap:12px; }
+    #marksAdjustmentDialog footer, #manualMarkDialog footer { display:flex;flex-wrap:wrap;gap:8px; }
     #marksSubmissionDialog { width:min(900px,calc(100% - 24px));max-height:90vh;overflow:auto;padding:20px;border:1px solid var(--border);border-radius:14px;background:white;color:inherit; }
     #marksSubmissionDialog::backdrop { background:#172b2866; }
     .marks-review-heading { display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:16px; }
@@ -3730,6 +3732,26 @@
           <p class="hint">Enter a negative number to subtract points, or 0 to restore the earned mark. Preview how the adjustment is assigned to questions before saving.</p>
           <p id="marksAdjustmentStatus" role="status"></p><ul id="marksAdjustmentPreview"></ul>
           <footer><button type="submit" class="btn accent">Preview adjustment</button><button type="button" class="btn ghost" id="marksAdjustmentCancel">Cancel</button></footer>
+        </form>
+      </dialog>
+      <dialog id="manualMarkDialog" aria-labelledby="manualMarkTitle">
+        <form>
+          <h3 id="manualMarkTitle">Classwork mark</h3>
+          <p id="manualMarkContext"></p>
+          <label>Overall mark<input id="manualMarkScore" type="number" min="0" step="1" required></label>
+          <label>Classwork evidence note (optional)<textarea id="manualMarkNote" rows="2" maxlength="500"></textarea></label>
+          <p class="hint">Use the overall mark you awarded from classroom work. It counts in the class mark sheet and TeacherScope school report.</p>
+          <details id="manualMarkBreakdown" hidden>
+            <summary>Estimated section split</summary>
+            <p class="hint">This preview spreads the total in proportion to the section maxima. LessonScope records the overall mark as classwork evidence.</p>
+            <ul></ul>
+          </details>
+          <p id="manualMarkStatus" role="status" aria-live="polite"></p>
+          <footer>
+            <button type="submit" class="btn accent">Save mark</button>
+            <button type="button" class="btn ghost" id="manualMarkRemove">Remove mark</button>
+            <button type="button" class="btn ghost" id="manualMarkCancel">Cancel</button>
+          </footer>
         </form>
       </dialog>
       <dialog id="marksSubmissionDialog" aria-labelledby="marksSubmissionTitle">
@@ -8981,6 +9003,75 @@
       };
       dialog.showModal();
     }
+    function openManualMark(g, button) {
+      const { assessment: assessmentId, student: studentId } = button.dataset;
+      const assessment = g.assessments.find(item => item.id === assessmentId);
+      const row = g.rows.find(item => item.studentId === studentId);
+      const cell = row.cells[assessmentId];
+      const dialog = $('manualMarkDialog');
+      const form = dialog.querySelector('form');
+      const save = form.querySelector('[type="submit"]');
+      const score = $('manualMarkScore');
+      const note = $('manualMarkNote');
+      const remove = $('manualMarkRemove');
+      const cancel = $('manualMarkCancel');
+      const status = $('manualMarkStatus');
+      const breakdown = $('manualMarkBreakdown');
+      const list = breakdown.querySelector('ul');
+      const maximum = assessment.manualMaximum;
+      $('manualMarkContext').textContent = `${row.name} · ${assessment.title} · Out of ${maximum}`;
+      score.max = maximum;
+      score.value = cell?.mark ?? '';
+      note.value = cell?.manual?.note ?? '';
+      remove.hidden = !cell?.manual;
+      status.textContent = '';
+      breakdown.open = false;
+      function updateBreakdown() {
+        const total = score.valueAsNumber;
+        const sections = assessment.manualSections;
+        breakdown.hidden = sections.length < 2 || !score.validity.valid;
+        list.replaceChildren();
+        if (breakdown.hidden) return;
+        const allocations = sections.map(({title, max}, index) => {
+          const numerator = total * max;
+          return {title, max, index, mark: Math.floor(numerator / maximum), remainder: numerator % maximum};
+        });
+        const extra = total - allocations.reduce((sum, item) => sum + item.mark, 0);
+        const ranked = [...allocations].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+        for (const item of ranked.slice(0, extra)) item.mark++;
+        for (const item of allocations) {
+          const li = document.createElement('li');
+          li.textContent = `${item.title} · ${item.mark}/${item.max}`;
+          list.append(li);
+        }
+      }
+      score.oninput = updateBreakdown;
+      updateBreakdown();
+      async function persist(mark) {
+        save.disabled = remove.disabled = cancel.disabled = score.disabled = note.disabled = true;
+        status.textContent = 'Saving…';
+        try {
+          const response = await fetch(`/api/gradebook/${encodeURIComponent(g.rosterId)}/manual-mark`, {
+            method: 'PATCH', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({assessmentId, studentId, mark, note: note.value, expectedVersion: cell?.manual?.version ?? null})
+          });
+          if (!response.ok) throw Error((await response.json()).error || 'Could not save the classwork mark.');
+          dialog.close();
+          if (g.rosterId === gbSelected) await loadGradebook(g.rosterId);
+          toast(mark === null ? 'Classwork mark removed.' : 'Classwork mark saved.');
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          save.disabled = remove.disabled = cancel.disabled = score.disabled = note.disabled = false;
+        }
+      }
+      form.onsubmit = event => { event.preventDefault(); void persist(score.valueAsNumber); };
+      remove.onclick = () => void persist(null);
+      cancel.onclick = () => dialog.close();
+      dialog.oncancel = event => { if (save.disabled) event.preventDefault(); };
+      dialog.showModal();
+      score.focus();
+    }
     const marksTaskViews = new Map();
     function renderGradebook(g){
       $('marksBody').classList.remove('show-weights');
@@ -8997,6 +9088,10 @@
         <td class="sticky">${esc(r.name)}</td>
         ${g.assessments.map(a=>{
           const c=r.cells[a.id];
+          if (a.manualMaximum && a.manualStudentIds.includes(r.studentId) && (!c || c.manual)) {
+            const caption = c ? `${c.mark}/${c.max} · Classwork` : 'Enter mark';
+            return `<td><button type="button" class="gb-cell gb-manual-mark" data-assessment="${esc(a.id)}" data-student="${esc(r.studentId)}" aria-label="${esc(`${c ? 'Edit classwork mark' : 'Enter mark'} for ${r.name}, ${a.title}`)}">${caption}</button></td>`;
+          }
           if(!c)return '<td><span class="gb-none">—</span></td>';
           const label=`${c.mark}/${c.max}`;
           const style=`gb-cell ${pctClass(c.pct)}`;
@@ -9007,7 +9102,7 @@
         <td class="avg">${r.average!=null?`<span class="gb-cell ${pctClass(r.average)}">${pctTxt(r.average)}</span>`:'<span class="gb-none">—</span>'}</td>
       </tr>`).join('');
       const foot=`<tr><td class="sticky">Class average</td>${g.assessments.map(a=>`<td>${pctTxt(a.average)}</td>`).join('')}<td>${pctTxt(g.classAverage)}</td></tr>`;
-      $('marksBody').innerHTML=summary+`<div class="marks-sheet-tools"><div><h3>Class mark sheet</h3><p>Select a test or project mark to adjust it, or its title to review submitted work. * marks an adjusted total.</p></div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label class="marks-search">View task<select id="marksTaskSelect" style="width:min(260px,100%);min-width:0"><option value="">All tasks</option>${g.assessments.map((task,index)=>`<option value="${index}">${esc(task.title)}</option>`).join('')}</select></label><label class="marks-search">Find a student<input id="marksStudentSearch" type="search" placeholder="Search by name"></label></div></div><details class="marks-average-settings"><summary>Average settings</summary><p>Weight 1 counts normally, 0.5 counts half, and 0 excludes an assessment from the weighted average.</p></details><div class="gb-scroll" tabindex="0" role="region" aria-label="Class mark sheet"><table class="gb" style="--marks-sheet-width:${190+132*g.assessments.length+95}px"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div><p id="marksSearchEmpty" class="hint" hidden>No students match this name.</p><details class="marks-overview"><summary><span>Assessment overview</span><small>Compare results and identify areas to revisit</small></summary>${LearningReport.html(LearningReport.gradebook(g))}</details>`;
+      $('marksBody').innerHTML=summary+`<div class="marks-sheet-tools"><div><h3>Class mark sheet</h3><p>Enter a classwork mark in an empty assessment cell. Select an existing mark to adjust it, or the title to review submitted work. * marks an adjusted total.</p></div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label class="marks-search">View task<select id="marksTaskSelect" style="width:min(260px,100%);min-width:0"><option value="">All tasks</option>${g.assessments.map((task,index)=>`<option value="${index}">${esc(task.title)}</option>`).join('')}</select></label><label class="marks-search">Find a student<input id="marksStudentSearch" type="search" placeholder="Search by name"></label></div></div><details class="marks-average-settings"><summary>Average settings</summary><p>Weight 1 counts normally, 0.5 counts half, and 0 excludes an assessment from the weighted average.</p></details><div class="gb-scroll" tabindex="0" role="region" aria-label="Class mark sheet"><table class="gb" style="--marks-sheet-width:${190+132*g.assessments.length+95}px"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div><p id="marksSearchEmpty" class="hint" hidden>No students match this name.</p><details class="marks-overview"><summary><span>Assessment overview</span><small>Compare results and identify areas to revisit</small></summary>${LearningReport.html(LearningReport.gradebook(g))}</details>`;
       const taskSelect = $('marksTaskSelect');
       const table = $('marksBody').querySelector('table.gb');
       const savedTask = marksTaskViews.get(g.rosterId);
@@ -9029,6 +9124,9 @@
       }
       taskSelect.addEventListener('change', updateTaskColumns);
       updateTaskColumns();
+      $('marksBody').querySelectorAll('.gb-manual-mark').forEach(button => {
+        button.onclick = () => openManualMark(g, button);
+      });
       $('marksBody').querySelectorAll('.gb-adjust-mark').forEach(button => {
         button.onclick = () => openMarksAdjustment(g, button);
       });

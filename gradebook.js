@@ -334,6 +334,22 @@ const weightedMean = entries => {
   return totalWeight ? usable.reduce((sum, entry) => sum + entry.pct * entry.weight, 0) / totalWeight : null;
 };
 
+function manualMarkSections(record) {
+  if (record.type !== 'assessment') return [];
+  const sections = new Map();
+  for (const question of record.content?.questions || []) {
+    const maximum = Number(question.marks);
+    if (!Number.isSafeInteger(maximum) || maximum <= 0) return [];
+    const key = question.sectionId || 'assessment';
+    const section = sections.get(key) || { title: question.sectionTitle || 'Assessment', max: 0 };
+    section.max += maximum;
+    sections.set(key, section);
+  }
+  const items = [...sections.values()];
+  const maximum = items.reduce((sum, item) => sum + item.max, 0);
+  return maximum > 0 && maximum === Number(record.totalMarks) ? items : [];
+}
+
 // The full students × assessments matrix for one class.
 function buildGradebook(userId, rosterId) {
   const rs = roster.getRoster(userId, rosterId);
@@ -379,17 +395,30 @@ function buildGradebook(userId, rosterId) {
   students.forEach(s => { cells[sid(s.id)] = {}; });
 
   for (const { summary: a, record } of asgs) {
-    const adjustments = relatedRosters.find(roster => roster.id === a.rosterId)?.gradebookAdjustments || {};
+    const assignmentRoster = relatedRosters.find(roster => roster.id === a.rosterId);
+    const adjustments = assignmentRoster?.gradebookAdjustments || {};
+    const manualMarks = assignmentRoster?.gradebookManualMarks || {};
+    const sections = manualMarkSections(record);
+    const manualMaximum = sections.length ? Number(record.totalMarks) : null;
+    const eligibleLearners = rosterStudentIds(assignmentRoster);
     const byStu = Object.fromEntries(assignments.getSubmissions(a.id).map(x => [sid(x.studentId), x]));
     const pcts = [];
     students.forEach(s => {
       const studentId = sid(s.id);
       const sub = byStu[studentId];
-      if (!sub) return;
       const result = teacherSubmissionResult(record, sub);
-      if (!result) return;
+      const key = JSON.stringify([a.id, studentId]);
+      if (!result) {
+        const manual = manualMarks[key];
+        if (!manual || !eligibleLearners.has(studentId) || manual.max !== manualMaximum) return;
+        const { mark, max, note, updatedAt, version } = manual;
+        const pct = pctOf(mark, max);
+        cells[studentId][a.id] = { mark, max, pct, manual: { note, updatedAt, version } };
+        pcts.push(pct);
+        return;
+      }
       const { mark: earnedMark, max } = result;
-      const adjustment = adjustments[JSON.stringify([a.id, studentId])] || 0;
+      const adjustment = adjustments[key] || 0;
       const mark = adjustment ? Math.round(Math.max(0, Math.min(max, earnedMark + adjustment)) * 100) / 100 : earnedMark;
       const pct = pctOf(mark, max);
       cells[studentId][a.id] = { mark, max, pct, ...(adjustment ? { earnedMark, adjustment } : {}) };
@@ -402,6 +431,7 @@ function buildGradebook(userId, rosterId) {
       officialRecordedAt: record.type === 'assessment' ? (record.teacherMarkedAt || null) : (record.createdAt || a.createdAt || null),
       learnerVisible: assignments.isReleased(record),
       at: record.type === 'assessment' ? (record.finalisedAt || record.createdAt || a.createdAt) : a.createdAt,
+      ...(manualMaximum ? { manualMaximum, manualSections: sections, manualStudentIds: [...eligibleLearners] } : {}),
       average: mean(pcts), done: pcts.length });
   }
 
