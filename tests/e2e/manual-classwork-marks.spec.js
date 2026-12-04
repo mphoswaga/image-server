@@ -40,6 +40,7 @@ test('enter, edit and remove a classwork mark without creating a submission', as
   await page.getByRole('combobox', {name:'Class', exact:true}).selectOption(rosterId);
   await page.getByRole('button', {name:/Enter mark for Sample Learner/}).click();
   const dialog = page.getByRole('dialog', {name:'Classwork mark'});
+  await expect(dialog.getByRole('button', {name:'Remove mark'})).toBeHidden();
   await dialog.getByLabel('Overall mark').fill('41');
   await dialog.getByLabel('Classwork evidence note').fill('Observed in the learner’s classwork.');
   await dialog.getByText('Estimated section split', {exact:true}).click();
