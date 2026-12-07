@@ -1001,3 +1001,24 @@ test('makeup access resumes a saved attempt and expires without reopening the or
   assert.throws(() => assignments.checkLessonAccess(makeup, 'OTHER', true, end), {code:'assessment_lesson_unavailable'});
   assert.throws(() => assignments.checkLessonAccess(makeup, 'RESUME', false, end + 300000), {code:'assessment_lesson_unavailable'});
 });
+
+test('delete retires only the owned empty task and protects saved learner work', () => {
+  const data = require('../activity-templates/codequest-first-project');
+  const create = () => assignments.createAssessment({ teacherId: 'delete-owner', data });
+  const empty = create();
+  const submitted = create();
+  const inProgress = create();
+  assignments.saveSubmission(submitted.id, { studentId: 'DEMO-1', answers: {} });
+  assignments.saveDraft(inProgress.id, { studentId: 'DEMO-2', answers: { first: 'saved work' } });
+
+  assert.equal(assignments.deleteEmptyAssignment(empty.id, 'different-teacher'), false);
+  assert.throws(() => assignments.deleteEmptyAssignment(submitted.id, 'delete-owner'), /saved learner work/);
+  assert.throws(() => assignments.deleteEmptyAssignment(inProgress.id, 'delete-owner'), /saved learner work/);
+  assert.equal(assignments.deleteEmptyAssignment(empty.id, 'delete-owner'), true);
+  assert.equal(assignments.getAssignment(empty.id), null);
+  assert.equal(assignments.getRoomCode(empty.roomCode), null);
+  assert.equal(assignments.getRoomCode(submitted.roomCode), submitted.id);
+  assert.deepEqual(assignments.listTeacherAssignments('delete-owner').map(task => task.id).sort(),
+    [submitted.id, inProgress.id].sort());
+  assert.throws(() => assignments.saveSubmission(empty.id, { studentId: 'LATE' }), /Assignment not found/);
+});

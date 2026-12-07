@@ -9860,7 +9860,9 @@
                 ${a.contentEditable&&!isDraft?`<button type="button" class="btn accent a-edit-btn" data-id="${esc(a.id)}" style="font-size:12px;padding:6px 12px;width:auto">${isDraft?'Edit questions and publish':'Edit questions'}</button>`:''}
                 ${a.type==='assessment'?`<button type="button" class="btn ghost a-class-btn" data-row="${classRowId}" ${a.resultsReleased?'disabled title="Hide the released results before changing the class."':''} style="font-size:12px;padding:6px 12px;width:auto">${a.rosterId?'Change class':'Assign class'}</button>`:''}
                 ${a.type==='assessment'&&!isDraft?`<button type="button" class="btn ghost a-class-copy-btn" data-row="${copyClassRowId}" ${availableCopyClasses.length?'':'disabled title="This assessment has already been given to every saved class."'} style="font-size:12px;padding:6px 12px;width:auto">Give to another class</button>`:''}
+                ${a.deletionBlockedReason === '' ? `<button type="button" class="btn ghost a-delete-task" data-id="${esc(a.id)}" data-title="${esc(a.title)}" data-class="${esc(selectedClass?.name || 'Unassigned')}" data-created="${esc(fmtDate(a.createdAt))}" data-room="${esc(a.roomCode || '')}">Delete task</button>` : ''}
               </div>
+              ${a.deletionBlockedReason ? `<p class="hint">${esc(a.deletionBlockedReason)}</p>` : ''}
               ${a.type==='assessment'?`<div class="gc-class-row" id="${classRowId}"><label style="display:grid;gap:5px;min-width:min(360px,100%)"><span style="font-size:12px;font-weight:700;color:var(--muted)">Class for this ${esc(a.assessmentType||'assessment')}</span><select class="a-class-picker">${classOptions}</select></label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="gc-class-save a-class-save" data-id="${esc(a.id)}" data-row="${classRowId}">Save class</button><button type="button" class="gc-class-cancel a-class-cancel" data-row="${classRowId}">Cancel</button><small style="color:var(--muted)">You can change the class until the first learner starts.</small></div></div>`:''}
               ${a.type==='assessment'&&!isDraft?`<div class="gc-class-row" id="${copyClassRowId}"><label style="display:grid;gap:5px;min-width:min(360px,100%)"><span style="font-size:12px;font-weight:700;color:var(--muted)">Duplicate this ${esc(a.assessmentType||'assessment')} for another class</span><select class="a-class-copy-picker">${copyClassOptions}</select></label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="gc-class-save a-class-copy-save" data-id="${esc(a.id)}" data-row="${copyClassRowId}">Duplicate and edit</button><button type="button" class="gc-class-cancel a-class-copy-cancel" data-row="${copyClassRowId}">Cancel</button><small style="color:var(--muted)">A private copy opens so you can change its questions before publishing it for the new class.</small></div></div>`:''}
 
@@ -10215,10 +10217,39 @@
 
     document.addEventListener('click',event=>{const menu=document.querySelector('.assessment-create-menu');if(menu&&(!menu.contains(event.target)||event.target.closest('button')))menu.open=false;});
     document.addEventListener('keydown',event=>{if(event.key==='Escape'){const menu=document.querySelector('.assessment-create-menu');if(menu?.open){menu.open=false;menu.querySelector('summary').focus();}}});
+    async function deleteEmptyTask(button) {
+      if (button.disabled) return;
+      const { id, title, class: className, created, room } = button.dataset;
+      const detail = [className, created && 'Created ' + created, room && 'Room code ' + room].filter(Boolean).join(' · ');
+      if (!confirm(`Delete “${title}”?
+${detail}
+
+This removes the task and closes its link.`)) return;
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/assignment/' + encodeURIComponent(id), { method: 'DELETE' });
+        const data = await response.json();
+        if (!response.ok) throw Error(data.error || 'Could not delete the task.');
+        assignmentManagementOpen.delete(id);
+        toast('Task deleted.', 'ok');
+        await loadMyAssignments();
+        $('assignmentSearch').focus();
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
     $('assignmentsList').addEventListener('click', e=>{
       const manage=e.target.closest('[data-assessment-manage]');
       if(manage){const id=manage.dataset.assessmentManage,panel=$('amanage-'+id);panel.hidden=!panel.hidden;manage.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden)assignmentManagementOpen.delete(id);else assignmentManagementOpen.add(id);return;}
 
+      const remove = e.target.closest('.a-delete-task');
+      if (remove) {
+        deleteEmptyTask(remove);
+        return;
+      }
       const copyBtn=e.target.closest('.acopy');
       if(copyBtn){ copyLink(copyBtn.dataset.url); return; }
       const makeup=e.target.closest('.a-makeup');

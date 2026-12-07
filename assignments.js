@@ -42,7 +42,8 @@ function saveRooms(rooms) {
 function getRoomCode(code) {
   if (!code) return null;
   const rooms = loadRooms();
-  return rooms[String(code).toUpperCase()] || null;
+  const id = rooms[String(code).toUpperCase()];
+  return id && getAssignment(id) ? id : null;
 }
 
 // Give every question a stable ID + explicit marks + answerKey, regardless of
@@ -357,6 +358,47 @@ function getAssignment(id) {
   try { return JSON.parse(fs.readFileSync(recPath(String(id)), 'utf8')); } catch { return null; }
 }
 
+function assignmentDeletionBlock(record) {
+  if (record.teacherMarked || record.schoolSystemCaptured || record.resultsReleased || assessmentIsFinalised(record)) {
+    return 'This task is on record. It cannot be deleted.';
+  }
+  try {
+    for (const file of [subsPath(record.id), draftsPath(record.id)]) {
+      let saved;
+      try {
+        saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch (error) {
+        if (error.code === 'ENOENT') continue;
+        throw error;
+      }
+      if (!Array.isArray(saved)) throw new Error('Invalid learner records.');
+      if (saved.length) return 'This task has submitted or saved learner work.';
+    }
+  } catch {
+    return 'LessonScope could not verify that this task is empty.';
+  }
+  if (record.lessonPolicy?.attempts?.length) return 'A learner has already started this task.';
+  const delivery = deliveryState(record);
+  if (currentLessonWindow(record) || record.makeupWindow?.endsAt > Date.now() ||
+      (delivery.mode === 'live' && ['open', 'paused', 'marking'].includes(delivery.phase))) {
+    return 'End the active session before deleting this task.';
+  }
+  return '';
+}
+
+function deleteEmptyAssignment(id, teacherId) {
+  if (!/^[a-f0-9]{8}$/i.test(id)) return false;
+  const record = getAssignment(id);
+  if (!record || record.teacherId !== teacherId || record.id !== id) return false;
+  const blocked = assignmentDeletionBlock(record);
+  if (blocked) throw assessmentStateError(blocked, 'assignment_has_records');
+  const deletedDir = path.join(DIR, '_deleted');
+  fs.mkdirSync(deletedDir, { recursive: true });
+  // Keep the original record for recovery and leave its room code reserved.
+  fs.renameSync(recPath(id), path.join(deletedDir, `${id}.json`));
+  return true;
+}
+
 function assessmentGenerationError(message, status, code) {
   const err = new Error(message);
   err.status = status;
@@ -573,6 +615,7 @@ function assessmentStateError(message, code) {
 }
 
 function assertAssessmentMutable(record) {
+  if (!record) throw assessmentStateError('Assignment not found.', 'assignment_not_found');
   if (assessmentIsFinalised(record)) {
     throw assessmentStateError('This assessment is finalised. Unrelease the results before changing marks.', 'assessment_finalised');
   }
@@ -1406,7 +1449,7 @@ function assessmentQuestionSetKey(record) {
   return crypto.createHash('sha256').update(JSON.stringify(questions)).digest('hex');
 }
 
-function listTeacherAssignments(teacherId) {
+function listTeacherAssignments(teacherId, { includeDeletion = false } = {}) {
   fs.mkdirSync(DIR, { recursive: true });
   return fs.readdirSync(DIR)
     .filter(isAssignmentFile)
@@ -1434,6 +1477,7 @@ function listTeacherAssignments(teacherId) {
       submissions: loadSubmissions(a.id).filter(sub=>!isAbsent(a,sub.studentId)).length,
       marking: assessmentMarkingSummary(a),
       contentEditable: assessmentContentEditable(a) || legacyContentEditable(a),
+      ...(includeDeletion ? { deletionBlockedReason: assignmentDeletionBlock(a) } : {}),
     }))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
@@ -1485,5 +1529,5 @@ module.exports = {
   assessmentReleaseReadiness, assessmentMarkingSummary, loadDrafts, getDraft, saveDraft, saveDraftGrade, deliveryState, learnerSectionProgress, learnerQuestionProgress, questionAnswerProgress, updateDelivery, draftProgress, presentationSlides,
   sanitizeLearnerAnswers, incompleteAssessmentAnswers, filterAssignmentEvidenceForRoster,
   findConfirmedVerdict, recordVerdict, normalizeAnswer, normalizeStudentId, renameAssessmentStudent,
-  listTeacherAssignments, assessmentQuestionKey, assessmentQuestionSetKey,
+  listTeacherAssignments, deleteEmptyAssignment, assessmentQuestionKey, assessmentQuestionSetKey,
 };

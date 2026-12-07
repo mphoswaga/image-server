@@ -43,3 +43,48 @@ test('assessment library pages and filters statuses without exposing every contr
  await expect(page.locator('#assignmentFilterStatus')).toContainText('No assessments match');
  await expect(page.locator('.assessment-column-head')).toBeHidden();
 });
+
+test('a teacher deletes one empty duplicate and retains the same-title project with a classwork mark', async ({ page }) => {
+  test.skip(test.info().project.name !== 'windows-100');
+  await signInDisposableTeacher(page, '-delete-empty-task');
+  const rosterResponse = await page.request.post('/api/roster', {
+    data: { name: 'Grade 2B2', rows: [{ ID: 'DEMO-1', Name: 'Sample Learner' }], idCol: 'ID', nameCol: 'Name' }
+  });
+  expect(rosterResponse.ok()).toBeTruthy();
+  const { id: rosterId } = await rosterResponse.json();
+  const publish = async () => {
+    const response = await page.request.post('/api/assessment', {
+      data: { rosterId, assessment: require('../../activity-templates/codequest-first-project') }
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return response.json();
+  };
+  const withMark = await publish();
+  const empty = await publish();
+  const markedUrl = '/api/assignment/' + withMark.assessmentId + '/marked';
+  expect((await page.request.patch(markedUrl, { data: { marked: true } })).ok()).toBeTruthy();
+  const markResponse = await page.request.patch(`/api/gradebook/${rosterId}/manual-mark`, {
+    data: { assessmentId: withMark.assessmentId, studentId: 'DEMO-1', mark: 0 }
+  });
+  expect(markResponse.ok(), await markResponse.text()).toBeTruthy();
+  expect((await page.request.patch(markedUrl, { data: { marked: false } })).ok()).toBeTruthy();
+  expect((await page.request.delete('/api/assignment/' + withMark.assessmentId)).status()).toBe(409);
+  await page.locator('#assignmentsBtn').click();
+  const protectedRow = page.locator(`[data-assignment-id="${withMark.assessmentId}"]`).first();
+  const emptyRow = page.locator(`[data-assignment-id="${empty.assessmentId}"]`).first();
+  await protectedRow.locator('[data-assessment-manage]').click();
+  await expect(protectedRow.getByText('This task has recorded classwork marks.')).toBeVisible();
+  await expect(protectedRow.getByRole('button', { name: 'Delete task' })).toHaveCount(0);
+  await emptyRow.locator('[data-assessment-manage]').click();
+  const confirmDelete = page.waitForEvent('dialog');
+  const click = emptyRow.getByRole('button', { name: 'Delete task' }).click();
+  const dialog = await confirmDelete;
+  expect(dialog.message()).toContain('Grade 2B2');
+  expect(dialog.message()).toContain(empty.roomCode);
+  await dialog.accept();
+  await click;
+  await expect(emptyRow).toHaveCount(0);
+  await expect(protectedRow).toBeVisible();
+  expect((await page.request.get('/api/assignment/' + empty.assessmentId + '/join')).status()).toBe(404);
+  expect((await page.request.get('/api/join?code=' + empty.roomCode)).status()).toBe(404);
+});

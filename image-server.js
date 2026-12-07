@@ -2390,7 +2390,48 @@ app.post('/api/assignment/:id/assessment-controls',requireAuth,(req,res)=>{
   }catch(error){res.status(400).json({error:error.message});}
 });
 
-app.get('/api/assignments', requireAuth, (req, res) => res.json({ assignments: assignments.listTeacherAssignments(req.userId) }));
+const submittingAssignments = new Map();
+
+function assignmentsWithClassworkMarks(teacherId) {
+  const ids = new Set();
+  for (const { id } of roster.listRosters(teacherId)) {
+    const record = roster.getRoster(teacherId, id);
+    for (const key of Object.keys(record?.gradebookManualMarks || {})) {
+      const [assignmentId] = JSON.parse(key);
+      ids.add(assignmentId);
+    }
+  }
+  return ids;
+}
+
+app.get('/api/assignments', requireAuth, (req, res) => {
+  const classwork = assignmentsWithClassworkMarks(req.userId);
+  const list = assignments.listTeacherAssignments(req.userId, { includeDeletion: true });
+  for (const task of list) {
+    if (classwork.has(task.id)) task.deletionBlockedReason = 'This task has recorded classwork marks.';
+    if (submittingAssignments.has(task.id)) task.deletionBlockedReason = 'LessonScope is saving a learner submission.';
+  }
+  res.json({ assignments: list });
+});
+
+app.delete('/api/assignment/:id', requireAuth, (req, res) => {
+  const id = req.params.id;
+  const task = /^[a-f0-9]{8}$/i.test(id) ? assignments.getAssignment(id) : null;
+  if (!task || task.teacherId !== req.userId) return res.status(404).json({ error: 'Task not found.' });
+  try {
+    if (submittingAssignments.has(id)) return res.status(409).json({ error: 'LessonScope is saving a learner submission.' });
+    if (assignmentsWithClassworkMarks(req.userId).has(id)) {
+      return res.status(409).json({ error: 'This task has recorded classwork marks.' });
+    }
+    if (!assignments.deleteEmptyAssignment(id, req.userId)) return res.status(404).json({ error: 'Task not found.' });
+    audit.log('assignment.deleted', { userId: req.userId, assignmentId: id, ip: req.ip });
+    res.json({ ok: true });
+  } catch (error) {
+    if (error.status === 409) return res.status(409).json({ error: error.message });
+    console.error('Delete task failed:', error.message);
+    res.status(500).json({ error: 'Could not delete the task. Refresh the list before trying again.' });
+  }
+});
 
 // Teacher-built, subject-neutral tests and projects. These publish into the
 // existing assignment runtime, but retain their section/objective structure
@@ -4111,11 +4152,16 @@ app.post('/api/assignment/:id/submit', requireAssignmentAccess, async (req, res)
   const name = session.name || studentId;
 
   let submission;
+  submittingAssignments.set(a.id, (submittingAssignments.get(a.id) || 0) + 1);
   try {
     submission = await buildAssessmentSubmission(a, { studentId, name, answers, storedDraft });
   } catch (err) {
     console.error('Grading failed:', err.message);
     return res.status(400).json({ error: 'Grading failed: ' + err.message });
+  } finally {
+    const remaining = submittingAssignments.get(a.id) - 1;
+    if (remaining) submittingAssignments.set(a.id, remaining);
+    else submittingAssignments.delete(a.id);
   }
 
   try {
