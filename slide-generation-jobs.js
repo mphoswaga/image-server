@@ -29,8 +29,12 @@ function createSlideGenerationJobs({
   file,
   now = Date.now,
   log = console.error,
+  ttl = 24 * 60 * 60 * 1000,
+  pollAfterMs = 2000,
+  deduplicateRunning = true,
+  interruptedMessage = "Slide generation was interrupted by a server restart. Your lesson plan is unchanged. Please try again.",
+  failureMessage = "Slides could not be prepared. Your lesson plan is unchanged. Please try again.",
 }) {
-  const ttl = 24 * 60 * 60 * 1000;
   let jobs = [];
   try {
     jobs = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -47,8 +51,7 @@ function createSlideGenerationJobs({
         status: "failed",
         httpStatus: 503,
         result: {
-          error:
-            "Slide generation was interrupted by a server restart. Your lesson plan is unchanged. Please try again.",
+          error: interruptedMessage,
           code: "generation_interrupted",
         },
       });
@@ -59,7 +62,7 @@ function createSlideGenerationJobs({
     jobId: job.id,
     status: job.status,
     ...(job.status === "running"
-      ? { pollAfterMs: 2000 }
+      ? { pollAfterMs }
       : { httpStatus: job.httpStatus, result: job.result }),
   });
   function start(ownerId, body, run) {
@@ -80,12 +83,12 @@ function createSlideGenerationJobs({
         409,
         "This generation request belongs to a different lesson. Please try again.",
       );
-    existing ||= jobs.find(
-      (job) =>
-        job.ownerId === ownerId &&
-        job.fingerprint === hash &&
-        job.status === "running",
-    );
+    if (!existing && deduplicateRunning) {
+      existing = jobs.find(
+        (job) => job.ownerId === ownerId &&
+          job.fingerprint === hash && job.status === "running",
+      );
+    }
     if (existing) {
       if (existing.key !== key && !existing.aliases?.includes(key)) {
         existing.aliases = [...(existing.aliases || []), key];
@@ -134,8 +137,7 @@ function createSlideGenerationJobs({
           status: "failed",
           httpStatus: 500,
           result: {
-            error:
-              "Slides could not be prepared. Your lesson plan is unchanged. Please try again.",
+            error: failureMessage,
           },
         });
       })
@@ -150,6 +152,12 @@ function createSlideGenerationJobs({
   }
   return {
     start,
+    getByKey(ownerId, key) {
+      const job = jobs.find(item => item.ownerId === ownerId &&
+        (item.key === key || item.aliases?.includes(key)) &&
+        (item.status === "running" || now() - item.createdAt < ttl));
+      return job ? view(job) : null;
+    },
     get(ownerId, id) {
       const job = jobs.find(
         (item) =>

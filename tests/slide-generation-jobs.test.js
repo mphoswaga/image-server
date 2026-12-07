@@ -30,11 +30,14 @@ test("a slow job returns immediately, reconnects once, and exposes results only 
   const first = jobs.start("teacher", body, run);
   assert.equal(first.status, "running");
   assert.equal(jobs.get("other", first.jobId), null);
+  assert.equal(jobs.getByKey("other", body.generationRequestId), null);
+  assert.equal(jobs.getByKey("teacher", body.generationRequestId).jobId, first.jobId);
   await tick();
   assert.equal(runs, 1);
   assert.equal(jobs.start("teacher", body, run).jobId, first.jobId);
   const alias = { ...body, generationRequestId: "another_1234567890" };
   assert.equal(jobs.start("teacher", alias, run).jobId, first.jobId);
+  assert.equal(jobs.getByKey("teacher", alias.generationRequestId).jobId, first.jobId);
   assert.throws(
     () => jobs.start("teacher", { ...body, topic: "Fractions" }, run),
     (e) => e.status === 409,

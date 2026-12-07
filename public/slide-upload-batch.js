@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   const MAX_BYTES = 150 * 1024 * 1024;
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const interrupted = error => error.retryable || [500, 502, 503, 504].includes(error.status);
   class SlideUploadBatch {
     constructor({fileInput, panel, onOpen, onBusy}) {
       Object.assign(this, {fileInput,panel,onOpen,onBusy});
@@ -45,20 +47,82 @@
       }
       this.stopButton.style.display=this.busy?'':'none';this.stopButton.disabled=this.stopRequested;
     }
-    async json(url,options){
+    async json(url,options, timeoutMs = url==='/api/lesson-plan'?300000:120000){
       const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),url==='/api/lesson-plan'?300000:120000);
+      const timeout=setTimeout(()=>controller.abort(),timeoutMs);
       try {
         const response=await fetch(url,{...options,signal:controller.signal});
         const data=await response.json().catch(error=>{if(controller.signal.aborted)throw error;return null;});
-        if(!data)throw new Error(response.status===504||response.status===502?'The server did not return the result in time. Please retry; completed lessons are kept.':'The server returned an unreadable response. Please retry; saved lessons are kept.');
+        if(!data)throw Object.assign(new Error(response.status===504||response.status===502?'The server did not return the result in time. Please retry; completed lessons are kept.':'The server returned an unreadable response. Please retry; saved lessons are kept.'), {status:response.status});
         if(!response.ok){const error=new Error(data.error||`Request failed (${response.status}). Please retry this file.`);error.status=response.status;throw error;}
         return data;
       } catch(error) {
-        if(controller.signal.aborted)throw new Error('This step took too long and was stopped. Select Upload again to retry this file. Completed lessons are kept.');
-        if(error instanceof TypeError)throw new Error('The connection was interrupted. Keep this page open and retry. Completed lessons are kept.');
+        if(controller.signal.aborted)throw Object.assign(new Error('This step took too long and was stopped. Select Upload again to retry this file. Completed lessons are kept.'), {retryable:true});
+        if(error instanceof TypeError)throw Object.assign(new Error('The connection was interrupted. Keep this page open and retry. Completed lessons are kept.'), {retryable:true});
         throw error;
       } finally {clearTimeout(timeout);}
+    }
+
+    async importFile(row, context){
+      const fields = {
+        subject:context.subject, topic:context.topic, grade:context.grade,
+        durationMinutes:context.lessonSettings.durationMinutes,
+        objectives:row.objectives.trim()||context.objectives||''
+      };
+      const settings = JSON.stringify(fields);
+      const reconnect = row.importKey && row.importSettings === settings;
+      if (!reconnect) {
+        row.importSettings = settings;
+        row.importKey = crypto.randomUUID();
+      }
+      const statusUrl = '/api/slide-import-jobs/' + encodeURIComponent(row.importKey);
+      const status = async () => {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await this.json(statusUrl, {cache:'no-store'}, 12000);
+          } catch (error) {
+            if (error.status === 404) return null;
+            if (attempt >= 2 || !interrupted(error)) throw error;
+            row.status = 'Connection interrupted · checking this file again…';
+            this.refresh();
+            await sleep(750 * (attempt + 1));
+          }
+        }
+      };
+      const upload = () => {
+        const form = new FormData();
+        form.append('file', row.file);
+        form.append('importRequestId', row.importKey);
+        for (const [key, value] of Object.entries(fields)) form.append(key, value);
+        return this.json('/api/import/slides', {method:'POST',body:form});
+      };
+
+      let job = reconnect ? await status() : null;
+      if (!job) {
+        try {
+          job = await upload();
+        } catch (error) {
+          if (!interrupted(error)) throw error;
+          row.status = 'Upload confirmation interrupted · checking the server…';
+          this.refresh();
+          await sleep(750);
+          job = await status() || await upload();
+        }
+      }
+      const deadline = Date.now() + 240000;
+      while (job?.status === 'running') {
+        if (Date.now() >= deadline) throw new Error('The server is still processing this PowerPoint. Select Upload again to reconnect.');
+        row.status = 'PowerPoint received · reading slides…';
+        this.refresh();
+        await sleep(job.pollAfterMs || 1000);
+        job = await status();
+      }
+      if (job?.status === 'failed') {
+        row.importKey = null;
+        throw Object.assign(new Error(job.result?.error || 'Could not read this PowerPoint.'), {status:job.httpStatus});
+      }
+      if (job?.status === 'completed' && job.result?.deckId) return job.result;
+      throw new Error('Could not find the completed upload. Select Upload again to retry this file.');
     }
 
     post(url,body,method='POST'){return this.json(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
@@ -82,8 +146,7 @@
             const context={...row.settings,topic:row.topic.trim(),tone:'clear and engaging',lessonPurpose:'lesson',startMode:'haveSlides',deckImported:true,workspaceView:withPlan?'plan':'slides'};
             if(!row.imported){
               row.status='Uploading and reading slides…';this.refresh();
-              const form=new FormData();form.append('file',row.file);form.append('subject',context.subject);form.append('topic',context.topic);form.append('grade',context.grade);form.append('durationMinutes',context.lessonSettings.durationMinutes);form.append('objectives',row.objectives.trim()||context.objectives||'');
-              row.imported=await this.json('/api/import/slides',{method:'POST',body:form});
+              row.imported=await this.importFile(row,context);
             }
             const source=row.imported;
             Object.assign(context,{objectives:row.objectives.trim()||row.settings.objectives||source.objectives||'',successCriteria:source.successCriteria||[],sourceMaterialText:source.sourceText||'',lessonPlanText:source.sourceText||'',slideCount:source.slideCount,slideImportKey:row.key});

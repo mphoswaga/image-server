@@ -1217,8 +1217,13 @@ function loadDecks() {
 loadDecks();
 
 function persistDecks() {
-  try { writeJsonAtomic(DECKS_PATH, Object.fromEntries(decks)); }
-  catch (e) { console.error('Deck snapshot failed:', e.message); }
+  try {
+    writeJsonAtomic(DECKS_PATH, Object.fromEntries(decks));
+    return true;
+  } catch (e) {
+    console.error('Deck snapshot failed:', e.message);
+    return false;
+  }
 }
 
 function purgeOldDecks() {
@@ -2216,6 +2221,20 @@ app.post('/api/import/lesson-plan', requireAuth, upload.single('file'), requireU
 // what they uploaded. They can then optionally generate a lesson plan from it,
 // or go straight to the pack. No AI visuals are fetched (fast + no library
 // pollution); the teacher swaps in images per-slide if they want.
+const slideImportJobs = require('./slide-generation-jobs').createSlideGenerationJobs({
+  file: path.join(DATA_DIR, 'slide-import-jobs.json'), ttl: DECK_TTL,
+  pollAfterMs: 750, deduplicateRunning: false,
+  interruptedMessage: 'This PowerPoint import was interrupted by a restart. Retry this file.',
+  failureMessage: 'Could not read this PowerPoint. Retry this file.'
+});
+
+app.get('/api/slide-import-jobs/:key', requireAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = slideImportJobs.getByKey(req.userId, req.params.key);
+  if (!job) return res.status(404).json({ error: 'No upload has been received for this file.' });
+  res.json(job);
+});
+
 app.post('/api/import/slides', requireAuth, presentationUpload.single('file'), requirePresentationUpload('slides'), async (req, res) => {
   if (req.user.role === 'student') return res.status(403).json({ error: 'Teacher account required.' });
   if (!req.file) return res.status(400).json({ error: 'Please choose your slides (.pptx) file.' });
@@ -2225,44 +2244,74 @@ app.post('/api/import/slides', requireAuth, presentationUpload.single('file'), r
   const topic = clip(req.body.topic, LIMITS.topic);
   if (!subject || !topic) return res.status(400).json({ error: 'Enter the subject and topic for these slides.' });
   let lessonSettings;try {lessonSettings=req.body.durationMinutes?lessonDesign.normalize({durationMinutes:req.body.durationMinutes}):null;}catch(err){return res.status(400).json({error:err.message});}
+  const input = {
+    subject, topic, lessonSettings,
+    grade: req.body.grade || 'middle school', tone: req.body.tone || 'clear and engaging',
+    objectives: clip(req.body.objectives, LIMITS.objectives).trim()
+  };
+  const buffer = req.file.buffer;
+  const ownerId = req.userId;
   try {
-    const parsed = await extractPptxSlides(req.file.buffer);
-    if (!parsed.length) return res.status(400).json({ error: "No readable slide text was found in this PowerPoint. If its slides are pictures or scans, upload a copy with editable text, or start from objectives and paste the lesson content." });
-    // Map the parsed slides into the deck shape the UI + downloader expect.
-    const slides = parsed.map((p, i) => ({
-      type: i === 0 ? 'title' : (i === parsed.length - 1 ? 'recap' : 'content'),
-      title: p.title,
-      subtitle: i === 0 ? (p.bullets[0] || null) : null,
-      bullets: p.bullets,
-      example: null,
-      imageQuery: `${topic} ${p.title}`.slice(0, 80),
-    }));
-    const images = slides.map(() => null); // no image fetched on import
-    const sourceText = parsed.map(p => [p.title, ...p.bullets].join('\n')).join('\n\n').slice(0, LIMITS.source);
-    // Keep the wording found in the teacher's own slides for every resource
-    // generated later from this restored lesson.
-    const liftedObjectives = clip(req.body.objectives, LIMITS.objectives).trim() || objectivesFromDeck({ slides: parsed });
-    const liftedCriteria = criteriaFromDeck({ slides: parsed }).split('\n').filter(Boolean);
-    const id = crypto.randomUUID();
-    decks.set(id, {
-      ownerId: req.userId,
-      subject: String(subject).toLowerCase(), topic: String(topic).toLowerCase(),
-      grade: req.body.grade || 'middle school', tone: req.body.tone || 'clear and engaging',
-      focus: '', band: null, slides, images, createdAt: Date.now(),
-      touchedAt: Date.now(),
-      lessonSettings, objectives: liftedObjectives, lessonPlanText: sourceText, imported: true, presetId: null,
-    });
-    const filename = `${subject}-${topic}.pptx`.replace(/[^a-z0-9.\-]/gi, '_');
-    res.json({
-      deckId: id, filename, band: null, slideCount: slides.length, sourceText,
-      objectives: liftedObjectives, successCriteria: liftedCriteria,
-      slides: slides.map((s, i) => previewEntry(s, images[i])),
-    });
+    const key = req.body.importRequestId;
+    if (key !== undefined) {
+      const job = slideImportJobs.start(ownerId, {
+        ...input, generationRequestId: key, digest: crypto.createHash('sha256').update(buffer).digest('hex')
+      }, async () => {
+        try {
+          const result = await importPowerPoint(buffer, ownerId, input);
+          // Persist the source before a completed receipt can be returned.
+          if (!persistDecks()) {
+            decks.delete(result.deckId);
+            return { httpStatus: 503, result: { error: 'The slides could not be saved. Retry this file.' } };
+          }
+          return { httpStatus: 200, result };
+        } catch (error) {
+          return { httpStatus: 400, result: { error: error.message } };
+        }
+      });
+      return res.status(job.status === 'running' ? 202 : 200).json(job);
+    }
+    res.json(await importPowerPoint(buffer, ownerId, input));
   } catch (err) {
     console.error('Import slides failed:', err.message);
-    res.status(400).json({ error: err.message });
+    res.status(err.status || 400).json({ error: err.message });
   }
 });
+
+async function importPowerPoint(buffer, ownerId, { subject, topic, grade, tone, lessonSettings, objectives }) {
+  const parsed = await extractPptxSlides(buffer);
+  if (!parsed.length) throw new Error("No readable slide text was found in this PowerPoint. If its slides are pictures or scans, upload a copy with editable text, or start from objectives and paste the lesson content.");
+  // Map the parsed slides into the deck shape the UI + downloader expect.
+  const slides = parsed.map((p, i) => ({
+    type: i === 0 ? 'title' : (i === parsed.length - 1 ? 'recap' : 'content'),
+    title: p.title,
+    subtitle: i === 0 ? (p.bullets[0] || null) : null,
+    bullets: p.bullets,
+    example: null,
+    imageQuery: `${topic} ${p.title}`.slice(0, 80),
+  }));
+  const images = slides.map(() => null); // no image fetched on import
+  const sourceText = parsed.map(p => [p.title, ...p.bullets].join('\n')).join('\n\n').slice(0, LIMITS.source);
+  // Keep the wording found in the teacher's own slides for every resource
+  // generated later from this restored lesson.
+  const liftedObjectives = objectives || objectivesFromDeck({ slides: parsed });
+  const liftedCriteria = criteriaFromDeck({ slides: parsed }).split('\n').filter(Boolean);
+  const id = crypto.randomUUID();
+  decks.set(id, {
+    ownerId,
+    subject: String(subject).toLowerCase(), topic: String(topic).toLowerCase(),
+    grade, tone,
+    focus: '', band: null, slides, images, createdAt: Date.now(),
+    touchedAt: Date.now(),
+    lessonSettings, objectives: liftedObjectives, lessonPlanText: sourceText, imported: true, presetId: null,
+  });
+  const filename = `${subject}-${topic}.pptx`.replace(/[^a-z0-9.\-]/gi, '_');
+  return {
+    deckId: id, filename, band: null, slideCount: slides.length, sourceText,
+    objectives: liftedObjectives, successCriteria: liftedCriteria,
+    slides: slides.map((s, i) => previewEntry(s, images[i])),
+  };
+}
 
 // ── Lesson pack (worksheet, exit ticket, quiz) from the approved plan ───────
 const PACK_GEN    = { notes: generateStudyNotes, worksheet: generateWorksheet, 'exit-ticket': generateExitTicket, quiz: generateQuiz, homework: generateHomework, activities: generateActivities };

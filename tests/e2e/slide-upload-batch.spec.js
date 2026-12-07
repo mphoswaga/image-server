@@ -207,9 +207,8 @@ test('long unit objective lists survive the upload form and server intact', asyn
   await page.locator('#isObjectives').fill(objectives);
   expect(await page.locator('#isObjectives').getAttribute('maxlength')).toBe('12000');
   await page.locator('#isFile').setInputFiles(await deck('Materials'));
-  const imported=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/import/slides');
   await page.locator('#importSlidesOnlyBtn').click();
-  expect((await (await imported).json()).objectives.replace(/\r\n/g,'\n')).toBe(objectives);
+  await expect(page.locator('#slideBatchPanel')).toContainText('Slides saved in My lessons.');
   const {lessons}=await (await page.request.get('/api/lesson-workspaces')).json();
   expect(lessons).toHaveLength(1);
   const {workspace}=await (await page.request.get(`/api/lesson-workspaces/${lessons[0].id}/resume`)).json();
@@ -256,4 +255,32 @@ test('uploaded deck supports seven 35-minute lessons and retains sequence on res
     const {workspace}=await(await page.request.get(`/api/lesson-workspaces/${lessons[0].id}/resume`)).json();
     return workspace.sequencePlans.length;
   }).toBe(7);
+});
+
+test('a lost PowerPoint upload confirmation reconnects without uploading the file twice', async ({page})=>{
+  test.skip(test.info().project.name !== 'windows-100');
+  let uploads=0;
+  let lostPoll=false;
+  await page.route('**/api/import/slides', async route=>{
+    uploads++;
+    if (uploads !== 1) return route.continue();
+    const accepted=await route.fetch();
+    expect(accepted.status()).toBe(202);
+    return route.fulfill({status:504,contentType:'text/html',body:'Gateway Timeout'});
+  });
+  await page.route('**/api/slide-import-jobs/*', route=>{
+    if (lostPoll) return route.continue();
+    lostPoll=true;
+    return route.abort('failed');
+  });
+  await prepare(page);
+  await page.locator('#importSlidesOnlyBtn').click();
+  await expect(page.locator('#slideBatchPanel')).toContainText('2 of 2 lessons completed', {timeout:12000});
+  expect(uploads).toBe(2);
+  const {lessons}=await (await page.request.get('/api/lesson-workspaces')).json();
+  expect(lessons.map(lesson=>lesson.topic).sort()).toEqual(['File sizes','Safe searching']);
+  for (const lesson of lessons) {
+    const {decks}=await (await page.request.get(`/api/lesson-workspaces/${lesson.id}/resume`)).json();
+    expect(decks[0].slides[0].title).toBe(lesson.topic);
+  }
 });
