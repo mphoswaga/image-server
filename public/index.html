@@ -9770,6 +9770,7 @@
               ${!isDraft&&a.delivery?.mode!=='manual'?`<div class="game-link"><input readonly value="${esc(location.origin+'/assignment/'+a.id)}"><button type="button" class="btn ghost acopy" data-url="${esc(location.origin+'/assignment/'+a.id)}" style="width:auto;padding:9px 13px">${ICON('i-doc')} Copy</button></div>`:''}
               <div class="gc-actions" style="margin-top:10px">
 
+                ${a.type==='assessment'&&!isDraft&&a.delivery?.mode!=='manual'?`<button type="button" class="btn ghost a-makeup" data-id="${esc(a.id)}">Makeup session</button>`:''}
                 ${a.type==='assessment'&&!isDraft?`<button type="button" class="btn ghost a-attendance" data-id="${esc(a.id)}">Attendance</button>`:''}
                 ${a.type==='assessment'&&!isDraft?`<button type="button" class="btn ghost a-add-learners" data-id="${esc(a.id)}" ${a.resultsReleased?'disabled':''}>Add learners to test</button>`:''}
                 ${a.type==='assessment'&&!isDraft&&a.delivery?.mode!=='manual'?`<a class="btn ghost" href="/assessment/${esc(a.id)}/present" target="_blank" rel="noopener" style="font-size:12px;padding:6px 12px;width:auto;text-decoration:none">Present</a>`:''}
@@ -10050,6 +10051,50 @@
     }
     $('assessmentAcrossClasses').onclick=()=>openAcrossClassMarking().catch(error=>toast(error.message));
 
+    async function openAssessmentMakeup(id) {
+      const url = `/api/assignment/${encodeURIComponent(id)}/makeup`;
+      const response = await fetch(url);
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'Could not load the makeup session.');
+      const dialog = document.createElement('dialog');
+      dialog.setAttribute('aria-label', 'Makeup session');
+      dialog.style.cssText = 'border:1px solid var(--border);border-radius:16px;padding:24px;max-width:520px;width:90%;max-height:85vh';
+      const canOpen = !data.active && !data.finalised && data.students.length;
+      dialog.innerHTML = `<h3>Makeup session</h3>
+        <p>${data.active ? `Open for ${data.active.studentIds.length} learner(s) until ${esc(fmtDateTime(new Date(data.active.endsAt).toISOString()))}. They can use the original link.`
+          : data.finalised ? 'Recall the released results before opening a makeup session.'
+          : !data.students.length ? 'Everyone on this assessment has submitted.'
+          : 'Choose learners who still need to submit. They can use the original link and resume saved work. Selected learners marked absent will be marked present for this assessment.'}</p>
+        ${canOpen ? `<label>Working time in minutes <input type="number" name="minutes" min="5" max="120" value="40" required></label>
+          <fieldset style="margin:12px 0"><legend>Learners</legend>${data.students.map(student =>
+            `<label style="display:block;margin:6px"><input type="checkbox" name="learner" value="${esc(student.id)}"> ${esc(student.name)}</label>`).join('')}</fieldset>` : ''}
+        <p role="status"></p>
+        ${canOpen || data.active ? `<button type="button" class="btn accent makeup-save">${data.active ? 'End session' : 'Open makeup session'}</button>` : ''}
+        <button type="button" class="btn ghost makeup-close">Close</button>`;
+      document.body.append(dialog);
+      dialog.addEventListener('close', () => dialog.remove(), {once:true});
+      dialog.querySelector('.makeup-close').onclick = () => dialog.close();
+      const save = dialog.querySelector('.makeup-save');
+      if (save) save.onclick = async () => {
+        const studentIds = [...dialog.querySelectorAll('[name=learner]:checked')].map(input => input.value);
+        const minutes = dialog.querySelector('[name=minutes]');
+        const status = dialog.querySelector('[role=status]');
+        if (minutes && !minutes.reportValidity()) return;
+        if (!data.active && !studentIds.length) { status.textContent = 'Select at least one learner.'; return; }
+        save.disabled = true;
+        try {
+          const result = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify(data.active ? {close:true} : {studentIds, minutes:minutes.valueAsNumber})});
+          const updated = await result.json();
+          if (!result.ok) throw Error(updated.error || 'Could not update the makeup session.');
+          dialog.close();
+          toast(updated.active ? 'Makeup session open. Learners can use the original link.' : 'Makeup session ended.', 'ok');
+        } catch (error) { status.textContent = error.message; }
+        finally { save.disabled = false; }
+      };
+      dialog.showModal();
+    }
+
     async function openAssessmentAttendance(id){
       const response=await fetch(`/api/assignment/${encodeURIComponent(id)}/attendance`),data=await response.json();
       if(!response.ok)throw Error(data.error||'Could not load attendance.');
@@ -10093,6 +10138,8 @@
 
       const copyBtn=e.target.closest('.acopy');
       if(copyBtn){ copyLink(copyBtn.dataset.url); return; }
+      const makeup=e.target.closest('.a-makeup');
+      if(makeup){openAssessmentMakeup(makeup.dataset.id).catch(error=>toast(error.message));return;}
       const attendance=e.target.closest('.a-attendance');
       if(attendance){openAssessmentAttendance(attendance.dataset.id).catch(error=>toast(error.message));return;}
       const addLearners=e.target.closest('.a-add-learners');

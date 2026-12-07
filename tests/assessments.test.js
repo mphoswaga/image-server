@@ -984,3 +984,20 @@ test('school capture persists independently of release and resets when marking i
   assert.equal(row.schoolSystemCaptured, false);
   assert.equal(row.schoolSystemCapturedAt, null);
 });
+
+test('makeup access resumes a saved attempt and expires without reopening the original lesson', () => {
+  const record = assignments.createAssessment({
+    teacherId:'makeup-owner', rosterId:'makeup-class', oneLesson:true,
+    rosterSnapshot:[{id:'RESUME',name:'Resume'},{id:'OTHER',name:'Other'}],
+    data: require('../activity-templates/codequest-first-project')
+  });
+  const start = Date.UTC(2026, 11, 7, 8);
+  const original = assignments.manageLesson(record.id, 'open', 5, [], start);
+  assignments.checkLessonAccess(original, 'RESUME', true, start);
+  const end = start + 300000;
+  const makeup = assignments.openMakeupWindow(record.id, 5, ['RESUME'], end);
+  assert.equal(makeup.lessonPolicy.windows[0].endsAt, end);
+  assert.doesNotThrow(() => assignments.checkLessonAccess(makeup, 'RESUME', true, end));
+  assert.throws(() => assignments.checkLessonAccess(makeup, 'OTHER', true, end), {code:'assessment_lesson_unavailable'});
+  assert.throws(() => assignments.checkLessonAccess(makeup, 'RESUME', false, end + 300000), {code:'assessment_lesson_unavailable'});
+});

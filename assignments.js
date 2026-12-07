@@ -635,7 +635,7 @@ function manageLesson(id, action, minutes, studentIds, now = Date.now()) {
       delete active.pausedRemainingMs;
     }
   } else if (['open', 'replacement', 'resume'].includes(action)) {
-    if (active) throw new Error('Close the current lesson first.');
+    if (active || record.makeupWindow?.endsAt > now) throw new Error('Close the current lesson first.');
     if (!Number.isInteger(minutes) || minutes < 5 || minutes > 120) throw new Error('Choose 5 to 120 minutes of working time.');
     if (action === 'resume') {
       const window = policy.windows.at(-1);
@@ -671,9 +671,61 @@ function setLessonTask(id, windowId, questionId) {
   return record;
 }
 
+function makeupWindowFor(record, studentId, now = Date.now()) {
+  const window = record?.makeupWindow;
+  return window && now < window.endsAt && window.studentIds.includes(normalizeStudentId(studentId)) ? window : null;
+}
+
+function makeupLearners(record) {
+  const submitted = new Set(loadSubmissions(record.id).map(sub => normalizeStudentId(sub.studentId)));
+  return (record.rosterSnapshot || []).filter(student => !submitted.has(normalizeStudentId(student.id)));
+}
+
+function openMakeupWindow(id, minutes, studentIds, now = Date.now()) {
+  const record = getAssignment(id);
+  if (record?.type !== 'assessment' || record.status === 'draft' || deliveryState(record).mode === 'manual') {
+    throw new Error('Choose a published online test or project.');
+  }
+  assertAssessmentMutable(record);
+  const delivery = deliveryState(record);
+  if (currentLessonWindow(record, now) || record.makeupWindow?.endsAt > now ||
+      (delivery.mode === 'live' && ['open', 'paused'].includes(delivery.phase))) {
+    throw new Error('End the current session first.');
+  }
+  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 120) throw new Error('Choose 5 to 120 minutes.');
+  const selected = Array.isArray(studentIds) ? [...new Set(studentIds.map(normalizeStudentId))] : [];
+  const eligible = new Set(makeupLearners(record).map(student => normalizeStudentId(student.id)));
+  if (!selected.length || selected.some(studentId => !eligible.has(studentId))) throw new Error('Select learners who have not submitted.');
+  record.makeupStudentIds = [...new Set([...(record.makeupStudentIds || record.makeupWindow?.studentIds || []), ...selected])];
+  record.makeupWindow = { openedAt: now, endsAt: now + minutes * 60000, studentIds: selected };
+  for (const studentId of selected) {
+    if (isAbsent(record, studentId)) {
+      record.attendance[studentId] = { status: 'present', by: record.teacherId, at: new Date(now).toISOString() };
+    }
+  }
+  writeJsonAtomic(recPath(id), record);
+  return record;
+}
+
+function closeMakeupWindow(id, now = Date.now()) {
+  const record = getAssignment(id);
+  if (!record?.makeupWindow || record.makeupWindow.endsAt <= now) throw new Error('There is no open makeup session.');
+  record.makeupWindow.endsAt = now;
+  writeJsonAtomic(recPath(id), record);
+  return record;
+}
+
 function checkLessonAccess(record, studentId, start = false, now = Date.now()) {
   if (deliveryState(record).mode === 'manual') {
     throw assessmentStateError('This assessment is marked by your teacher.', 'assessment_teacher_only');
+  }
+  if (record.makeupWindow?.endsAt > now) {
+    if (makeupWindowFor(record, studentId, now) && !assessmentIsFinalised(record)) return;
+    throw assessmentStateError('This makeup session is only open for selected learners.', 'assessment_lesson_unavailable');
+  }
+  if ((record.makeupStudentIds || record.makeupWindow?.studentIds || []).includes(normalizeStudentId(studentId)) &&
+      !currentLessonWindow(record, now)) {
+    throw assessmentStateError('Your makeup session has ended. Ask your teacher to reopen it.', 'assessment_lesson_unavailable');
   }
   if (!record.lessonPolicy) return;
   const student = normalizeStudentId(studentId);
@@ -1427,7 +1479,7 @@ module.exports = {
   setSchoolSystemCaptured, setTeacherScopeTasks, acknowledgeTeacherScopeTasks,
   isAbsent, setAttendance, addAssessmentLearners,
   enableQuizAssessmentControls, legacyContentEditable, updateLegacyContent, createAssignment, createAssessment, copyAssessmentToRoster, normalizeAssessment, getAssignment, updateAssignmentCutoff, updateAssessmentRoster, updateAssessmentContent, assessmentContentEditable, getRoomCode,
-  publishedAssessmentGenerationContext, currentLessonWindow, lessonEligible, manageLesson, setLessonTask, checkLessonAccess,
+  publishedAssessmentGenerationContext, currentLessonWindow, lessonEligible, manageLesson, setLessonTask, checkLessonAccess, makeupWindowFor, makeupLearners, openMakeupWindow, closeMakeupWindow,
   releaseResults, setTeacherMarked, isReleased,
   pendingAIMarks, acceptAllAIMarks, assessmentIsFinalised, saveSubmission, saveNewSubmission, getSubmissions, getSubmission, reassignRoster,
   assessmentReleaseReadiness, assessmentMarkingSummary, loadDrafts, getDraft, saveDraft, saveDraftGrade, deliveryState, learnerSectionProgress, learnerQuestionProgress, questionAnswerProgress, updateDelivery, draftProgress, presentationSlides,

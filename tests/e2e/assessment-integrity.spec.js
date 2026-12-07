@@ -1155,3 +1155,45 @@ test('the two-flag voyage restores programs, runs both flags and records the fif
     expect(progress.students[0].results).toContainEqual(expect.objectContaining({assignmentId:assessmentId,score:50,total:50}));
   } finally { await context.close(); }
 });
+
+test('a makeup session permits the selected learner to submit through the original link', async ({page, browser}, info) => {
+  test.skip(info.project.name !== 'windows-100');
+  await signInDisposableTeacher(page, '-makeup-session');
+  const roster = await createRoster(page, 'Makeup class', [{ID:'MAKEUP-1',Name:'Missed Learner'},{ID:'MAKEUP-2',Name:'Other Learner'}]);
+  const {assessmentId} = await publishAssessment(page, roster.id, assessmentData({
+    assessmentType:'test', totalMarks: 1, sections:[assessmentData().sections[0]]
+  }));
+  const api = '/api/assignment/' + assessmentId;
+  const transition = async action => expect((await page.request.patch(api+'/live-state',{data:{action}})).ok()).toBeTruthy();
+  await transition('start');
+  await transition('finish');
+  await page.locator('#assignmentsBtn').press('Enter');
+  const card = page.locator(`[data-assignment-id="${assessmentId}"]`);
+  await card.locator('[data-assessment-manage]').click();
+  await card.getByRole('button',{name:'Makeup session',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Makeup session'});
+  await dialog.getByRole('checkbox',{name:'Missed Learner'}).check();
+  await dialog.getByLabel('Working time in minutes').fill('5');
+  await dialog.getByRole('button',{name:'Open makeup session'}).click();
+  await expect(dialog).toBeHidden();
+  const first = await browser.newContext();
+  const second = await browser.newContext();
+  try {
+    for (const [context, studentId] of [[first, 'MAKEUP-1'], [second, 'MAKEUP-2']]) {
+      expect((await context.request.post(api+'/enter',{data:{studentId,pin:'4862'}})).ok()).toBeTruthy();
+    }
+    const take = await (await first.request.get(api+'/take')).json();
+    expect(take.delivery.mode).toBe('self-paced');
+    expect(take.lessonClock.endsAt).toBeGreaterThan(Date.now());
+    expect((await second.request.post(api+'/submit',{data:{answers:{'knowledge-1':0}}})).status()).toBe(409);
+    expect((await first.request.post(api+'/draft',{data:{answers:{'knowledge-1':0}}})).ok()).toBeTruthy();
+    const submitted = await first.request.post(api+'/submit',{data:{answers:{'knowledge-1':0}}});
+    expect(submitted.ok(), await submitted.text()).toBeTruthy();
+    expect((await first.request.post(api+'/submit',{data:{answers:{'knowledge-1':0}}})).status()).toBe(409);
+    const results = await (await page.request.get(api+'/results')).json();
+    expect(results.submissions.filter(row => !row.draftOnly)).toEqual([expect.objectContaining({name:'Missed Learner',totalMarks:1})]);
+  } finally {
+    await first.close();
+    await second.close();
+  }
+});

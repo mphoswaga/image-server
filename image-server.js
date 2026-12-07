@@ -2642,6 +2642,24 @@ app.post('/api/activity-templates/lessons/:id', requireAuth, (req, res) => {
   } catch (error) { res.status(409).json({ error: error.message }); }
 });
 
+function makeupStatus(record) {
+  const active = record.makeupWindow?.endsAt > Date.now() ? record.makeupWindow : null;
+  return { active, finalised: assignments.assessmentIsFinalised(record),
+    students: assignments.makeupLearners(record).map(({id, name}) => ({id, name})) };
+}
+for (const method of ['get', 'post']) app[method]('/api/assignment/:id/makeup', requireAuth, (req, res) => {
+  const record = assignments.getAssignment(req.params.id);
+  if (!record || record.teacherId !== req.userId || record.type !== 'assessment') return res.status(404).json({error:'Assessment not found.'});
+  try {
+    const next = method === 'get' ? record : req.body?.close === true
+      ? assignments.closeMakeupWindow(record.id)
+      : assignments.openMakeupWindow(record.id, req.body?.minutes, req.body?.studentIds);
+    res.json(makeupStatus(next));
+  } catch (error) {
+    res.status(409).json({error:error.message});
+  }
+});
+
 app.post('/api/assessment', requireAuth, (req, res) => {
   const { assessment, rosterId, cutoffAt } = req.body || {};
   try {
@@ -3852,12 +3870,12 @@ function guidedLessonQuestions(record, questions, taskId) {
 
 app.get('/api/assignment/:id/lesson-clock', requireAssignmentAccess, (req, res) => {
   const record = assignments.getAssignment(req.params.id);
-  if (!record?.lessonPolicy) return res.status(404).json({ error: 'Lesson not found.' });
+  if (!record?.lessonPolicy && !record?.makeupWindow) return res.status(404).json({ error: 'Lesson not found.' });
   const session = assignmentStudentSession(req, res, record);
   if (!session) return res.status(401).json({ error: 'Rejoin the lesson.' });
   if (assignments.getSubmission(record.id,session.studentId)) return res.json({alreadySubmitted:true});
   if (!allowAssessmentLesson(req, res, record, session.studentId)) return;
-  const window = assignments.currentLessonWindow(record);
+  const window = assignments.makeupWindowFor(record, session.studentId) || assignments.currentLessonWindow(record);
   res.json({ endsAt: window?.endsAt || null, pausedRemainingMs: window?.pausedRemainingMs ?? null, questionId: window?.questionId || null, serverNow: Date.now() });
 });
 app.get('/api/assignment/:id/take', requireAssignmentAccess, (req, res) => {
@@ -3868,9 +3886,10 @@ app.get('/api/assignment/:id/take', requireAssignmentAccess, (req, res) => {
   if (!viewer) return;
   const session = viewer.session;
   const already = session && assignments.getSubmission(a.id, session.studentId);
-  const lessonWindow = a.lessonPolicy && assignments.currentLessonWindow(a);
+  const makeup = session && assignments.makeupWindowFor(a, session.studentId);
+  const lessonWindow = makeup || assignments.currentLessonWindow(a);
   if (session && !already && !allowAssessmentLesson(req, res, a, session.studentId, true)) return;
-  const classDelivery = assignments.deliveryState(a);
+  const classDelivery = makeup ? {mode: 'self-paced', phase: 'open'} : assignments.deliveryState(a);
   let delivery = classDelivery;
   let visibleQuestions = a.content.questions;
   let activeSection = null;
@@ -3922,7 +3941,7 @@ app.get('/api/assignment/:id/take', requireAssignmentAccess, (req, res) => {
       }
     }
   }
-  const lessonTask = !already && session && assignments.currentLessonWindow(a)?.questionId;
+  const lessonTask = !already && session && lessonWindow?.questionId;
   if (lessonTask) visibleQuestions = guidedLessonQuestions(a, a.content.questions, lessonTask);
   const schoolFair = isSchoolFairProject(a.content.questions);
   const visibleIds = new Set(visibleQuestions.map(q => q.id));
@@ -3941,7 +3960,7 @@ app.get('/api/assignment/:id/take', requireAssignmentAccess, (req, res) => {
     delivery, activeSection: activeSection ? { id: activeSection.id, title: activeSection.title, index: delivery.activeSectionIndex, total: a.sections.length } : null,
     draftAnswers, confirmedCode:(draft?.confirmedCode || []).filter(id => visibleIds.has(id)), sectionCompleted, activeQuestion, questionSyncActive,
     alreadySubmitted: !!already,
-    ...(session && !already && a.lessonPolicy ? { lessonClock: { questionId: lessonTask || null, number: lessonTask ? a.content.questions.findIndex(q => q.id === lessonTask) + 1 : null, total: a.content.questions.length, endsAt: lessonWindow?.endsAt || null, firstEndsAt: lessonWindow?.firstEndsAt, pausedRemainingMs: lessonWindow?.pausedRemainingMs ?? null, serverNow: Date.now() } } : {}),
+    ...(session && !already && lessonWindow ? { lessonClock: { questionId: lessonTask || null, number: lessonTask ? a.content.questions.findIndex(q => q.id === lessonTask) + 1 : null, total: a.content.questions.length, endsAt: lessonWindow?.endsAt || null, firstEndsAt: lessonWindow?.firstEndsAt, pausedRemainingMs: lessonWindow?.pausedRemainingMs ?? null, serverNow: Date.now() } } : {}),
   });
 });
 
@@ -3959,7 +3978,8 @@ app.post('/api/assignment/:id/draft', requireAssignmentAccess, (req, res) => {
     return res.status(409).json({ code: 'assessment_already_submitted', error: 'This assessment has already been submitted.' });
   }
   if (!allowAssessmentLesson(req, res, a, session.studentId)) return;
-  const delivery = assignments.deliveryState(a);
+  const makeup = assignments.makeupWindowFor(a, session.studentId);
+  const delivery = makeup ? {mode: 'self-paced', phase: 'open'} : assignments.deliveryState(a);
   if (a.type === 'assessment' && delivery.mode === 'live' && !['open', 'marking'].includes(delivery.phase)) return res.status(409).json({ error: delivery.phase === 'paused' ? 'Your teacher paused the assessment.' : 'This section is not open.' });
   const existing = assignments.getDraft(a.id, session.studentId);
   const learnerProgress = delivery.mode === 'live' ? assignments.learnerSectionProgress(a, existing) : null;
@@ -3971,7 +3991,7 @@ app.post('/api/assignment/:id/draft', requireAssignmentAccess, (req, res) => {
   const questionProgress = delivery.mode === 'live' && delivery.questionSyncEnabled
     ? assignments.learnerQuestionProgress(a, existing, learnerProgress)
     : null;
-  const guidedTask = assignments.currentLessonWindow(a)?.questionId;
+  const guidedTask = !makeup && assignments.currentLessonWindow(a)?.questionId;
   const allowedQuestions = guidedTask ? guidedLessonQuestions(a, sectionQuestions, guidedTask) : questionProgress && questionProgress.question
     ? [questionProgress.question]
     : sectionQuestions;
@@ -4067,10 +4087,11 @@ app.post('/api/assignment/:id/submit', requireAssignmentAccess, async (req, res)
     return res.status(409).json({ code: 'assessment_already_submitted', error: 'This assessment has already been submitted.' });
   }
   if (!allowAssessmentLesson(req, res, a, session.studentId)) return;
-  const delivery = assignments.deliveryState(a);
+  const makeup = assignments.makeupWindowFor(a, session.studentId);
+  const delivery = makeup ? {mode: 'self-paced', phase: 'open'} : assignments.deliveryState(a);
   if (a.type === 'assessment' && delivery.mode === 'live' && delivery.phase !== 'marking') return res.status(409).json({ error: delivery.phase === 'closed' ? 'This assessment is closed.' : 'Wait for your teacher to finish all sections before submitting.' });
   const storedDraft = assignments.getDraft(a.id, session.studentId);
-  const guidedTask = assignments.currentLessonWindow(a)?.questionId;
+  const guidedTask = !makeup && assignments.currentLessonWindow(a)?.questionId;
   const browserAnswers = guidedTask
     ? assignments.sanitizeLearnerAnswers(guidedLessonQuestions(a, a.content.questions, guidedTask), req.body?.answers)
     : (req.body?.answers || {});
@@ -4172,6 +4193,7 @@ app.patch('/api/assignment/:id/release', requireAuth, (req, res) => {
   const released = !!(req.body && req.body.released);
   const wasReleased = !!a.resultsReleased;
   if (released && a.type === 'assessment') {
+    if (a.makeupWindow?.endsAt > Date.now()) return res.status(409).json({error:'End the makeup session before releasing results.'});
     const readiness = assignments.assessmentReleaseReadiness(a, assignmentCohortStudents(a).map(student => student.id));
     if (!readiness.ready) return res.status(400).json({ error: readiness.reason, ...readiness });
   }
