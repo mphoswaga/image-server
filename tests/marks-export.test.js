@@ -192,3 +192,9 @@ test('school self-closing blank cells stay valid and do not consume adjacent cel
   zip.file(entry, original.replace('<c r="B2" s="0"/>', '<c r="B2" s="0"><v>41</v>'));
   assert.throws(() => patchWorkbookMarks(zip.generate({ type: 'nodebuffer' }), new Map([['Worksheet', new Map([['B2', 41]])]])), /XML|parse|closing/i);
 });
+
+test('school template refuses duplicate target IDs and prefilled marks', async () => {
+  const headers = ['username', 'final_grade'];
+  await assert.rejects(fillSchoolTemplate(GRADEBOOK, workbookBuffer([headers,['VS001',''],['VS001','']]), {assessmentId:'a1'}), /duplicate student ID/);
+  await assert.rejects(fillSchoolTemplate(GRADEBOOK, workbookBuffer([headers,['VS001',0]]), {assessmentId:'a1'}), /already contains a value/);
+});

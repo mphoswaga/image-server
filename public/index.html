@@ -3858,6 +3858,10 @@
                 <select id="rosterIdCol" style="font-size:13px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border)"></select>
               </div>
               <div style="display:flex;flex-direction:column;gap:4px">
+                <label for="rosterSchoolIdCol" style="font-size:12px;font-weight:600">SchoolOnline student ID (optional)</label>
+                <select id="rosterSchoolIdCol" style="font-size:13px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border)"></select>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:4px">
                 <label for="rosterGenderCol" style="font-size:12px;font-weight:600">Gender column <span style="font-weight:400;color:var(--muted)" data-ui-i18n>(optional)</span></label>
                 <select id="rosterGenderCol" style="font-size:13px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border)"></select>
               </div>
@@ -4024,6 +4028,16 @@
     const composer=$('composer'), planStage=$('planStage'), results=$('results'), statusEl=$('status');
     let library={subjects:[],topicsBySubject:{}}, ctx=null, currentDeckId=null;
     let currentWorkspaceId=null, workspaceSaveTimer=null, workspaceSaveChain=Promise.resolve(), restoringWorkspace=false;
+    let workspaceSaveTarget = {id:null, version:null, requestKey:null};
+    const pendingWorkspaceSaves = new Map();
+    let workspaceRecoveryKey = '';
+    function retainWorkspaceSaves() {
+      if (!workspaceRecoveryKey) return;
+      try {
+        if (pendingWorkspaceSaves.size) sessionStorage.setItem(workspaceRecoveryKey, JSON.stringify([...pendingWorkspaceSaves]));
+        else sessionStorage.removeItem(workspaceRecoveryKey);
+      } catch {}
+    }
     let newsletter=null, newsletterBusy=false, newsletterEpoch=0;
     const newsletterCard=document.createElement('section');
     newsletterCard.className='card wide';newsletterCard.style.marginTop='20px';
@@ -7885,6 +7899,15 @@
       catch(err){ showAuth(); $('authErr').textContent=err.message; return; }
       if (user.accessMode === 'newsletter' || sessionStorage.getItem('newsletter.invite')) { location.replace('/newsletters.html'); return; }
       appReady=true;
+      workspaceRecoveryKey = user.id ? 'ls_pending_lesson_saves_' + user.id : '';
+      if (workspaceRecoveryKey && !pendingWorkspaceSaves.size) {
+        try {
+          for (const [target, entry] of JSON.parse(sessionStorage.getItem(workspaceRecoveryKey) || '[]')) {
+            pendingWorkspaceSaves.set(target, entry);
+            if (!entry.needsReview) void queueWorkspaceSave(target, entry);
+          }
+        } catch {}
+      }
       authScreen.style.display='none'; nav.style.display='flex'; if(mainNavMenu) mainNavMenu.style.display='flex'; appEl.style.display='block';
       disableStartupClickShield();
       $('navName').textContent=user.name||user.email;
@@ -8265,6 +8288,7 @@
       newsletter=null;newsletterBusy=false;newsletterEpoch++;$('newsletterStatus').textContent='';
       clearTimeout(workspaceSaveTimer);
       currentWorkspaceId=null;
+      workspaceSaveTarget = {id:null, version:null, requestKey:null};
       ctx=null;
       currentDeckId=null;
       workspacePacks={};
@@ -8374,32 +8398,74 @@
       };
     }
 
+    function queueWorkspaceSave(target, entry) {
+      workspaceSaveChain = workspaceSaveChain.catch(()=>{}).then(async () => {
+        if (pendingWorkspaceSaves.get(target) !== entry) return !pendingWorkspaceSaves.has(target);
+        const status = (state, message) => {
+          if (target === workspaceSaveTarget) setWorkspaceSaveStatus(state, message);
+        };
+        const send = async (id, body) => {
+          const response = await fetch(id ? `/api/lesson-workspaces/${encodeURIComponent(id)}` : '/api/lesson-workspaces', {
+            method:id ? 'PATCH' : 'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify(body), signal:AbortSignal.timeout(12000)
+          });
+          const data = await response.json().catch(()=>({}));
+          if (!response.ok) throw Object.assign(new Error(data.error || 'Could not save this lesson.'), {status:response.status});
+          return data.workspace;
+        };
+        status('saving', 'Saving lesson…');
+        try {
+          if (!target.id) {
+            const created = await send(null, {...entry.payload, requestKey:target.requestKey});
+            target.id = created.id;
+            target.version = created.version;
+            retainWorkspaceSaves();
+            if (target === workspaceSaveTarget) currentWorkspaceId = target.id;
+          }
+          const body = {...entry.payload, expectedVersion:target.version, saveKey:entry.saveKey};
+          const saved = await send(target.id, body).catch(error => {
+            if (error.status >= 400 && error.status < 500 || !navigator.onLine) throw error;
+            return send(target.id, body);
+          });
+          target.version = saved.version;
+          if (pendingWorkspaceSaves.get(target) === entry) {
+            pendingWorkspaceSaves.delete(target);
+            retainWorkspaceSaves();
+            status('saved', 'Lesson saved');
+          }
+          return true;
+        } catch (error) {
+          entry.needsReview = error.status >= 400 && error.status < 500;
+          retainWorkspaceSaves();
+          status('error', entry.needsReview ? error.message : 'Connection interrupted. Your edits are waiting to sync.');
+          return false;
+        }
+      });
+      return workspaceSaveChain;
+    }
+
     function saveWorkspaceNow(){
       clearTimeout(workspaceSaveTimer);
       if(restoringWorkspace||!ctx||!String(ctx.subject||'').trim()||!String(ctx.topic||'').trim()) return Promise.resolve(false);
       let payload;
-      try{ payload=workspacePayload(); }catch{ return Promise.resolve(false); }
-      setWorkspaceSaveStatus('saving','Saving lesson...');
-      workspaceSaveChain=workspaceSaveChain.catch(()=>{}).then(async()=>{
-        const id=currentWorkspaceId;
-        const controller=new AbortController();
-        const timeout=setTimeout(()=>controller.abort(),3500);
-        try{
-          const r=await fetch(id?`/api/lesson-workspaces/${encodeURIComponent(id)}`:'/api/lesson-workspaces',{
-            method:id?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal,
-          });
-          const d=await r.json().catch(()=>({}));
-          if(!r.ok) throw new Error(d.error||'Could not save this lesson.');
-          currentWorkspaceId=d.workspace.id;
-          setWorkspaceSaveStatus('saved',`Saved ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`);
-          return true;
-        }finally{ clearTimeout(timeout); }
-      }).catch(()=>{
-        setWorkspaceSaveStatus('error','Not saved - check your connection');
-        return false;
-      });
-      return workspaceSaveChain;
+      try { payload = structuredClone(workspacePayload()); } catch { return Promise.resolve(false); }
+      const target = workspaceSaveTarget;
+      if (pendingWorkspaceSaves.get(target)?.needsReview) {
+        setWorkspaceSaveStatus('error', 'This lesson changed elsewhere. Your earlier unsaved edits are retained in this tab.');
+        return Promise.resolve(false);
+      }
+      target.requestKey ||= crypto.randomUUID();
+      const entry = {payload, saveKey:crypto.randomUUID()};
+      pendingWorkspaceSaves.set(target, entry);
+      retainWorkspaceSaves();
+      return queueWorkspaceSave(target, entry);
     }
+
+    window.addEventListener('online', () => {
+      for (const [target, entry] of pendingWorkspaceSaves) {
+        if (!entry.needsReview) void queueWorkspaceSave(target, entry);
+      }
+    });
 
     function scheduleWorkspaceSave(){
       if(restoringWorkspace||!ctx) return;
@@ -8435,13 +8501,20 @@
       const purpose=(ctx&&ctx.lessonPurpose)||'lesson';
       const publishedId=String((ctx&&ctx.assessmentPublishedId)||'').trim();
       if(!['project','test'].includes(purpose)||!publishedId)return false;
+      const savedContext = ctx;
       let valid=false;
       try{
         const r=await fetch('/api/assignments');
+        if (!r.ok) throw new Error('Could not verify publication.');
         const d=await r.json();
-        const published=r.ok&&(d.assignments||[]).find(item=>item.id===publishedId);
+        if (!Array.isArray(d.assignments)) throw new Error('Could not verify publication.');
+        if (ctx !== savedContext) return false;
+        const published=(d.assignments||[]).find(item=>item.id===publishedId);
         valid=!!(published&&published.type==='assessment'&&published.assessmentType===purpose&&['published','finalised'].includes(published.status)&&ctx.assessmentDraft&&workspaceAssignmentIds.includes(publishedId)&&published.lessonWorkspaceId===currentWorkspaceId);
-      }catch{}
+      }catch{
+        if (ctx === savedContext) toast('Could not check the published assessment. The saved link is still available.');
+        return false;
+      }
       if(valid){ pendingAssessmentDraft=null; return true; }
       ctx.assessmentPublishedId=null;
       pendingAssessmentDraft=ctx.assessmentDraft?JSON.parse(JSON.stringify(ctx.assessmentDraft)):null;
@@ -8454,6 +8527,10 @@
       const list=$('lessonsList');
       list?.querySelectorAll('button').forEach(button=>button.disabled=true);
       try{
+        const unsynced = [...pendingWorkspaceSaves].find(([target]) => target.id === id);
+        if (unsynced && (unsynced[1].needsReview || !await queueWorkspaceSave(...unsynced))) {
+          throw new Error('This lesson has unsynced edits in this tab. They have been kept for review.');
+        }
         const r=await fetch(`/api/lesson-workspaces/${encodeURIComponent(id)}/resume`);
         const d=await r.json();
         if(!r.ok) throw new Error(d.error||'Could not reopen that lesson.');
@@ -8461,6 +8538,8 @@
         restoringWorkspace=true;
         newsletterEpoch++;newsletterBusy=false;newsletter=saved.newsletter||null;$('newsletterStatus').textContent='';
         currentWorkspaceId=saved.id;
+        workspaceSaveTarget = [...pendingWorkspaceSaves.keys()].find(target => target.id === saved.id)
+          || {id:saved.id, version:saved.version, requestKey:null};
         ctx=saved.context||{subject:saved.subject,topic:saved.topic,grade:saved.grade};
         startMode=ctx.startMode||'plan';
         deckImported=!!ctx.deckImported;
@@ -8894,15 +8973,22 @@
       if(button){button.disabled=true;button.textContent='Filling…';}
       try{
         const fd=new FormData(); fd.append('file',file);
+        const rosterId = gbSelected;
+        const className = gbClasses.find(item => item.rosterId === rosterId)?.name || 'Selected class';
+        const task = $('schoolTemplateSource')?.selectedOptions[0]?.textContent || 'Selected assessment';
         const source=$('schoolTemplateSource')?.value;
         if(!source) throw new Error('Choose the assessment to export.');
         if(source==='__average__') fd.append('maximum',$('schoolTemplateMaximum').value);
         else fd.append('assessmentId',source);
-        const response=await fetch(`/api/gradebook/${encodeURIComponent(gbSelected)}/export-template`,{method:'POST',body:fd});
+        const response=await fetch(`/api/gradebook/${encodeURIComponent(rosterId)}/export-template`,{method:'POST',body:fd});
         if(!response.ok){
           const data=await response.json().catch(()=>({}));
           throw new Error(data.error||'Could not fill this template.');
         }
+        const filled=Number(response.headers.get('X-LessonScope-Filled')||0);
+        const unmatched=Number(response.headers.get('X-LessonScope-Unmatched')||0);
+        const missing=Number(response.headers.get('X-LessonScope-Skipped-No-Mark')||0);
+        if (!window.confirm(`Download marks for ${className}?\n${task}\n${filled} marks to fill · ${unmatched} unmatched rows · ${missing} missing marks`)) return;
         const blob=await response.blob();
         const disposition=response.headers.get('Content-Disposition')||'';
         const match=disposition.match(/filename="?([^";]+)"?/i);
@@ -8911,9 +8997,6 @@
         const a=document.createElement('a');
         a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
         setTimeout(()=>URL.revokeObjectURL(url),1000);
-        const filled=Number(response.headers.get('X-LessonScope-Filled')||0);
-        const unmatched=Number(response.headers.get('X-LessonScope-Unmatched')||0);
-        const missing=Number(response.headers.get('X-LessonScope-Skipped-No-Mark')||0);
         toast(`Downloaded ${filled} recorded marks. ${unmatched} unmatched rows and ${missing} learners without marks left unchanged.`,'ok');
       }catch(error){ toast(error.message||'Could not fill the school template.'); }
       finally{
@@ -10793,7 +10876,7 @@
               : '';
             return `<div class="pin-student-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--border)">
               <div class="student-row-overview"><div><a target="_blank" rel="noopener" href="/start?previewStudent=${encodeURIComponent(s.id)}"><strong>${esc(s.name)}</strong></a><small>${esc(s.id)}</small></div><a class="student-preview-link" target="_blank" rel="noopener" href="/start?previewStudent=${encodeURIComponent(s.id)}">View as student ↗</a></div>
-              <details class="student-management"><summary>Manage student${s.pinResetRequested?' · PIN reset requested':''}</summary><div><label class="student-selection"><input type="checkbox" class="gender-student-select" data-student-id="${esc(s.id)}" aria-label="Select ${esc(s.name)} for gender update"> Select for gender update</label> <span style="font-size:11.5px;color:var(--muted)">${s.gender ? `· ${esc(s.gender)}` : '· Gender not recorded'}</span> <button type="button" class="student-name-edit-btn" data-roster-id="${esc(rosterId)}" data-student-id="${esc(s.id)}" data-student-name="${esc(s.name)}" style="font-size:11px;padding:2px 7px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--muted);cursor:pointer">Edit name</button> <select class="student-gender-value" aria-label="Gender for ${esc(s.name)}"><option value="" ${!s.gender?'selected':''}>Not recorded</option><option value="male" ${s.gender==='male'?'selected':''}>Male</option><option value="female" ${s.gender==='female'?'selected':''}>Female</option>${s.gender&&!['male','female'].includes(s.gender)?`<option value="${esc(s.gender)}" selected disabled>${esc(s.gender)} (current)</option>`:''}</select> <button type="button" class="student-gender-edit-btn" data-roster-id="${esc(rosterId)}" data-student-id="${esc(s.id)}" data-student-name="${esc(s.name)}" data-student-gender="${esc(s.gender||'')}" style="font-size:11px;padding:2px 7px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--muted);cursor:pointer">Save gender</button> <span style="font-size:12px;color:var(--muted)">${esc(s.id)}</span><div style="display:flex;gap:7px;align-items:center;margin-top:4px">${googleState}</div></div>
+              <details class="student-management"><summary>Manage student${s.pinResetRequested?' · PIN reset requested':''}</summary><div><label class="student-selection"><input type="checkbox" class="gender-student-select" data-student-id="${esc(s.id)}" aria-label="Select ${esc(s.name)} for gender update"> Select for gender update</label> <span style="font-size:11.5px;color:var(--muted)">${s.gender ? `· ${esc(s.gender)}` : '· Gender not recorded'}</span> <button type="button" class="student-name-edit-btn" data-roster-id="${esc(rosterId)}" data-student-id="${esc(s.id)}" data-student-name="${esc(s.name)}" style="font-size:11px;padding:2px 7px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--muted);cursor:pointer">Edit name</button> <button type="button" class="btn-progress student-school-id-btn" data-roster-id="${esc(rosterId)}" data-student-id="${esc(s.id)}" data-school-id="${esc(s.schoolStudentId || '')}">SchoolOnline ID</button> <select class="student-gender-value" aria-label="Gender for ${esc(s.name)}"><option value="" ${!s.gender?'selected':''}>Not recorded</option><option value="male" ${s.gender==='male'?'selected':''}>Male</option><option value="female" ${s.gender==='female'?'selected':''}>Female</option>${s.gender&&!['male','female'].includes(s.gender)?`<option value="${esc(s.gender)}" selected disabled>${esc(s.gender)} (current)</option>`:''}</select> <button type="button" class="student-gender-edit-btn" data-roster-id="${esc(rosterId)}" data-student-id="${esc(s.id)}" data-student-name="${esc(s.name)}" data-student-gender="${esc(s.gender||'')}" style="font-size:11px;padding:2px 7px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--muted);cursor:pointer">Save gender</button> <span style="font-size:12px;color:var(--muted)">${esc(s.id)}</span><div style="display:flex;gap:7px;align-items:center;margin-top:4px">${googleState}</div></div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" class="btn-progress student-move-btn" data-roster-id="${esc(rosterId)}" data-student-id="${esc(s.id)}" data-student-name="${esc(s.name)}">Move class</button><button type="button" class="btn-progress student-remove-btn" data-roster-id="${esc(rosterId)}" data-student-id="${esc(s.id)}" data-student-name="${esc(s.name)}">Remove from class</button>${code}${code?'':setBadge}${setPin}${newBtn}${resetRow}</div>
               </details>
             </div>`;
@@ -10889,6 +10972,24 @@
             }catch(error){dialog.querySelector('.move-error').textContent=error.message;confirm.disabled=false;}
           };
         }catch(error){toast(error.message);moveBtn.disabled=false;}
+        return;
+      }
+      const schoolIdButton = e.target.closest('.student-school-id-btn');
+      if (schoolIdButton) {
+        const {rosterId, studentId, schoolId} = schoolIdButton.dataset;
+        const schoolStudentId = window.prompt('Enter the verified SchoolOnline student ID. Leave blank to clear it.', schoolId);
+        if (schoolStudentId === null) return;
+        schoolIdButton.disabled = true;
+        try {
+          const response = await fetch(`/api/roster/${encodeURIComponent(rosterId)}/student/${encodeURIComponent(studentId)}/school-id`, {
+            method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({schoolStudentId})
+          });
+          const data = await response.json();
+          if (!response.ok) throw Error(data.error || 'Could not save the school ID.');
+          await loadRosterPins(rosterId, schoolIdButton.closest('.roster-pins-panel'));
+          toast('SchoolOnline ID saved.', 'ok');
+        } catch (error) { toast(error.message); }
+        finally { schoolIdButton.disabled = false; }
         return;
       }
       const editNameBtn=e.target.closest('.student-name-edit-btn');
@@ -11195,6 +11296,8 @@
 
       // (none) first: not recording gender is a valid answer and the commonest.
       genderSel.innerHTML = '<option value="">(none)</option>' + headers.map(h=>`<option value="${esc(h)}" ${h===detectedGenderCol?'selected':''}>${esc(h)}</option>`).join('');
+      $('rosterSchoolIdCol').innerHTML = '<option value="">Choose only if verified</option>' +
+        headers.map(header => `<option value="${esc(header)}">${esc(header)}</option>`).join('');
       rosterRenderPreview(headers, visibleRows, detectedIdCol||headers[0], detectedNameCol||'');
       $('rosterDropZone').style.display='none';
       $('rosterVerify').style.display='block';
@@ -11242,10 +11345,11 @@
       const idCol=$('rosterIdCol').value;
       const nameCol=$('rosterNameCol').value||null;
       const genderCol=$('rosterGenderCol').value||null;
+      const schoolIdCol=$('rosterSchoolIdCol').value||null;
       if(!idCol){ rosterErr('Please select the Student ID column.'); return; }
       $('rosterConfirmBtn').disabled=true;
       try{
-        const r=await fetch('/api/roster?name='+encodeURIComponent(name),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,rows:rosterParsedRows,idCol,nameCol,genderCol})});
+        const r=await fetch('/api/roster?name='+encodeURIComponent(name),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,rows:rosterParsedRows,idCol,nameCol,genderCol,schoolIdCol})});
         const d=await r.json(); if(!r.ok) throw new Error(d.error);
         toast(`Roster "${d.name}" saved — ${d.count} students`,'ok');
         $('rosterName').value=''; rosterParsedRows=[];

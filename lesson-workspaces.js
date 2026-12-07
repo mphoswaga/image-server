@@ -116,6 +116,7 @@ function update(teacherId, id, input = {}) {
     createdAt: previous.createdAt,
     updatedAt: new Date().toISOString(),
     version: Math.max(1, Number(previous.version) || 1) + 1,
+    lastSaveKey: safeId(input.saveKey) || null,
   };
   writeJsonAtomic(workspacePath(teacherId, record.id), record);
   return record;

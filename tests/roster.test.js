@@ -533,3 +533,12 @@ test('bulk gender rejects invalid values and mixed-class selections without part
   assert.equal(roster.setStudentGenders('other-teacher', saved.id, ['A'], 'male'), null);
   assert.equal(roster.getRoster('gender-validation', saved.id).students[0].gender, 'female');
 });
+
+test('roster import preserves explicitly mapped school IDs as text', () => {
+  const rows = [{Application:'A-1', Name:'Sample Learner', School:'00042'}];
+  const mapped = roster.buildStudentsFromMapping(rows, 'Application', 'Name', null, 'School');
+  const saved = roster.saveRoster('school-id-test', {name:'Example class',students:mapped});
+  assert.equal(saved.students[0].id, 'A-1');
+  assert.equal(saved.students[0].schoolStudentId, '00042');
+  assert.equal(roster.buildStudentsFromMapping(rows, 'Application', 'Name')[0].schoolStudentId, undefined);
+});

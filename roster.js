@@ -94,7 +94,9 @@ function saveRoster(teacherId, { name, students, csvText, organizationId }) {
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const gender = normalizeGender(s && s.gender);
-    parsedStudents.push({ id, name: String((s && s.name) || id).trim() || id, ...(gender ? { gender } : {}) });
+    const schoolStudentId = String(s.schoolStudentId || '').trim().slice(0, 200);
+    parsedStudents.push({ id, name: String((s && s.name) || id).trim() || id, ...(gender ? { gender } : {}),
+      ...(schoolStudentId ? { schoolStudentId } : {}) });
   }
   if (!parsedStudents.length) throw new Error('No valid students found. Use format: studentId,name');
   const id = crypto.randomUUID().split('-')[0];
@@ -331,6 +333,22 @@ function renameStudent(teacherId, rosterId, studentId, name, gender) {
   return { ...student };
 }
 
+function setSchoolStudentId(teacherId, rosterId, studentId, value) {
+  const record = getRoster(teacherId, rosterId);
+  const student = record?.students.find(item => normalizeStudentId(item.id) === normalizeStudentId(studentId));
+  if (!student) return null;
+  if (typeof value !== 'string' || value.length > 200) throw new Error('Enter a valid school student ID.');
+  const schoolId = value.trim();
+  if (schoolId && record.students.some(item => item !== student &&
+    item.schoolStudentId?.toLowerCase() === schoolId.toLowerCase())) {
+    throw new Error('This school student ID is already assigned to a learner in the class.');
+  }
+  if (schoolId) student.schoolStudentId = schoolId;
+  else delete student.schoolStudentId;
+  writeJsonAtomic(rosterPath(teacherId, rosterId), record);
+  return { schoolStudentId: schoolId };
+}
+
 function setStudentGenders(teacherId, rosterId, studentIds, gender) {
   if (!['male', 'female', ''].includes(gender)) throw new Error('Choose Male, Female, or Not recorded.');
   if (!Array.isArray(studentIds) || !studentIds.length) throw new Error('Select at least one learner.');
@@ -525,19 +543,20 @@ function normalizeGender(value) {
   return raw.slice(0, 40);
 }
 
-function buildStudentsFromMapping(rows, idCol, nameCol, genderCol) {
+function buildStudentsFromMapping(rows, idCol, nameCol, genderCol, schoolIdCol) {
   const out = [];
   for (const row of rows) {
     const id = normalizeStudentId(row[idCol]);
     const name = nameCol ? (row[nameCol] || '').trim() : '';
     const gender = genderCol ? normalizeGender(row[genderCol]) : '';
-    if (id) out.push({ id, name: name || id, ...(gender ? { gender } : {}) });
+    const schoolStudentId = schoolIdCol ? String(row[schoolIdCol] ?? '').trim() : '';
+    if (id) out.push({ id, name: name || id, ...(gender ? { gender } : {}), ...(schoolStudentId ? { schoolStudentId } : {}) });
   }
   return out;
 }
 
 module.exports = {
-  transferHistory, removeStudent, moveStudent, displayNameFrom, normalizeGender, setStudentGenders, renameRoster, renameStudent, setGradebookExcludedIds, setGradebookWeights, setGradebookAdjustment, setGradebookManualMark, assignOrganization, reconcileOrganizationStudentNames,
+  transferHistory, removeStudent, moveStudent, displayNameFrom, normalizeGender, setStudentGenders, renameRoster, renameStudent, setGradebookExcludedIds, setGradebookWeights, setGradebookAdjustment, setGradebookManualMark, setSchoolStudentId, assignOrganization, reconcileOrganizationStudentNames,
   saveRoster, getRoster, getRosterOrMerged, listRosters, deleteRoster,
   findStudent, findStudentInRoster, findStudentAcrossAllTeachers, parseCSV,
   parseRosterFile, buildStudentsFromMapping, buildRosterTemplateWorkbook, normalizeStudentId,

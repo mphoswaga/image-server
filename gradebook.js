@@ -572,6 +572,7 @@ async function fillSchoolTemplate(gb, templateBuffer, options = {}) {
   const unmatched = [];
   const matchedBy = { studentId: 0, name: 0 };
   const touchedSheets = [];
+  const seenTemplateIds = new Set();
   const edits = new Map();
 
   for (const sheet of workbook.worksheets) {
@@ -583,6 +584,9 @@ async function fillSchoolTemplate(gb, templateBuffer, options = {}) {
       if (isTemplateLabelRow(row, columns)) return;
       const identityText = [columns.username, columns.fullname].map(col => col ? cellText(row.getCell(col)).trim() : '').filter(Boolean).join(' / ');
       if (!identityText) return;
+      const templateId = columns.username ? sid(cellText(row.getCell(columns.username))) : '';
+      if (templateId && seenTemplateIds.has(templateId)) throw new Error('The school template contains a duplicate student ID. Check row ' + rowNumber + '.');
+      if (templateId) seenTemplateIds.add(templateId);
       const match = gradebookRowForTemplate(row, columns, maps);
       if (!match) {
         unmatched.push(identityText);
@@ -598,8 +602,12 @@ async function fillSchoolTemplate(gb, templateBuffer, options = {}) {
       if (!Number.isFinite(mark) || !Number.isFinite(limit) || limit <= 0 || mark < 0 || mark > limit) {
         throw new Error('A mark is outside its maximum score. Check the assessment before exporting.');
       }
+      const target = row.getCell(columns.final_grade);
+      if (target.value != null && target.value !== '') {
+        throw new Error('Choose a blank marks template. Grade cell ' + target.address + ' already contains a value.');
+      }
       if (!edits.has(sheet.name)) edits.set(sheet.name, new Map());
-      edits.get(sheet.name).set(row.getCell(columns.final_grade).address, mark);
+      edits.get(sheet.name).set(target.address, mark);
       filled++;
       sheetFilled++;
       matchedBy[match.match === 'student-id' ? 'studentId' : 'name']++;

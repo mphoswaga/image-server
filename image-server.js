@@ -5666,8 +5666,13 @@ app.patch('/api/lesson-workspaces/:id', requireAuth, (req, res) => {
   if (req.user.role === 'student') return res.status(403).json({ error: 'Teacher account required.' });
   const existing = lessonWorkspaces.get(req.userId, req.params.id);
   if (!existing) return res.status(404).json({ error: 'Lesson workspace not found.' });
+  const { expectedVersion, saveKey } = req.body || {};
+  if (saveKey && saveKey === existing.lastSaveKey) return res.json({ workspace: lessonWorkspaces.withoutDeckSnapshots(existing) });
+  if (expectedVersion !== undefined && expectedVersion !== existing.version) {
+    return res.status(409).json({ error: 'This lesson was saved elsewhere. Your unsaved changes need review.' });
+  }
   try {
-    const record = lessonWorkspaces.update(req.userId, req.params.id, workspaceUpdateFrom(req, existing));
+    const record = lessonWorkspaces.update(req.userId, req.params.id, { ...workspaceUpdateFrom(req, existing), saveKey });
     persistDecks();
     audit.log('lesson_workspace.updated', { userId: req.userId, workspaceId: record.id, stage: record.stage, archived: record.archived });
     res.json({ workspace: lessonWorkspaces.withoutDeckSnapshots(record) });
@@ -6375,9 +6380,9 @@ app.post('/api/roster', requireAuth, (req, res, next) => {
     let r;
     if (req.body && typeof req.body === 'object' && req.body.rows) {
       // Verified file-upload path
-      const { rows, idCol, nameCol, genderCol } = req.body;
+      const { rows, idCol, nameCol, genderCol, schoolIdCol } = req.body;
       if (!idCol) return res.status(400).json({ error: 'idCol is required.' });
-      const students = roster.buildStudentsFromMapping(rows, idCol, nameCol, genderCol);
+      const students = roster.buildStudentsFromMapping(rows, idCol, nameCol, genderCol, schoolIdCol);
       if (!students.length) return res.status(400).json({ error: 'No valid students found in the selected columns.' });
       r = roster.saveRoster(req.userId, { name, students, organizationId: req.user.organizationId });
     } else {
@@ -6412,7 +6417,7 @@ app.get('/api/roster/:id', requireAuth, (req, res) => {
     // `pin` is present only for a PIN THIS teacher issued. One the student
     // chose is hash-only and comes back null — resettable, never readable.
     students: r.students.map(s => ({
-      id: s.id, name: s.name, gender: s.gender || '',
+      id: s.id, name: s.name, gender: s.gender || '', schoolStudentId: s.schoolStudentId || '',
       pinState: studentAccount.getAccountState(s.id),
       pin: studentAccount.revealPin(s.id),
       temporaryPin: studentAccount.getTemporaryPinInfo(s.id),
@@ -6532,6 +6537,17 @@ app.post('/api/roster/:rosterId/student/:studentId/move', requireAuth, (req, res
       targetRosterId: req.body.targetRosterId, studentId: result.student.id, ip: req.ip });
     res.json({ ok: true, ...result });
   } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.patch('/api/roster/:rosterId/student/:studentId/school-id', requireAuth, (req, res) => {
+  if (req.user.role === 'student') return res.status(403).json({ error: 'Teachers only.' });
+  try {
+    const result = roster.setSchoolStudentId(req.userId, req.params.rosterId, req.params.studentId, req.body?.schoolStudentId);
+    if (!result) return res.status(404).json({ error: 'Learner not found in this class.' });
+    res.json(result);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
 });
 
 // Correct an imported learner name while preserving the Student ID that owns
@@ -7068,7 +7084,9 @@ app.get('/api/v1/roster/:id/students', requireApiAccess, requireScope('rosters:r
   if (!found) return res.status(404).json({ error: 'Roster not found.' });
   res.json({
     roster: { id: found.id, name: found.name, teacherId: foundTeacherId, createdAt: found.createdAt },
-    students: rosterSharing.studentsWithSharedGender(foundTeacherId, found).map(s => ({ id: s.id, name: s.name, ...(s.gender ? { gender: s.gender } : {}) })),
+    students: rosterSharing.studentsWithSharedGender(foundTeacherId, found).map(s => ({ id: s.id, name: s.name, ...(s.gender ? { gender: s.gender } : {}),
+      ...(s.schoolStudentId ? { schoolStudentId: s.schoolStudentId } : {}),
+      ...(s.previousClasses?.length ? { previousClassNames: s.previousClasses.map(item => item.name).filter(Boolean) } : {}) })),
   });
 });
 
