@@ -195,7 +195,7 @@ function questionEvidenceForSubmission(record, sub) {
     let source = boundedText(grade.source, 80);
     let automaticallyMarked = source === 'auto';
 
-    if (!Number.isFinite(awarded) && question.kind === 'mcq' && Number.isInteger(Number(answer))) {
+    if (!Number.isFinite(awarded) && question.kind === 'mcq' && answer !== null && answer !== undefined && answer !== '' && Number.isInteger(Number(answer))) {
       awarded = Number(answer) === Number(question.correctIndex) ? available : 0;
       source = 'auto';
       automaticallyMarked = true;
@@ -212,6 +212,16 @@ function questionEvidenceForSubmission(record, sub) {
       sectionId: question.sectionId || null,
       section: question.sectionTitle || null,
       evidenceType: question.kind || 'text',
+      ...(question.kind === 'data-table' && Array.isArray(grade.criteria) ? {
+        fields: grade.criteria.flatMap((criterion, index) => {
+          const input = question.activity?.inputs?.[index];
+          if (!input || !Number.isFinite(criterion.awarded) || criterion.awarded < 0 ||
+              criterion.max !== input.marks || criterion.awarded > input.marks) return [];
+          return [{ id: String(index), label: boundedText(input.label, 300),
+            response: boundedText(criterion.response ?? '', 500), score: criterion.awarded, total: input.marks,
+            source: criterion.source || 'marked' }];
+        })
+      } : {}),
       objectiveIds,
       objectives: objectiveIds.map(id => objectiveText.get(id) || id),
       attempted: answer !== undefined && answer !== null && answer !== '' || scored,
