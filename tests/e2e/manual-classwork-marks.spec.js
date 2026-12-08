@@ -66,6 +66,16 @@ test('enter, edit and remove a classwork mark without creating a submission', as
       questionEvidence:[], objectiveEvidence:[], learnerVisible:false
     })]);
     expect((await (await page.request.get(assessmentUrl+'/results')).json()).submissions).toEqual([]);
+    expect((await page.request.patch(gradebook+'/weights', {data:{weights:{[assessmentId]:0}}})).ok()).toBeTruthy();
+    expect(await progress()).toEqual([]);
+    const semester = await page.request.get('/api/v1/roster/' + rosterId + '/progress?includeExcludedAssessments=1',
+      {headers:{Authorization:'Bearer ' + key}});
+    expect(semester.ok()).toBeTruthy();
+    const [learner] = (await semester.json()).students;
+    expect(learner).toMatchObject({assignmentsCompleted:0, averagePercentage:null, results:[
+      expect.objectContaining({assignmentId:assessmentId, officialScore:41, excludedFromAverage:true, activityWeight:0})
+    ]});
+    expect((await page.request.patch(gradebook+'/weights', {data:{weights:{[assessmentId]:1}}})).ok()).toBeTruthy();
     const stale = await page.request.patch(gradebook+'/manual-mark',
       {data:{studentId:'MARK-1', assessmentId, mark:50, expectedVersion:null}});
     expect(stale.status()).toBe(409);

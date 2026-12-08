@@ -7232,6 +7232,7 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
   }
   if (!foundRoster) return res.status(404).json({ error: 'Roster not found.' });
 
+  const includeExcludedAssessments = req.query.includeExcludedAssessments === '1';
   const inRoster = id => foundRoster.students.find(s => roster.normalizeStudentId(s.id) === roster.normalizeStudentId(id));
   const currentGradebook = gradebook.buildGradebook(foundTeacherId, foundRoster.id);
   const gradebookRows = new Map((currentGradebook?.rows || []).map(row => [row.studentId, row]));
@@ -7268,7 +7269,7 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
     // LessonScope or TeacherScope analysis.
     if (!inRoster(a.studentId)) continue;
     const activitySetting = settingFor(a.assignmentId);
-    if (activitySetting.excluded || Number(activitySetting.weight) <= 0) continue;
+    if (activitySetting.excluded && !(includeExcludedAssessments && a.type === 'assessment')) continue;
     const cell = gradebookRows.get(roster.normalizeStudentId(a.studentId))?.cells[a.assignmentId];
     const changes = cell?.adjustment ? gradebook.distributeAssessmentAdjustment(a.questionEvidence || [], cell.mark - cell.earnedMark) : [];
     const reportedScores = new Map((changes || []).map(item => [item.itemId, item.reportedScore]));
@@ -7280,7 +7281,7 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
       score: a.score, total: a.total,
       percentage: official.officialTotal ? 100 * official.officialScore / official.officialTotal : a.percentage,
       ...official,
-      activityWeight: Number(activitySetting.weight) || 1, excludedFromAverage: false,
+      activityWeight: activitySetting.weight, excludedFromAverage: activitySetting.excluded,
       assessmentType: a.assessmentType, version: a.version, finalisedAt: a.finalisedAt,
       teacherMarked: !!a.teacherMarked, officialRecordedAt: a.officialRecordedAt || null,
       provisional: false, learnerVisible: !!a.learnerVisible, status: a.status,
@@ -7289,7 +7290,7 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
       objectiveEvidence: a.objectiveEvidence || [], questionEvidence, at: a.at, updatedAt: a.at });
   }
   for (const assessment of currentGradebook?.assessments || []) {
-    if (!assessment.manualMaximum || assessment.excluded || assessment.weight <= 0) continue;
+    if (!assessment.manualMaximum || (assessment.excluded && !(includeExcludedAssessments && assessment.type === 'assessment'))) continue;
     const record = assignments.getAssignment(assessment.id);
     if (!record) continue;
     for (const row of currentGradebook.rows) {
@@ -7301,7 +7302,7 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
         assessmentType: record.assessmentType, version: record.version,
         lessonWorkspaceId: record.lessonWorkspaceId, unitId: record.unitId, unitName: record.unitName,
         officialScore: cell.mark, officialTotal: cell.max, markSource: 'classwork',
-        percentage: cell.pct * 100, activityWeight: assessment.weight,
+        percentage: cell.pct * 100, activityWeight: assessment.weight, excludedFromAverage: assessment.excluded,
         teacherMarked: true, learnerVisible: false, provisional: false, status: 'marked',
         objectiveEvidence: [], questionEvidence: [], at: cell.manual.updatedAt, updatedAt: cell.manual.updatedAt
       });
@@ -7370,12 +7371,13 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
 
   const students = foundRoster.students.map(s => {
     const results = (byStudent.get(roster.normalizeStudentId(s.id)) || []).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
-    const avgPct = results.length ? Math.round(results.reduce((sum, r) => sum + r.percentage, 0) / results.length) : null;
+    const counted = includeExcludedAssessments ? results.filter(r => !r.excludedFromAverage) : results;
+    const avgPct = counted.length ? Math.round(counted.reduce((sum, r) => sum + r.percentage, 0) / counted.length) : null;
     const updatedAt = results.length ? results[0].at : foundRoster.createdAt;
     return { id: s.id, name: s.name, gender: s.gender || '',
-      assessmentsCompleted: results.length,
-      gamesPlayed: results.filter(r => r.kind === 'game').length,
-      assignmentsCompleted: results.filter(r => r.kind === 'assignment').length,
+      assessmentsCompleted: counted.length,
+      gamesPlayed: counted.filter(r => r.kind === 'game').length,
+      assignmentsCompleted: counted.filter(r => r.kind === 'assignment').length,
       averagePercentage: avgPct, updatedAt, results };
   });
 
