@@ -138,3 +138,15 @@ test('timing schema excludes zero minutes and repair feedback identifies the inv
   assert.ok(result.issues.some(s=>s.includes('"Unknown activity"')&&s.includes('Allowed headings: Guided Practice')));
   assert.ok(result.issues.some(s=>s.includes('total 60 minutes')));
 });
+
+test('a checkpoint and its timing resolve harmless heading variations only within the same lesson', () => {
+  const sections = [{heading:'Guided Practice / Activity',content:'Construct a bar graph.'}];
+  const item = {...checkpoint, sectionHeading:'Guided practice – activity', timings:[{sectionHeading:'Guided practice/activity', minutes:35}]};
+  const check = (sections, item) => integrateTeachingEvidence({sections, teachingEvidence:[item]}, {periodMinutes:35});
+  const result=check(sections,item);
+  assert.deepEqual(result.issues,[]);
+  assert.match(result.plan.sections[0].content,/Learning checkpoint:/);
+  assert.ok(check([...sections,{heading:'Guided practice: activity',content:'Sort data.'}],item).issues.length);
+  assert.ok(check(sections,{...item,sectionHeading:'Optional activity'}).issues.length);
+  assert.ok(check(sections,{...item,recheck:''}).issues.some(s=>s.includes('Missing: recheck')));
+});

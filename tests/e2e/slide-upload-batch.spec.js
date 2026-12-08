@@ -169,10 +169,7 @@ test('single upload survives generation connection failure and retries without r
   await page.locator('#isSubject').fill('ICT');await page.locator('#isTopic').fill('File sizes');
   await page.locator('#isFile').setInputFiles(await deck('File sizes'));
   await page.locator('#importSlidesPlanBtn').click();
-  await expect(page.locator('#slideBatchPanel')).toContainText('Writing this lesson plan failed: The connection was interrupted');
-  const saved=await (await page.request.get('/api/lesson-workspaces')).json();
-  expect(saved.lessons).toHaveLength(1);
-  await page.locator('#importSlidesPlanBtn').click();
+  // A dropped request that never reached the server retries automatically with the same key.
   await expect(page.locator('#planSections')).toContainText('Introduce File sizes.');
   expect(uploads).toBe(1);
   expect((await (await page.request.get('/api/lesson-workspaces')).json()).lessons).toHaveLength(1);
@@ -283,4 +280,116 @@ test('a lost PowerPoint upload confirmation reconnects without uploading the fil
     const {decks}=await (await page.request.get(`/api/lesson-workspaces/${lesson.id}/resume`)).json();
     expect(decks[0].slides[0].title).toBe(lesson.topic);
   }
+});
+
+test('teacher graph PowerPoints reconnect, generate real plans and reopen all three lessons', async ({ page }) => {
+  test.skip(!process.env.GRAPH_PPTX_FILES || !process.env.OPENAI_API_KEY, 'Requires the three source decks and a live planning model');
+  test.setTimeout(1200000);
+  const files = JSON.parse(process.env.GRAPH_PPTX_FILES);
+  const objectives = require('node:fs').readFileSync(require('node:path').join(__dirname, '../fixtures/graph-lesson-objectives.txt'), 'utf8').trim();
+  await signInDisposableTeacher(page);
+  await page.getByRole('button', { name: /I already have slides/ }).click();
+  await page.locator('#isSubject').fill('Mathematics');
+  await page.locator('#isGrade').selectOption('Grade 2');
+  await page.locator('#isObjectives').fill(objectives);
+  if (process.env.GRAPH_SEQUENCE_PERIODS) await page.locator('#isLessonCount').fill(process.env.GRAPH_SEQUENCE_PERIODS);
+  await page.locator('#isFile').setInputFiles(files);
+  let uploads = 0;
+  let interrupted = false;
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/import/slides') uploads++; });
+  await page.route('**/api/slide-import-jobs/*', route => {
+    if (interrupted) return route.continue();
+    interrupted = true;
+    return route.fulfill({ status:504, contentType:'text/html', body:'Gateway Timeout' });
+  });
+  let planRequests = 0;
+  await page.route('**/api/lesson-plan', async route => {
+    if (++planRequests > 1) return route.continue();
+    const received = await route.fetch();
+    expect(received.status()).toBe(202);
+    await route.fulfill({status:504,contentType:'text/html',body:'Lost plan confirmation'});
+  });
+  const panel = page.locator('#slideBatchPanel');
+  await page.locator('#importSlidesOnlyBtn').click();
+  await expect(panel).toContainText('3 of 3 lessons completed', { timeout:90000 });
+  await page.locator('#importSlidesPlanBtn').click();
+  await expect(page.locator('#importSlidesPlanBtn')).toBeEnabled({ timeout:1100000 });
+  expect(await panel.innerText()).toContain('3 of 3 lessons completed');
+  expect(uploads).toBe(3);
+  expect(planRequests).toBe(3);
+  expect(interrupted).toBe(true);
+  const { lessons } = await (await page.request.get('/api/lesson-workspaces')).json();
+  expect(lessons).toHaveLength(3);
+  for (const item of lessons) {
+    const {workspace, decks} = await (await page.request.get('/api/lesson-workspaces/' + item.id + '/resume')).json();
+    expect(decks).toHaveLength(1);
+    expect(decks[0].slides.length).toBeGreaterThan(5);
+    const content = workspace.plan.sections.map(s => s.content).join('\n');
+    expect(content).toContain('Learning checkpoint:');
+    expect(content).toContain('Check every learner:');
+    expect(content).toContain('Check again:');
+    expect(workspace.plan.learningOutcome).toBeTruthy();
+    if (process.env.GRAPH_SEQUENCE_PERIODS) {
+      expect(workspace.sequencePlans).toHaveLength(1);
+      expect(workspace.plan.sequence.lessonCount).toBe(Number(process.env.GRAPH_SEQUENCE_PERIODS));
+    }
+    expect(workspace.plan.successCriteria.length).toBeGreaterThan(0);
+    console.log(item.topic, decks[0].slides.length, 'readable slides;', workspace.plan.learningOutcome);
+  }
+  await panel.getByRole('button', {name:'Open saved lesson'}).first().click();
+  await expect(page.locator('#planSections')).toContainText('Learning checkpoint:');
+  if (Number(process.env.GRAPH_SEQUENCE_PERIODS) === 2) {
+    await page.locator('#nextSequencePlanBtn').click();
+    await expect(page.locator('#planSectionTitle')).toContainText('Lesson 2 of 2', {timeout:300000});
+    const firstTopic = await panel.locator('ol > li').first().getByLabel('Lesson topic').inputValue();
+    const firstLesson = lessons.find(item => item.topic === firstTopic);
+    await expect.poll(async () => {
+      const {workspace} = await (await page.request.get('/api/lesson-workspaces/' + firstLesson.id + '/resume')).json();
+      return workspace.sequencePlans[1]?.sections.some(section => section.content.includes('Learning checkpoint:'));
+    }).toBe(true);
+  }
+});
+
+test('plan job replays a lost response only for its owner and original lesson', async ({ page, browser }) => {
+  await signInDisposableTeacher(page);
+  const key = require('node:crypto').randomUUID();
+  const input = {background:true, generationRequestId:key, subject:'Mathematics', grade:'Grade 2', topic:'Graph keys', objectives:'Interpret a pictogram.'};
+  const first = await page.request.post('/api/lesson-plan', {data:input});
+  expect(first.status()).toBe(202);
+  const receipt = await first.json();
+  const statusUrl = '/api/lesson-plan-jobs/' + key;
+  await expect.poll(async () => (await (await page.request.get(statusUrl)).json()).status).toBe('completed');
+  const saved = await (await page.request.get(statusUrl)).json();
+  expect(saved.result.sections.length).toBeGreaterThan(0);
+  const repeated = await (await page.request.post('/api/lesson-plan', {data:input})).json();
+  expect(repeated).toEqual(saved);
+  expect(repeated.jobId).toBe(receipt.jobId);
+  expect((await page.request.post('/api/lesson-plan', {data:{...input, topic:'Different lesson'}})).status()).toBe(409);
+  const other = await browser.newPage();
+  try {
+    await signInDisposableTeacher(other);
+    expect((await other.request.get(statusUrl)).status()).toBe(404);
+  } finally { await other.close(); }
+});
+
+test('a rejected checkpoint leaves the slides openable and retries only the failed plan', async ({ page }) => {
+  let writes=0;
+  await page.route('**/api/lesson-plan', route => {
+    if (++writes === 1) return route.fulfill({json:{status:'failed',httpStatus:422,result:{
+      error:'Your slides are saved. Review the lesson checks below, then retry the plan.',
+      issues:['Complete the checkpoint in Guided Practice. Missing: recheck.']
+    }}});
+    return route.fulfill({json:plan(route.request().postDataJSON().topic)});
+  });
+  await prepare(page);
+  await page.locator('#importSlidesPlanBtn').click();
+  await expect(page.locator('#importSlidesPlanBtn')).toBeEnabled();
+  const first = page.locator('#slideBatchPanel ol > li').first();
+  await expect(first.getByRole('button',{name:'Open saved lesson'})).toBeEnabled();
+  await first.getByText('View lesson checks').click();
+  await expect(first).toContainText('Missing: recheck');
+  await page.locator('#importSlidesPlanBtn').click();
+  await expect(page.locator('#slideBatchPanel')).toContainText('2 of 2 lessons completed');
+  await expect(first.getByText('View lesson checks')).toBeHidden();
+  expect(writes).toBe(3);
 });

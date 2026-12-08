@@ -31,6 +31,9 @@
         const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Learning objectives for this file (optional)';details.append(summary);
         row.objectivesInput=document.createElement('textarea');row.objectivesInput.rows=2;row.objectivesInput.maxLength=12000;row.objectivesInput.setAttribute('aria-label',`Learning objectives for ${row.file.name}`);row.objectivesInput.placeholder='Uses objectives from this file, or the shared objectives below.';row.objectivesInput.value=row.objectives;row.objectivesInput.oninput=()=>{row.objectives=row.objectivesInput.value;};details.append(row.objectivesInput);li.append(details);
         row.statusEl=document.createElement('p');row.statusEl.setAttribute('role','status');li.append(row.statusEl);
+        row.renderedIssues=null;row.checkDetails=document.createElement('details');
+        const checkTitle=document.createElement('summary');checkTitle.textContent='View lesson checks';
+        row.checkList=document.createElement('ul');row.checkDetails.append(checkTitle,row.checkList);li.append(row.checkDetails);
         row.openButton=document.createElement('button');row.openButton.type='button';row.openButton.className='btn ghost';row.openButton.textContent='Open saved lesson';row.openButton.onclick=()=>this.onOpen(row.workspaceId);li.append(row.openButton);list.append(li);
       });
       this.stopButton=document.createElement('button');this.stopButton.type='button';this.stopButton.className='btn ghost';this.stopButton.textContent='Stop after this file';this.stopButton.onclick=()=>{this.stopRequested=true;this.stopButton.disabled=true;this.summary.textContent='Finishing and saving the current file, then stopping.';};panel.append(this.stopButton);
@@ -42,6 +45,13 @@
       this.summary.textContent=`${complete} of ${this.rows.length} lessons completed${this.busy?' · Processing one file at a time…':complete===this.rows.length?'. Open a lesson below or find it in My lessons.':this.started?'. Select Upload again to retry unfinished files.':'. Review the topics, then choose Upload below.'}`;
       for(const row of this.rows){
         row.statusEl.textContent=row.status;row.statusEl.style.color=row.error?'#b42318':'';
+        row.checkDetails.hidden=!row.issues?.length;
+        if (row.renderedIssues !== row.issues) {
+          row.checkList.replaceChildren(...(row.issues || []).map(issue => {
+            const li = document.createElement('li'); li.textContent = issue; return li;
+          }));
+          row.renderedIssues = row.issues;
+        }
         row.topicInput.disabled=this.busy||!!row.plan||row.done;row.objectivesInput.disabled=this.busy||!!row.plan||row.done;
         row.openButton.style.display=row.workspaceId?'':'none';row.openButton.disabled=this.busy;
       }
@@ -63,23 +73,17 @@
       } finally {clearTimeout(timeout);}
     }
 
-    async importFile(row, context){
-      const fields = {
-        subject:context.subject, topic:context.topic, grade:context.grade,
-        durationMinutes:context.lessonSettings.durationMinutes,
-        objectives:row.objectives.trim()||context.objectives||''
-      };
-      const settings = JSON.stringify(fields);
-      const reconnect = row.importKey && row.importSettings === settings;
-      if (!reconnect) {
-        row.importSettings = settings;
-        row.importKey = crypto.randomUUID();
-      }
-      const statusUrl = '/api/slide-import-jobs/' + encodeURIComponent(row.importKey);
+    // Keep the request key across uncertain responses. Polling or retrying a
+    // received request must reuse the same saved deck or paid plan.
+    async runJob(row, slot, settings, statusPath, start, progressText, isResult) {
+      const signature = JSON.stringify(settings);
+      const reconnect = row[slot]?.signature === signature;
+      if (!reconnect) row[slot] = {signature, key:crypto.randomUUID()};
+      const key = row[slot].key;
       const status = async () => {
         for (let attempt = 0; ; attempt++) {
           try {
-            return await this.json(statusUrl, {cache:'no-store'}, 12000);
+            return await this.json(statusPath + encodeURIComponent(key), {cache:'no-store'}, 12000);
           } catch (error) {
             if (error.status === 404) return null;
             if (attempt >= 2 || !interrupted(error)) throw error;
@@ -89,40 +93,58 @@
           }
         }
       };
-      const upload = () => {
-        const form = new FormData();
-        form.append('file', row.file);
-        form.append('importRequestId', row.importKey);
-        for (const [key, value] of Object.entries(fields)) form.append(key, value);
-        return this.json('/api/import/slides', {method:'POST',body:form});
-      };
 
       let job = reconnect ? await status() : null;
       if (!job) {
         try {
-          job = await upload();
+          job = await start(key);
         } catch (error) {
           if (!interrupted(error)) throw error;
-          row.status = 'Upload confirmation interrupted · checking the server…';
+          row.status = 'Connection interrupted · checking the server…';
           this.refresh();
           await sleep(750);
-          job = await status() || await upload();
+          job = await status() || await start(key);
         }
       }
-      const deadline = Date.now() + 240000;
+      if (isResult(job)) return job; // Older servers can return a synchronous result.
+      const deadline = Date.now() + 600000;
       while (job?.status === 'running') {
-        if (Date.now() >= deadline) throw new Error('The server is still processing this PowerPoint. Select Upload again to reconnect.');
-        row.status = 'PowerPoint received · reading slides…';
+        if (Date.now() >= deadline) throw new Error('The server is still working. Select Upload again to reconnect to this file.');
+        row.status = progressText;
         this.refresh();
         await sleep(job.pollAfterMs || 1000);
         job = await status();
       }
       if (job?.status === 'failed') {
-        row.importKey = null;
-        throw Object.assign(new Error(job.result?.error || 'Could not read this PowerPoint.'), {status:job.httpStatus});
+        delete row[slot];
+        throw Object.assign(new Error(job.result?.error || 'This step failed. Retry this file.'), {status:job.httpStatus, issues:job.result?.issues});
       }
-      if (job?.status === 'completed' && job.result?.deckId) return job.result;
-      throw new Error('Could not find the completed upload. Select Upload again to retry this file.');
+      if (job?.status === 'completed' && isResult(job.result)) return job.result;
+      throw new Error('Could not retrieve this result. Select Upload again to reconnect.');
+    }
+
+    importFile(row, context) {
+      const fields = {
+        subject:context.subject, topic:context.topic, grade:context.grade,
+        durationMinutes:context.lessonSettings.durationMinutes,
+        objectives:row.objectives.trim()||context.objectives||''
+      };
+      const upload = key => {
+        const form = new FormData();
+        form.append('file', row.file);
+        form.append('importRequestId', key);
+        for (const [name, value] of Object.entries(fields)) form.append(name, value);
+        return this.json('/api/import/slides', {method:'POST',body:form});
+      };
+      return this.runJob(row, 'importRequest', fields, '/api/slide-import-jobs/', upload,
+        'PowerPoint received · reading slides…', value => Boolean(value?.deckId));
+    }
+
+    writePlan(row, context) {
+      const fields = {...context,...(context.sequenceEnabled ? {sequenceLessonNumber:1} : {})};
+      return this.runJob(row, 'planRequest', fields, '/api/lesson-plan-jobs/',
+        key => this.post('/api/lesson-plan', {...fields, background:true, generationRequestId:key}),
+        'Writing this lesson plan…', value => Array.isArray(value?.sections) && value.sections.length > 0);
     }
 
     post(url,body,method='POST'){return this.json(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
@@ -137,7 +159,7 @@
           if(this.stopRequested)break;
           if(row.done&&(!withPlan||row.plan))continue;
           row.done=false;
-          row.error=false;row.status='Checking file…';
+          row.error=false;row.issues=null;row.status='Checking file…';
           try{
             if(!/\.pptx$/i.test(row.file.name))throw Error('Choose a PowerPoint (.pptx) file.');
             if(row.file.size>MAX_BYTES)throw Error('This PowerPoint exceeds 150 MB. Choose a smaller file.');
@@ -161,7 +183,7 @@
               if(!context.objectives.trim())throw Error('Slides saved. Add this file’s learning objectives above, then retry.');
               if(!row.plan){
                 row.status='Writing this lesson plan…';this.refresh();
-                row.plan=await this.post('/api/lesson-plan',{...context,...(context.sequenceEnabled?{sequenceLessonNumber:1}:{})});
+                row.plan=await this.writePlan(row,context);
               }
               if(!Array.isArray(row.plan.sections)||!row.plan.sections.length){row.plan=null;throw Error('No lesson plan content was returned. Please retry this file.');}
               context.planTemplateId=row.plan.templateId||null;context.successCriteria=row.plan.successCriteria||context.successCriteria;context.addedSuccessCriteria=row.plan.addedSuccessCriteria||[];
@@ -171,7 +193,7 @@
             row.status='Saving finished lesson…';this.refresh();
             await this.post(`/api/lesson-workspaces/${encodeURIComponent(row.workspaceId)}`,payload,'PATCH');
             row.done=true;row.status=withPlan?(context.sequenceEnabled?`Lesson 1 of ${context.sequenceLessonCount} saved. Open the lesson to review it and generate the next period.`:'Lesson plan saved in My lessons.'):'Slides saved in My lessons.';
-          }catch(error){row.error=true;row.status=`${row.status.replace(/…$/, '')} failed: ${error.message}`;if([401,402,429].includes(error.status))this.stopRequested=true;}
+          }catch(error){row.error=true;row.issues=Array.isArray(error.issues)?error.issues:null;row.status=`${row.status.replace(/…$/, '')} failed: ${error.message}`;if([401,402,429].includes(error.status))this.stopRequested=true;}
           this.refresh();
         }
       }finally{this.busy=false;this.fileInput.disabled=false;this.onBusy(false);this.refresh();}

@@ -17,7 +17,7 @@ const {
 const TEMPLATE_PROMPT_LIMIT = 6000;
 
 const lessonDesign = require('./lesson-design');
-const {reviewObjectives}=require('./lesson-objective-review');
+const { reviewObjectives, objectivesList } = require('./lesson-objective-review');
 const { repairCheckpointTimings } = require('./lesson-timing-repair');
 
 const MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
@@ -480,7 +480,7 @@ function objectiveLines(objectives) {
 
 function criterionFromObjective(objective) {
   let text = String(objective || '').trim()
-    .replace(/^\s*(?:\d+[A-Z]+(?:\.\d+)+|[A-Z]{0,5}\d+(?:\.\d+)*)\s*[:.)-]?\s*/i, '')
+    .replace(/^\s*(?:\d+[A-Z]+(?:\.\d+)+|[A-Z]{0,5}\d+(?:\.\d+)*)\s*[:.)•–—-]?\s*/i, '')
     .replace(/[.!?]+$/, '');
   const colon = text.indexOf(':');
   if (colon >= 0 && text.slice(colon + 1).trim()) text = text.slice(colon + 1).trim();
@@ -492,7 +492,7 @@ function criterionFromObjective(objective) {
 }
 
 function deriveSuccessCriteria(objectives, limit = 5) {
-  return objectiveLines(objectives).map(criterionFromObjective).filter(Boolean).slice(0, limit);
+  return objectivesList(objectives).map(criterionFromObjective).filter(Boolean).slice(0, limit);
 }
 
 function normalizeGeneratedCriteria(criteria, objectives) {
@@ -826,12 +826,13 @@ async function repairAssessmentDraft(client, initialDraft, context, options) {
 // Preserve the curriculum order; short lists and mixed teaching/reflection
 // sequences keep their existing flexible progression.
 function sequenceObjectiveFocus(objectives, count, number) {
-  const lines = objectiveLines(objectives);
+  const lines = objectivesList(objectives);
   if (!count || !number || lines.length < count * 2) return null;
   return lines.slice(Math.floor((number - 1) * lines.length / count), Math.floor(number * lines.length / count));
 }
 
 async function generateLessonPlan({ subject, topic, grade = 'middle school', tone = 'clear and engaging', objectives, successCriteria = [], templateText, unitBlock = '', sourceMaterialText = '', planningFrameworkText = '', teachingModel = 'standard', sequence = null, structuredSequence = false, sequenceLessonNumber = null, previousLessonPlanText = '', lessonPurpose = 'lesson', assessmentTotalMarks = 50, assessmentStructure = 'balanced', assessmentDeliveryMode = 'live', assessmentBrief = '', assessmentQuestionTypes = [], assessmentMcqCount = 15, assessmentPhases = [], regenerate = false, lessonSettings = null, lessonIntent = 'teach', sequenceLessonPurposes = [], reflectionMcqCount = 8, explicitPeriodObjectives = false }) {
+  if (lessonPurpose === 'lesson') objectives = objectivesList(objectives).join('\n');
   const reflecting = lessonPurpose === 'lesson' && lessonIntent === 'reflect';
   const reflectionCount = Math.max(1, Math.min(20, parseInt(reflectionMcqCount,10)||8));
   const teachingModelId = reflecting ? 'standard' : normalizeTeachingModelId(teachingModel);
@@ -880,7 +881,7 @@ async function generateLessonPlan({ subject, topic, grade = 'middle school', ton
     teachingModelId,
     lessonPurpose: purpose,
     assessmentOptions,
-    lessonPlanQualityVersion: 13,
+    lessonPlanQualityVersion: 14,
     lessonIntent, sequenceLessonPurposes, reflectionMcqCount, explicitPeriodObjectives,
     planningModel: purpose === 'lesson' ? LESSON_MODEL : MODEL,
     observationGuidanceVersion: OBSERVATION_GUIDANCE_VERSION,
@@ -929,7 +930,7 @@ async function generateLessonPlan({ subject, topic, grade = 'middle school', ton
       const correction = lastIssues.length ? `\n\nYour previous draft failed these required checks: ${lastIssues.join('; ')}. Correct every issue in the new response.` : '';
       const response = await client.chat.completions.create({
         model: purpose === 'lesson' ? LESSON_MODEL : MODEL,
-        max_tokens: reflecting || (cleanSequence && structuredSequence && !cleanLessonNumber) ? 12000 : (purpose === 'lesson' ? Math.min(12000, Math.max(6000, objectiveLines(objectives).length * 450)) : 12000),
+        max_tokens: reflecting || (cleanSequence && structuredSequence && !cleanLessonNumber) ? 12000 : (purpose === 'lesson' ? Math.min(12000, Math.max(6000, objectivesList(objectives).length * 450)) : 12000),
         messages: [
           { role: 'system', content: observationPromptBlock(purpose) + (purpose === 'lesson' ? '\nReturn teachingEvidence with exactly one checkpoint per lesson. Use lesson=1 for a single or staged lesson; for a structured sequence use the matching section.lesson. sectionHeading must exactly match an existing teaching/practice section. Provide a concrete question, expectedReasoning, an allLearnerCheck response method, a specific ifThenResponse to a likely misconception (and extension when ready), a new recheck task, and studentReview describing a criterion-based self-check and actual revision. These will be inserted into the chosen section, so allocate time within its activity and do not duplicate them in section content. Do not put these in Reflection, Resources, Objectives or Overview. Each field must be substantive, topic-specific and classroom-ready, not generic advice.' : '') + correction },
           { role: 'user', content: basePrompt + lessonDesign.prompt(settings, structuredSequence && settings?.game ? settings.game.lesson : designLesson) + require('./game-teaching-guide').gamePrompt(settings?.game && (structuredSequence || settings.game.lesson === designLesson) ? settings.game : null) },
@@ -984,7 +985,10 @@ async function generateLessonPlan({ subject, topic, grade = 'middle school', ton
           : [err.message || 'assessment draft could not be completed'];
       }
     }
-    throw new Error(`The automatic ${purpose} plan did not meet the required quality checks (${lastIssues.join('; ')}). Please generate it again.`);
+    const issues = [...new Set(lastIssues)];
+    const error = new Error(`The automatic ${purpose} plan did not meet the required quality checks (${issues.join('; ')}). Please generate it again.`);
+    error.qualityIssues = issues;
+    throw error;
   });
   const finalized = finalizeLessonPlan(cachedOrGenerated, { objectives, suppliedSuccessCriteria: successCriteria, teachingModelId, lessonPurpose: purpose });
   const assessmentDraft = normalizeAssessmentDraft(cachedOrGenerated.assessmentDraft, { subject, topic, grade, objectives, lessonPurpose: purpose, ...assessmentOptions });

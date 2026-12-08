@@ -50,6 +50,18 @@ function teachingEvidenceSchema() {
   } };
 }
 
+function sectionIndexFor(sections, period, heading) {
+  if (typeof heading !== 'string' || !heading.trim()) return -1;
+  const inPeriod = sections.map((section, index) => ({ ...section, index }))
+    .filter(section => (section.lesson || 1) === period);
+  const exact = inPeriod.filter(section => section.heading === heading);
+  if (exact.length) return exact.length === 1 ? exact[0].index : -1;
+  const words = value => String(value).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const normalized = words(heading);
+  const equivalent = inPeriod.filter(section => words(section.heading) === normalized);
+  return normalized && equivalent.length === 1 ? equivalent[0].index : -1;
+}
+
 function integrateTeachingEvidence(plan, { periodMinutes = null, sequenceLessonNumber = null } = {}) {
   const sections = (plan.sections || []).map(section => ({ ...section }));
   const evidence = plan.teachingEvidence;
@@ -67,11 +79,19 @@ function integrateTeachingEvidence(plan, { periodMinutes = null, sequenceLessonN
     const staged = Number.isInteger(sequenceLessonNumber) && sequenceLessonNumber > 1
       && sections.every(section => section.lesson == null) && evidence.length === 1;
     const period = staged && item.lesson === sequenceLessonNumber ? 1 : item.lesson;
-    const index = sections.findIndex(section => (section.lesson || 1) === period && section.heading === item.sectionHeading);
-    if (!periods.has(period) || seen.has(period) || index < 0
-      || /reflection|resources|objectives|overview|phonics/i.test(item.sectionHeading)
-      || evidenceFields.some(key => !String(item[key] || '').trim())) {
-      issues.push('Each lesson needs one complete teachingEvidence checkpoint targeting an existing teaching or practice heading, never a reflection or administrative field.');
+    const index = sectionIndexFor(sections, period, item.sectionHeading);
+    if (!periods.has(period) || seen.has(period)) {
+      issues.push(`Use one checkpoint per lesson. Check the lesson number ${period}.`);
+      continue;
+    }
+    if (index < 0 || /reflection|resources|objectives|overview|phonics/i.test(sections[index].heading)) {
+      const available = sections.filter(s => (s.lesson || 1) === period && !/reflection|resources|objectives|overview|phonics/i.test(s.heading));
+      issues.push(`Choose an existing teaching or practice heading for the lesson ${period} checkpoint. "${item.sectionHeading}" does not identify an eligible activity. Available headings: ${available.map(s => s.heading).join(', ')}.`);
+      continue;
+    }
+    const missing = evidenceFields.filter(key => typeof item[key] !== 'string' || !item[key].trim());
+    if (missing.length) {
+      issues.push(`Complete the lesson ${period} checkpoint for "${sections[index].heading}". Missing: ${missing.join(', ')}.`);
       continue;
     }
     seen.add(period);
@@ -82,7 +102,7 @@ function integrateTeachingEvidence(plan, { periodMinutes = null, sequenceLessonN
         issues.push('Each activity timing must identify its heading and minutes.');
         continue;
       }
-      const target = sections.findIndex(section => (section.lesson || 1) === period && section.heading === timing.sectionHeading);
+      const target = sectionIndexFor(sections, period, timing.sectionHeading);
       if (target < 0 || timed.has(target) || !Number.isInteger(timing.minutes) || timing.minutes < 1 || timing.minutes > 180
         || /reflection|resources|objectives|overview|phonics/i.test(timing.sectionHeading)) {
         const reason = target < 0 ? 'does not exactly match an existing section' : timed.has(target) ? 'duplicates an already timed section' : /reflection|resources|objectives|overview|phonics/i.test(timing.sectionHeading) ? 'is an administrative or teacher-reflection field; remove this timing entry and allocate its minutes to an activity' : 'needs an integer duration from 1 to 180; omit unused fields instead of assigning zero';

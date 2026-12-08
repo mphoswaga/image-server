@@ -2052,9 +2052,33 @@ app.post('/api/source-materials/preview', requireAuth, upload.array('files', 8),
 });
 
 // ── Lesson plan generation (objectives + stored template → plan) ──────────
-app.post('/api/lesson-plan', requireAuth, async (req, res) => {
+const lessonPlanJobs = require('./slide-generation-jobs').createSlideGenerationJobs({
+  file: path.join(DATA_DIR, 'lesson-plan-jobs.json'), ttl: DECK_TTL, deduplicateRunning: false,
+  interruptedMessage: 'Lesson planning was interrupted by a restart. Your PowerPoint is saved. Retry this lesson.',
+  failureMessage: 'The lesson plan could not be prepared. Your PowerPoint is saved.'
+});
+app.get('/api/lesson-plan-jobs/:key', requireAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = lessonPlanJobs.getByKey(req.userId, req.params.key);
+  if (!job) return res.status(404).json({ error: 'This lesson plan request was not found.' });
+  res.json(job);
+});
+app.post('/api/lesson-plan', requireAuth, async (req, res, next) => {
+  try {
+    if (req.body.background === true) {
+      const job = lessonPlanJobs.start(req.userId, req.body, () => generatePlanRequest(req));
+      return res.status(job.status === 'running' ? 202 : 200).json(job);
+    }
+    const reply = await generatePlanRequest(req);
+    res.status(reply.httpStatus).json(reply.result);
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    next(error);
+  }
+});
+async function generatePlanRequest(req) {
   let lessonSettings;
-  try { lessonSettings = validatedLessonSettings(req); } catch (err) { return res.status(400).json({ error: err.message }); }
+  try { lessonSettings = validatedLessonSettings(req); } catch (err) { return { httpStatus: 400, result: { error: err.message } }; }
   const { grade, tone, templateId, unitId, lessonIndex, regenerate } = req.body || {};
   const teachingModelId = normalizeTeachingModelId(req.body && req.body.teachingModelId);
   const lessonPurpose = normalizeLessonPurpose(req.body && req.body.lessonPurpose);
@@ -2067,13 +2091,13 @@ app.post('/api/lesson-plan', requireAuth, async (req, res) => {
   const sequenceLessonNumber = lessonSequence
     ? Math.min(lessonSequence.lessonCount, Math.max(1, parseInt(req.body.sequenceLessonNumber, 10) || 1))
     : null;
-  if (!subject || !topic) return res.status(400).json({ error: 'subject and topic are required' });
-  if (!objectives.trim()) return res.status(400).json({ error: 'Please paste the lesson objectives.' });
+  if (!subject || !topic) return { httpStatus: 400, result: { error: 'subject and topic are required' } };
+  if (!objectives.trim()) return { httpStatus: 400, result: { error: 'Please paste the lesson objectives.' } };
   if (lessonPurpose !== 'lesson' && assessmentOptions.phaseRequirementIssue) {
-    return res.status(400).json({ error: `Check the assessment Requirements: ${assessmentOptions.phaseRequirementIssue}.` });
+    return { httpStatus: 400, result: { error: `Check the assessment Requirements: ${assessmentOptions.phaseRequirementIssue}.` } };
   }
   if (lessonPurpose !== 'lesson' && assessmentOptions.totalMarks < assessmentOptions.questionTypes.length) {
-    return res.status(400).json({ error: 'The total marks must leave at least one mark for every selected item type.' });
+    return { httpStatus: 400, result: { error: 'The total marks must leave at least one mark for every selected item type.' } };
   }
   // Writing the plan costs a credit; rewriting it is free within fair-use, the
   // same deal slides get — landing on a plan that matches the school's format
@@ -2086,7 +2110,7 @@ app.post('/api/lesson-plan', requireAuth, async (req, res) => {
     ? { credits: used < prices.FREE_REGENS ? 0 : prices.REGEN_BATCH_COST, idemSeed: `${regenKey}:${used}` }
     : {};
   const { reservation, block } = await reserve(req, action, opts);
-  if (block) return res.status(402).json(block);
+  if (block) return { httpStatus: 402, result: block };
   try {
     const tpl = (templateId && getTemplate(req.userId, templateId)) || loadTemplate(req.userId);
     const framework = req.body.planningFrameworkId
@@ -2156,20 +2180,26 @@ app.post('/api/lesson-plan', requireAuth, async (req, res) => {
     await capture(req, reservation, action, `${subject}-${topic}`);
     if (isRewrite) planRegens.set(regenKey, { n: used + 1, at: Date.now() });
 
-    res.json({
+    return { httpStatus: 200, result: {
       sections, objectives, learningOutcome:plan.learningOutcome||'', lessonIntent:lessonLearning.periodIntent(req.body), successCriteria: plan.successCriteria, addedSuccessCriteria:plan.addedSuccessCriteria||[], teachingModelId:plan.teachingModelId||teachingModelId, lessonPurpose, assessmentDraft: plan.assessmentDraft, model: getTeachingModel(plan.teachingModelId||teachingModelId),
       sequence: lessonSequence, sequenceLessonNumber,
       weekPlannerFields: plannerOutline ? plannerOutline.map(f => f.label) : null,
       usedTemplate: !!tpl, templateName: tpl ? tpl.name : null, templateId: tpl ? tpl.id : null,
       planningFramework: framework && framework.active ? { id: framework.id, name: framework.name, version: framework.version } : null,
       rewritesUsed: isRewrite ? used + 1 : 0, freeRewrites: prices.FREE_REGENS,
-    });
+    } };
   } catch (err) {
     await release(req, reservation, action, err.message);
     console.error('Lesson plan failed:', err.message);
-    res.status(400).json({ error: err.message });
+    if (req.body.background === true && err.qualityIssues?.length) {
+      return { httpStatus: 422, result: {
+        error: 'Your slides are saved. Review the lesson checks below, then retry the plan.',
+        issues: err.qualityIssues
+      } };
+    }
+    return { httpStatus: 400, result: { error: err.message } };
   }
-});
+}
 
 // ── Import flows: teacher already has a lesson plan or slides ───────────────
 // Path A — "I have a lesson plan": upload it (Word/PDF/text), skip objectives,
