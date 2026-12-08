@@ -1,6 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {DATA_DIR,writeFileAtomic}=require('./storage');
-const settings={model:'gpt-4o-mini-tts',voice:'marin',response_format:'mp3',speed:1,instructions:'Warm, natural conversational voice with clear friendly British English for primary-school children. Read this assessment text calmly at a steady pace. Neutral emphasis for all answer choices. Read only the supplied text exactly. Do not explain, solve, hint, add words or identify a correct answer. No music or sound effects.'};
+const {settings,synthesizeNarration}=require('./assessment-realtime-narration');
+// Retain the exact original settings so already recorded MP3s still resolve.
+const legacySettings={model:'gpt-4o-mini-tts',voice:'marin',response_format:'mp3',speed:1,instructions:'Warm, natural conversational voice with clear friendly British English for primary-school children. Read this assessment text calmly at a steady pace. Neutral emphasis for all answer choices. Read only the supplied text exactly. Do not explain, solve, hint, add words or identify a correct answer. No music or sound effects.'};
 function narrationText(record,questionId,choice,slideIndex,bulletIndex,part){
  if(slideIndex!==undefined){
   if(!/^\d+$/.test(String(slideIndex)))throw Error('Stage not found.');
@@ -20,25 +22,28 @@ function narrationText(record,questionId,choice,slideIndex,bulletIndex,part){
  text=String(text||'').trim();if(!text || text.length>4000)throw Error('This text cannot be read aloud.');
  return text;
 }
-function createNarration({directory=path.join(DATA_DIR,'assessment-narration'),synthesize}={}){
+function createNarration({directory=path.join(DATA_DIR,'assessment-narration'),synthesize=synthesizeNarration}={}){
  const pending=new Map(),active=new Map();
  return async function audio(teacherId,text){
-  const hash=crypto.createHash('sha256').update(JSON.stringify(settings)+text).digest('hex');
-  const file=path.join(directory,crypto.createHash('sha256').update(teacherId).digest('hex'),hash+'.mp3');
+  const teacherDirectory=path.join(directory,crypto.createHash('sha256').update(teacherId).digest('hex'));
+  const hashFor=config=>crypto.createHash('sha256').update(JSON.stringify(config)+text).digest('hex');
+  const legacyFile=path.join(teacherDirectory,hashFor(legacySettings)+'.mp3');
+  if(fs.existsSync(legacyFile))return fs.readFileSync(legacyFile);
+  const file=path.join(teacherDirectory,hashFor(settings)+'.wav');
   if(fs.existsSync(file))return fs.readFileSync(file);
   if(pending.has(file))return pending.get(file);
   if((active.get(teacherId)||0)>=2)throw Error('Another reading is being prepared. Please try again shortly.');
   active.set(teacherId,(active.get(teacherId)||0)+1);
   const task=(async()=>{
-   const make=synthesize|| (async input=>{
-    const OpenAI=require('openai');const ai=new OpenAI({maxRetries:1,timeout:45000});
-    return Buffer.from(await(await ai.audio.speech.create({...settings,input})).arrayBuffer());
-   });
-   const buffer=await make(text);if(!buffer?.length)throw Error('Audio was empty.');
+   const buffer=await synthesize(text);if(!buffer?.length)throw Error('Audio was empty.');
    writeFileAtomic(file,buffer);return buffer;
   })();
   pending.set(file,task);
   try{return await task;}finally{pending.delete(file);active.set(teacherId,active.get(teacherId)-1);}
  };
 }
-module.exports={createNarration,narrationText};
+function narrationContentType(audio){
+ return audio.toString('ascii',0,4)==='RIFF' && audio.toString('ascii',8,12)==='WAVE'
+  ? 'audio/wav' : 'audio/mpeg';
+}
+module.exports={createNarration,narrationText,narrationContentType};
