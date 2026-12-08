@@ -336,13 +336,13 @@ test('teacher graph PowerPoints reconnect, generate real plans and reopen all th
     expect(workspace.plan.successCriteria.length).toBeGreaterThan(0);
     console.log(item.topic, decks[0].slides.length, 'readable slides;', workspace.plan.learningOutcome);
   }
+  const firstTopic = await panel.locator('ol > li').first().getByLabel('Lesson topic').inputValue();
+  const firstLesson = lessons.find(item => item.topic === firstTopic);
   await panel.getByRole('button', {name:'Open saved lesson'}).first().click();
   await expect(page.locator('#planSections')).toContainText('Learning checkpoint:');
   if (Number(process.env.GRAPH_SEQUENCE_PERIODS) === 2) {
     await page.locator('#nextSequencePlanBtn').click();
-    await expect(page.locator('#planSectionTitle')).toContainText('Lesson 2 of 2', {timeout:300000});
-    const firstTopic = await panel.locator('ol > li').first().getByLabel('Lesson topic').inputValue();
-    const firstLesson = lessons.find(item => item.topic === firstTopic);
+    await expect(page.locator('#sequencePlanTitle')).toContainText('Lesson plan 2 of 2', {timeout:300000});
     await expect.poll(async () => {
       const {workspace} = await (await page.request.get('/api/lesson-workspaces/' + firstLesson.id + '/resume')).json();
       return workspace.sequencePlans[1]?.sections.some(section => section.content.includes('Learning checkpoint:'));
