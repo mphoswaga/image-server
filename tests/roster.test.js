@@ -542,3 +542,23 @@ test('roster import preserves explicitly mapped school IDs as text', () => {
   assert.equal(saved.students[0].schoolStudentId, '00042');
   assert.equal(roster.buildStudentsFromMapping(rows, 'Application', 'Name')[0].schoolStudentId, undefined);
 });
+
+test('repeat imports, including short class names, keep the roster, all learners and its marks', () => {
+  const owner = 'repeat-import';
+  const original = roster.importRoster(owner,{name:'Grade 2B5',students:[{id:'A',name:'Ada',schoolStudentId:'123'},{id:'B',name:'Bao'}]});
+  roster.setGradebookWeights(owner,original.id,{paper:0.5});
+  const data = {name:'2B5',students:[{id:'A',name:'A'},{id:'C',name:'Chi'}]};
+  for (let attempt=0;attempt<2;attempt++) {
+    const saved = roster.importRoster(owner,data);
+    assert.equal(saved.id,original.id);
+    assert.deepEqual(saved.students,[...original.students,{id:'C',name:'Chi'}]);
+    assert.deepEqual(saved.gradebookWeights,{paper:0.5});
+    assert.equal(roster.listRosters(owner).length,1);
+  }
+  assert.throws(()=>roster.importRoster(owner,{name:'2B5',students:[{id:'A'},{id:'X',schoolStudentId:'123'}]}),/conflict/);
+  assert.throws(()=>roster.importRoster(owner,{name:'2B5',students:[{id:'X'}]}),/different student IDs/);
+  assert.equal(roster.getRoster(owner,original.id).students.length,3);
+  assert.notEqual(roster.importRoster('another-owner',data).id,original.id);
+  const other = roster.importRoster(owner,{...data,name:'2B6'});
+  assert.throws(()=>roster.renameRoster(owner,other.id,'Grade 2B5'),/already exists/);
+});

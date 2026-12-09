@@ -60,7 +60,7 @@ function safeAnimate(buffer, band) {
   try { return animateBuffer(buffer, band); }
   catch (err) { console.log('animation skipped:', err.message); return buffer; }
 }
-const { sessionSecret, signup, login, findOrCreateSocialUser, issueToken, verifyToken, getUserById, listUsers, deleteUser, userHasEducScopeIdentity, verifyPassword, listAllUserIds, requireAuth, requireAdmin, COOKIE_NAME, createPasswordResetToken, resetPasswordWithToken, listPasskeys, deletePasskey } = require('./auth');
+const { findByEmail, sessionSecret, signup, login, findOrCreateSocialUser, issueToken, verifyToken, getUserById, listUsers, deleteUser, userHasEducScopeIdentity, verifyPassword, listAllUserIds, requireAuth, requireAdmin, COOKIE_NAME, createPasswordResetToken, resetPasswordWithToken, listPasskeys, deletePasskey } = require('./auth');
 const { sendEmail } = require('./email');
 const webauthn = require('./webauthn');
 const socialAuth = require('./social-auth');
@@ -6515,12 +6515,12 @@ app.post('/api/roster', requireAuth, (req, res, next) => {
       if (!idCol) return res.status(400).json({ error: 'idCol is required.' });
       const students = roster.buildStudentsFromMapping(rows, idCol, nameCol, genderCol, schoolIdCol);
       if (!students.length) return res.status(400).json({ error: 'No valid students found in the selected columns.' });
-      r = roster.saveRoster(req.userId, { name, students, organizationId: req.user.organizationId });
+      r = roster.importRoster(req.userId, { name, students, organizationId: req.user.organizationId });
     } else {
       // Legacy CSV text path
       const csvText = String(req.body || '').trim();
       if (!csvText) return res.status(400).json({ error: 'CSV is empty.' });
-      r = roster.saveRoster(req.userId, { name, csvText, organizationId: req.user.organizationId });
+      r = roster.importRoster(req.userId, { name, csvText, organizationId: req.user.organizationId });
     }
     setImmediate(() => webhooks.dispatch('roster.updated', { rosterId: r.id, teacherId: req.userId, studentCount: r.students.length, action: 'created' }).catch(() => {}));
     res.json({ id: r.id, name: r.name, count: r.students.length });
@@ -6707,7 +6707,9 @@ app.patch('/api/roster/:rosterId/student/:studentId', requireAuth, (req, res) =>
 app.patch('/api/roster/:id', requireAuth, (req, res) => {
   const name = String((req.body && req.body.name) || '').trim();
   if (!name) return res.status(400).json({ error: 'Give the class a name.' });
-  const updated = roster.renameRoster(req.userId, req.params.id, name);
+  let updated;
+  try { updated = roster.renameRoster(req.userId, req.params.id, name); }
+  catch (error) { if (error.code === 'ROSTER_EXISTS') return res.status(409).json({error:error.message}); throw error; }
   if (!updated) return res.status(404).json({ error: 'Roster not found.' });
   audit.log('roster.renamed', { userId: req.userId, rosterId: req.params.id, name, ip: req.ip });
   res.json({ id: updated.id, name: updated.name, count: (updated.students || []).length });
@@ -7192,7 +7194,9 @@ app.post('/api/v1/credits/consume', requireApiAccess, requireScope('credits:writ
 app.get('/api/v1/rosters', requireApiAccess, requireScope('rosters:read'), (req, res) => {
   reconcileExternalRosterNames(req);
   const updatedSince = req.query.updated_since || null;
-  const teacherIds = req.oauthTeacherId ? [req.oauthTeacherId] : listAllUserIds();
+  const scoped = req.query.ownerEmail !== undefined;
+  const ownerId = req.oauthTeacherId || (scoped && findByEmail(req.query.ownerEmail)?.id);
+  const teacherIds = ownerId ? [ownerId] : scoped ? [] : listAllUserIds();
   const all = [];
   for (const tid of teacherIds) {
     for (const r of roster.listRosters(tid)) {
@@ -7200,7 +7204,7 @@ app.get('/api/v1/rosters', requireApiAccess, requireScope('rosters:read'), (req,
       all.push({ id: r.id, teacherId: tid, name: r.name, studentCount: r.count, createdAt: r.createdAt, updatedAt: r.createdAt });
     }
   }
-  res.json({ rosters: all });
+  res.json({ rosters: all, ...(scoped ? { ownerId: ownerId || null } : {}) });
 });
 
 // Students in a specific roster — teacher-isolated.

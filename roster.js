@@ -84,7 +84,21 @@ function parseCSV(text) {
   return out;
 }
 
-function saveRoster(teacherId, { name, students, csvText, organizationId }) {
+// Imports from the teacher dashboard and accepted shares use the same class identity.
+function classNameKey(name) {
+  const label = String(name || '').trim().normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+  const section = /^(?:grade\s*)?(\d{1,2})\s*([a-z])\s*(\d{1,2})$/.exec(label);
+  return section ? section.slice(1).join('') : label;
+}
+
+function importRoster(teacherId, input) {
+  const name = String(input.name || 'Class roster').trim();
+  const matches = listRosters(teacherId).filter(row => classNameKey(row.name) === classNameKey(name));
+  if (matches.length > 1) throw Error('Several existing rosters have this name. Give the separate cohorts distinct names before importing.');
+  return saveRoster(teacherId, input, matches.length ? getRoster(teacherId, matches[0].id) : null);
+}
+
+function saveRoster(teacherId, { name, students, csvText, organizationId }, existing = null) {
   fs.mkdirSync(rosterDir(teacherId), { recursive: true });
   const inputStudents = csvText ? parseCSV(csvText) : (Array.isArray(students) ? students : []);
   const seen = new Set();
@@ -99,6 +113,28 @@ function saveRoster(teacherId, { name, students, csvText, organizationId }) {
       ...(schoolStudentId ? { schoolStudentId } : {}) });
   }
   if (!parsedStudents.length) throw new Error('No valid students found. Use format: studentId,name');
+  if (existing) {
+    const members = new Map(existing.students.map(student => [normalizeStudentId(student.id), student]));
+    if (members.size && !parsedStudents.some(student => members.has(student.id))) {
+      throw Error('A class with this name already exists with different student IDs. Check the IDs or give a separate cohort a distinct name.');
+    }
+    const schoolIds = new Map(existing.students.filter(s => s.schoolStudentId).map(s => [normalizeStudentId(s.schoolStudentId), normalizeStudentId(s.id)]));
+    for (const student of parsedStudents) {
+      const current = members.get(student.id);
+      const schoolId = normalizeStudentId(student.schoolStudentId);
+      if (schoolId && ((schoolIds.has(schoolId) && schoolIds.get(schoolId) !== student.id) ||
+          (current?.schoolStudentId && normalizeStudentId(current.schoolStudentId) !== schoolId))) {
+        throw Error('Student IDs conflict with the existing roster. Check the ID columns before importing.');
+      }
+      if (schoolId) schoolIds.set(schoolId, student.id);
+      members.set(student.id, current ? { ...student, ...current,
+        name: usableHumanName(current.name, current.id) || usableHumanName(student.name, student.id) || current.name
+      } : student);
+    }
+    const updated = { ...existing, students: [...members.values()] };
+    writeJsonAtomic(rosterPath(teacherId, existing.id), updated);
+    return updated;
+  }
   const id = crypto.randomUUID().split('-')[0];
   const record = {
     id,
@@ -258,6 +294,9 @@ function renameRoster(teacherId, id, name) {
   if (!record) return null;
   const next = String(name || '').trim().slice(0, 80);
   if (!next) return null;
+  if (classNameKey(next) !== classNameKey(record.name) && listRosters(teacherId).some(r => r.id !== id && classNameKey(r.name) === classNameKey(next))) {
+    throw Object.assign(Error('A roster with this class name already exists.'), {code:'ROSTER_EXISTS'});
+  }
   record.name = next;
   writeJsonAtomic(rosterPath(teacherId, id), record);
   return record;
@@ -557,7 +596,7 @@ function buildStudentsFromMapping(rows, idCol, nameCol, genderCol, schoolIdCol) 
 
 module.exports = {
   transferHistory, removeStudent, moveStudent, displayNameFrom, normalizeGender, setStudentGenders, renameRoster, renameStudent, setGradebookExcludedIds, setGradebookWeights, setGradebookAdjustment, setGradebookManualMark, setSchoolStudentId, assignOrganization, reconcileOrganizationStudentNames,
-  saveRoster, getRoster, getRosterOrMerged, listRosters, deleteRoster,
+  importRoster, saveRoster, getRoster, getRosterOrMerged, listRosters, deleteRoster,
   findStudent, findStudentInRoster, findStudentAcrossAllTeachers, parseCSV,
   parseRosterFile, buildStudentsFromMapping, buildRosterTemplateWorkbook, normalizeStudentId,
 };

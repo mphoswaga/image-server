@@ -31,7 +31,7 @@ function createSharing({roster,dir=path.join(DATA_DIR,'roster-invitations')}){
     i.acceptedBy=user.id;
     for(const source of sources){
       if(i.copies[source.id])continue;
-      const copy=roster.saveRoster(user.id,{name:source.name,students:source.students.map(s=>({id:s.id,name:s.name,...(s.gender?{gender:s.gender}:{})})),organizationId:user.organizationId});
+      const copy=roster.importRoster(user.id,{name:source.name,students:source.students.map(s=>({id:s.id,name:s.name,...(s.gender?{gender:s.gender}:{})})),organizationId:user.organizationId});
       i.copies[source.id]=copy.id;writeJsonAtomic(file(i.id),i);
     }
     i.status='accepted';i.acceptedAt=new Date().toISOString();writeJsonAtomic(file(i.id),i);return {rosterIds:Object.values(i.copies)};

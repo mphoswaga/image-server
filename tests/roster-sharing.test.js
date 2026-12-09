@@ -3,7 +3,7 @@ const {createSharing}=require('../roster-sharing');
 test('roster invitations restrict recipients and copy only class identity fields once',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'roster-share-'));const copies=[];
  const source={id:'class1',name:'3B4',students:[{id:'S1',name:'Learner',gender:'male',marks:[100],comment:'private'}],marks:{S1:100},teams:['secret']};
- const roster={getRoster:(owner,id)=>owner==='owner'&&id==='class1'?source:null,saveRoster:(owner,data)=>{copies.push({owner,...data});return {id:'copy1'};}};
+ const roster={getRoster:(owner,id)=>owner==='owner'&&id==='class1'?source:null,importRoster:(owner,data)=>{copies.push({owner,...data});return {id:'copy1'};}};
  const sharing=createSharing({roster,dir});const owner={id:'owner',email:'owner@school.edu',name:'Owner'},recipient={id:'new',email:'new@school.edu'};
  try{
  const i=sharing.create(owner,{recipientEmail:'NEW@school.edu',rosterIds:['class1']});
@@ -25,7 +25,7 @@ test('an accepted roster copy exports newly recorded gender only for its shared 
     getRoster: (owner, id) => owner === 'owner' && id === source.id ? source : null,
     getRosterOrMerged: (owner, id) => owner === 'owner' && id === source.id ? source : null,
     normalizeStudentId: id => id.toUpperCase(),
-    saveRoster: (owner, data) => (copy = { ...data, id: 'copy1' })
+    importRoster: (owner, data) => (copy = { ...data, id: 'copy1' })
   };
   const sharing = createSharing({ roster, dir });
   const owner = { id: 'owner', email: 'owner@school.edu' };
