@@ -51,7 +51,7 @@ function register({app,games,roster,requireGameAccess,gameSessionCanAccess}){
   }
   saveGrades(s,ctx.game);dirty.add(ctx.key);if(ctx.teacher)flush(ctx.key);res.json(result(ctx,s));
  }));
- const timer=setInterval(()=>{for(const [key,s]of matches){if(engine.tick(s))dirty.add(key);const game=games.getGame(s.gameId);if(game&&s.phase==='ended'&&!s.saved&&!s.preview){try{saveGrades(s,game);dirty.add(key);}catch(error){console.error('BlockQuest results:',error.message);}}
+ const timer=setInterval(()=>{for(const [key,s]of matches){if(engine.tick(s))dirty.add(key);const game=games.getGame(s.gameId,{includeDeleted:true});if(game&&s.phase==='ended'&&!s.saved&&!s.preview){try{saveGrades(s,game);dirty.add(key);}catch(error){console.error('BlockQuest results:',error.message);}}
    if(dirty.has(key)){try{flush(key);}catch(error){console.error('BlockQuest save:',error.message);}}
   }},1000);timer.unref?.();
  return {close(){clearInterval(timer);for(const key of dirty)flush(key);}};

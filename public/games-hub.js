@@ -58,7 +58,7 @@ window.GamesHub = (() => {
     }
     dialog.append(grid);if(!dialog.open)dialog.showModal();
   }
-  function decorate(wrap,visible,all,classNames){
+  function decorate(wrap,visible,all,classNames,onDelete){
     games=all;classes=classNames;
     for(const [index,card] of [...wrap.querySelectorAll('.game-card')].entries()){
       const game=visible[index];if(!game)continue;
@@ -98,6 +98,10 @@ window.GamesHub = (() => {
           if(el.matches('.gc-class-btn,.gc-question-btn,.gc-extend-btn')||el.getAttribute('href')?.startsWith('/game-participants'))more.append(el);
         }
       }
+      const remove=node('button','Delete game','btn ghost game-delete');
+      remove.type='button';
+      remove.onclick=()=>onDelete(game,remove);
+      more.append(remove);
       actions.remove();body.prepend(primary);primary.append(more);
       const heading=card.querySelector('.gc-head'),management=node('div',null,'game-management');management.id='game-management-'+game.id;management.hidden=!managed.has(game.id);
       const row=node('div',null,'game-library-row'),content=node('div',null,'library-lesson'),symbol=node('span',null,'library-unit');

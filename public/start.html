@@ -173,7 +173,7 @@
             </div>
             ${scoreHTML}
           </div>
-          <a class="wc-link" href="${esc(w.path)}" ${previewStudent?`data-preview-result="${esc(w.id)}" data-preview-kind="${esc(w.kind)}"`:""}>Open →</a>
+          ${w.path ? `<a class="wc-link" href="${esc(w.path)}" ${previewStudent?`data-preview-result="${esc(w.id)}" data-preview-kind="${esc(w.kind)}"`:""}>Open →</a>` : ''}
         </div>`;
       }).join('');
     }

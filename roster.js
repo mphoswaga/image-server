@@ -234,6 +234,32 @@ function getRosterOrMerged(teacherId, id) {
   return null;
 }
 
+function addStudent(teacherId, rosterId, input) {
+  const record = /^[a-zA-Z0-9_-]+$/.test(rosterId) && getRoster(teacherId, rosterId);
+  if (!record) return null;
+  const id = typeof input.id === 'string' && normalizeStudentId(input.id);
+  const name = typeof input.name === 'string' && input.name.replace(/\s+/g, ' ').trim();
+  if (!id || id.length > 200 || !name || name.length > 80)
+    throw new Error('Enter a student ID (up to 200 characters) and a name (up to 80 characters).');
+  if (record.students.some(s => normalizeStudentId(s.id) === id))
+    throw Object.assign(new Error('This student ID is already in this class.'), { status: 409 });
+  const former = (record.formerStudents || []).find(s => normalizeStudentId(s.id) === id);
+  const schoolId = input.schoolStudentId || former?.schoolStudentId || '';
+  if (typeof schoolId !== 'string' || schoolId.length > 200) throw new Error('Enter a valid school student ID.');
+  const schoolStudentId = schoolId.trim();
+  if (schoolStudentId && record.students.some(s => normalizeStudentId(s.schoolStudentId) === normalizeStudentId(schoolStudentId)))
+    throw Object.assign(new Error('This school student ID is already in this class.'), { status: 409 });
+  if (input.gender && !['male', 'female'].includes(input.gender)) throw new Error('Choose a gender from the list.');
+  const student = { ...former, id, name };
+  delete student.removedAt;
+  if (schoolStudentId) student.schoolStudentId = schoolStudentId;
+  if (input.gender) student.gender = input.gender;
+  if (former) record.formerStudents = record.formerStudents.filter(s => normalizeStudentId(s.id) !== id);
+  record.students.push(student);
+  writeJsonAtomic(rosterPath(teacherId, rosterId), record);
+  return student;
+}
+
 function removeStudent(teacherId, rosterId, studentId) {
   if (typeof rosterId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(rosterId)) throw new Error('Class not found.');
   const record = getRoster(teacherId, rosterId);
@@ -595,7 +621,7 @@ function buildStudentsFromMapping(rows, idCol, nameCol, genderCol, schoolIdCol) 
 }
 
 module.exports = {
-  transferHistory, removeStudent, moveStudent, displayNameFrom, normalizeGender, setStudentGenders, renameRoster, renameStudent, setGradebookExcludedIds, setGradebookWeights, setGradebookAdjustment, setGradebookManualMark, setSchoolStudentId, assignOrganization, reconcileOrganizationStudentNames,
+  transferHistory, addStudent, removeStudent, moveStudent, displayNameFrom, normalizeGender, setStudentGenders, renameRoster, renameStudent, setGradebookExcludedIds, setGradebookWeights, setGradebookAdjustment, setGradebookManualMark, setSchoolStudentId, assignOrganization, reconcileOrganizationStudentNames,
   importRoster, saveRoster, getRoster, getRosterOrMerged, listRosters, deleteRoster,
   findStudent, findStudentInRoster, findStudentAcrossAllTeachers, parseCSV,
   parseRosterFile, buildStudentsFromMapping, buildRosterTemplateWorkbook, normalizeStudentId,

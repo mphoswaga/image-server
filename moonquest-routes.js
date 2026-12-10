@@ -109,6 +109,10 @@ function installMoonQuest(app, deps) {
     const validated = validateGame(req.body); checkAssets(validated, req.userId);
     res.json({ game: store.saveGame(req.userId, req.body) });
   }));
+  app.delete(base + '/games/:id', teacher, wrap((req, res) => {
+    store.deleteGame(req.userId, req.params.id);
+    res.json({ ok: true });
+  }));
   app.get(base + '/games/:id', teacher, wrap((req, res) => res.json({ game: ownGame(req, req.params.id) })));
   app.post(base + '/draft', teacher, generationLimiter, wrap(async (req, res) => {
     // Validate region geometry using a temporary valid question before AI work.

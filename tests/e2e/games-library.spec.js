@@ -42,3 +42,26 @@ test('games library filters, paginates, shares and locates off-page content from
  await page.getByRole('button',{name:'Create lesson content',exact:true}).click();
  await expect(page.locator('#fromPptxDetails')).toHaveAttribute('open','');
 });
+
+test('a teacher deletes a saved MoonQuest game and can still open its session report',async({page})=>{
+  await signInDisposableTeacher(page,'-moon-delete');
+  await page.goto('/moonquest');
+  await page.getByRole('button',{name:'Try the senses example'}).click();
+  await page.locator('#reviewed').check();
+  await page.getByRole('button',{name:'Save adventure',exact:true}).click();
+  const library='/api/games/moonquest/library';
+  await expect.poll(async()=>(await (await page.request.get(library)).json()).games.length).toBe(1);
+  const [game]=(await (await page.request.get(library)).json()).games;
+  const session=await page.request.post('/api/games/moonquest/games/'+game.id+'/sessions',{data:{test:true}});
+  expect(session.ok()).toBeTruthy();
+  const {id}=await session.json();
+  await page.goto('/');
+  await page.locator('#gamesBtn').click();
+  const card=page.locator('[data-game-content="'+game.id+'"]');
+  await card.locator('.game-manage-toggle').click();
+  await card.getByRole('button',{name:'Delete game',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Delete game',exact:true}).click();
+  await expect(card).toHaveCount(0);
+  expect((await (await page.request.get(library)).json()).games).toHaveLength(0);
+  expect((await page.request.get('/api/games/moonquest/sessions/'+id+'/report')).ok()).toBeTruthy();
+});

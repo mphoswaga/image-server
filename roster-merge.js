@@ -13,7 +13,7 @@ const studentKey = record => (record.students || []).map(student => roster.norma
 
 function activitySummary(teacherId, rosterId) {
   const assessmentRecords = assignments.listTeacherAssignments(teacherId).filter(item => item.rosterId === rosterId);
-  const gameRecords = games.listTeacherGames(teacherId).filter(item => games.hasRoster(item, rosterId));
+  const gameRecords = games.listTeacherGames(teacherId, { includeDeleted: true }).filter(item => games.hasRoster(item, rosterId));
   const submissions = assessmentRecords.reduce((sum, item) => sum + assignments.getSubmissions(item.id).length, 0);
   const gameResults = gameRecords.reduce((sum, item) => sum + games.getResults(item.id).filter(result => !result.rosterId || result.rosterId === rosterId).length, 0);
   return {

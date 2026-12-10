@@ -410,3 +410,14 @@ test('new team setup requires an explicit choice before learner sign-in',t=>{
  const {store,id,cmd}=setup(t,4),s=store.session(id);s.duels=require('../moonquest-duels').create(s.students);s.joinOpen=false;s.members={};s.teamSetup={requiresChoice:true,choice:null};store.saveSession(s);
  assert.throws(()=>cmd('open-joining'),/Choose saved/);cmd('shuffle-teams');assert.equal(store.session(id).teamSetup.choice,'random');cmd('open-joining');assert.equal(store.session(id).joinOpen,true);
 });
+
+test('deleting a MoonQuest game preserves the mission and its recorded answers', t => {
+  const { store, id, game, cmd, answer } = setup(t);
+  cmd('next'); cmd('open'); answer(0, 'a');
+  assert.throws(() => store.deleteGame('other', game.id), /teacher/);
+  const snapshot = store.session(id);
+  store.deleteGame('teacher', game.id);
+  assert.deepEqual(store.list('game', 'teacher'), []);
+  assert.throws(() => store.createSession('teacher', game.id, null, true), /not found/);
+  assert.deepEqual(store.session(id), snapshot);
+});

@@ -3180,13 +3180,13 @@ function gatherWork(studentId, includeFreeform, teacherScope = null) {
   for (const m of matches) {
     const teacher = getUserById(m.teacherId) || {};
     name = name || m.name;
-    for (const g of games.listTeacherGames(m.teacherId)) {
+    for (const g of games.listTeacherGames(m.teacherId, { includeDeleted: true })) {
       const gameKey = `${m.teacherId}:${g.id}`;
       if (verifiedGames.has(gameKey)) continue;
       if (!games.hasRoster(g, m.rosterId)) continue;
       const mine = games.getResults(g.id).find(r => roster.normalizeStudentId(r.studentId) === studentId && (!r.rosterId || r.rosterId === m.rosterId));
       if (mine) {
-        work.push({ kind: 'game', id: g.id, title: g.lessonTitle, subject: g.subject, topic: g.topic, teacherName: teacher.name || '', score: mine.score, total: mine.total, at: mine.at, path: '/play/' + g.id, verified: true });
+        work.push({ kind: 'game', id: g.id, title: g.lessonTitle, subject: g.subject, topic: g.topic, teacherName: teacher.name || '', score: mine.score, total: mine.total, at: mine.at, path: g.deletedAt ? null : '/play/' + g.id, verified: true });
         verifiedGames.add(gameKey);
       }
     }
@@ -3213,10 +3213,10 @@ function gatherWork(studentId, includeFreeform, teacherScope = null) {
     const seen = new Set(work.map(w => w.kind + ':' + w.id));
     for (const teacherId of listAllUserIds()) {
       const teacher = getUserById(teacherId) || {};
-      for (const g of games.listTeacherGames(teacherId)) {
+      for (const g of games.listTeacherGames(teacherId, { includeDeleted: true })) {
         if (games.getRosterIds(g).length || seen.has('game:' + g.id)) continue;
         const mine = games.getResults(g.id).find(r => norm(r.studentId) === target || norm(r.name) === target);
-        if (mine) { work.push({ kind: 'game', id: g.id, title: g.lessonTitle, subject: g.subject, topic: g.topic, teacherName: teacher.name || '', score: mine.score, total: mine.total, at: mine.at, path: '/play/' + g.id, verified: false }); seen.add('game:' + g.id); }
+        if (mine) { work.push({ kind: 'game', id: g.id, title: g.lessonTitle, subject: g.subject, topic: g.topic, teacherName: teacher.name || '', score: mine.score, total: mine.total, at: mine.at, path: g.deletedAt ? null : '/play/' + g.id, verified: false }); seen.add('game:' + g.id); }
       }
       for (const a of assignments.listTeacherAssignments(teacherId)) {
         if (a.rosterId || seen.has('assignment:' + a.id)) continue;
@@ -6270,7 +6270,7 @@ app.post('/api/game/:id/finish', requireGameAccess, (req, res) => {
 // Teacher: results for one of their games (owner only).
 // If the game has a roster, join real names from it.
 app.get('/api/game/:id/results', requireAuth, (req, res) => {
-  const g = games.getGame(req.params.id);
+  const g = games.getGame(req.params.id, { includeDeleted: true });
   if (!g) return res.status(404).json({ error: 'Game not found.' });
   if (g.teacherId !== req.userId) return res.status(403).json({ error: 'Not your game.' });
   const rosterRecords = gameRosterRecords(g);
@@ -6466,6 +6466,11 @@ app.post('/api/gradebook/:rosterId/export-template', requireAuth, upload.single(
   }
 });
 
+app.delete('/api/game/:id', requireAuth, (req, res) => {
+  if (!games.deleteGame(req.userId, req.params.id)) return res.status(404).json({ error: 'Game not found.' });
+  res.json({ ok: true });
+});
+
 // Teacher: list my games.
 app.get('/api/games', requireAuth, (req, res) => res.json({ games: games.listTeacherGames(req.userId) }));
 
@@ -6648,6 +6653,20 @@ app.patch('/api/roster/:rosterId/gender', requireAuth, (req, res) => {
   }
 });
 
+app.post('/api/roster/:rosterId/students', requireAuth, (req, res, next) => {
+  const rosterId = req.params.rosterId;
+  try {
+    const student = roster.addStudent(req.userId, rosterId, req.body || {});
+    if (!student) return res.status(404).json({ error: 'Roster not found.' });
+    audit.log('roster.student_added', { userId: req.userId, rosterId, studentId: student.id, ip: req.ip });
+    setImmediate(() => webhooks.dispatch('roster.updated', { rosterId, teacherId: req.userId, studentId: student.id, action: 'student_added' }).catch(() => {}));
+    res.status(201).json({ id: student.id, name: student.name });
+  } catch (error) {
+    if (error.code) return next(error);
+    res.status(error.status || 400).json({ error: error.message });
+  }
+});
+
 app.delete('/api/roster/:rosterId/student/:studentId', requireAuth, (req,res)=>{
   try{
     const student=roster.removeStudent(req.userId,req.params.rosterId,req.params.studentId);
@@ -6764,7 +6783,7 @@ app.get('/api/roster/:id/progress', requireAuth, (req, res) => {
   if (!r) return res.status(404).json({ error: 'Roster not found.' });
 
   const rosterMap = new Map(r.students.map(s => [roster.normalizeStudentId(s.id), s.name]));
-  const allGames  = games.listTeacherGames(req.userId);
+  const allGames  = games.listTeacherGames(req.userId, { includeDeleted: true });
 
   // Collect results keyed by studentId.
   const byStudent = new Map();
@@ -7248,9 +7267,9 @@ app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:r
     if (!byStudent.has(sid)) byStudent.set(sid, []);
     byStudent.get(sid).push(row);
   };
-  for (const summary of games.listTeacherGames(foundTeacherId)) {
+  for (const summary of games.listTeacherGames(foundTeacherId, { includeDeleted: true })) {
     if (!games.hasRoster(summary, foundRoster.id)) continue;
-    const g = games.getGame(summary.id) || summary;
+    const g = games.getGame(summary.id, { includeDeleted: true }) || summary;
     const activitySetting = settingFor(g.id);
     if (activitySetting.excluded || Number(activitySetting.weight) <= 0) continue;
     for (const result of games.getResults(g.id)) {
@@ -7476,7 +7495,7 @@ app.get('/api/v1/results', requireApiAccess, requireScope('results:read'), (req,
 
   const all = [];
   for (const tid of teacherIds) {
-    for (const g of games.listTeacherGames(tid)) {
+    for (const g of games.listTeacherGames(tid, { includeDeleted: true })) {
       for (const r of games.getResults(g.id)) {
         if (updatedSince && r.at < updatedSince) continue;
         all.push({
@@ -7527,7 +7546,7 @@ app.get('/api/v1/students', requireApiAccess, requireScope('rosters:read'), (req
       if (!byStudent.has(sid)) byStudent.set(sid, []);
       byStudent.get(sid).push(row);
     };
-    for (const g of games.listTeacherGames(tid)) {
+    for (const g of games.listTeacherGames(tid, { includeDeleted: true })) {
       for (const result of games.getResults(g.id)) {
         push(result.studentId, { kind: 'game', topic: g.topic, subject: g.subject,
           score: result.score, total: result.total,

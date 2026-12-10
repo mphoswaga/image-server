@@ -137,4 +137,14 @@ test('a published game can add and remove several classes from My games', async 
   expect(gradebooks.classes.find(item => item.rosterId === classA.id).games).toBe(0);
   expect(gradebooks.classes.find(item => item.rosterId === classB.id).games).toBe(1);
   expect(gradebooks.classes.find(item => item.rosterId === classC.id).games).toBe(1);
+
+  const remove = card.getByRole('button', { name: 'Delete game', exact: true });
+  await remove.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete game', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  expect((await page.request.get(`/api/game/${created.gameId}/join`)).status()).toBe(404);
+  expect((await (await page.request.get('/api/games')).json()).games).toHaveLength(0);
 });

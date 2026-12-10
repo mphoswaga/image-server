@@ -12,8 +12,8 @@ const games = require('./games');
 const assignments = require('./assignments');
 const roster = require('./roster');
 function gradebookGames(userId) {
-  const entries = games.listTeacherGames(userId).flatMap(game => {
-    const entries = game.mode !== 'colonyquest' || games.getResults(game.id).length ? [game] : [];
+  const entries = games.listTeacherGames(userId, { includeDeleted: true }).flatMap(game => {
+    const entries = (!game.deletedAt && game.mode !== 'colonyquest') || game.plays ? [game] : [];
     for (const run of games.colonyQuestMarkRuns(game.id)) {
       const learners = new Map();
       for (const answer of run.answers || []) {

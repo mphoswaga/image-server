@@ -113,7 +113,7 @@
             </div>
             ${scoreHTML}
           </div>
-          <a class="wc-link" href="${esc(w.path)}">Open →</a>
+          ${w.path ? `<a class="wc-link" href="${esc(w.path)}">Open →</a>` : ''}
           ${unverifiedNote}
         </div>`;
       }).join('');

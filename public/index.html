@@ -2455,6 +2455,15 @@
     .assessment-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
     .assessment-grid .full { grid-column:1/-1; }
     .assessment-cross-class { box-sizing:border-box; width:min(1080px,calc(100% - 24px)); max-height:94dvh; padding:clamp(12px,2vw,24px); color:var(--text); border:1px solid var(--border); border-radius:16px; box-shadow:0 20px 70px #10291e38; }
+    .assessment-cross-class.roster-add-student { max-width:440px; }
+    .roster-add-student form,.roster-add-student label { display:grid; gap:6px; }
+    .roster-add-student form { gap:16px; }
+    .roster-add-student h3,.roster-add-student p { margin:0; }
+    .roster-add-student label { font-weight:650; }
+    .roster-add-student details label { margin-top:12px; }
+    .roster-add-student input,.roster-add-student select { width:100%; min-height:42px; padding:8px 10px; font:inherit; font-weight:400; border:1px solid var(--border); border-radius:8px; }
+    .roster-add-student [role="alert"]:empty { display:none; }
+    .gc-actions .game-delete { color:var(--err); }
     .assessment-cross-class.task-picker {width:min(720px,calc(100% - 20px));}
     .task-picker[open] {display:flex;flex-direction:column;gap:12px;overflow:hidden;}
     .task-picker h3,.task-picker p {margin:0;}
@@ -2661,7 +2670,7 @@
     }
 </style>
   <link rel="stylesheet" href="/byte-feedback.css" />
-<link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=2"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
+<link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=3"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
   <link rel="stylesheet" href="/teacher-workspace.css?v=6">
 </head>
 <body data-byte-ui="teacher">
@@ -3980,7 +3989,7 @@
 
   <link rel="stylesheet" href="/games-welcome.css?v=1">
   <script src="/games-welcome.js?v=3"></script>
-  <script src="/games-hub.js?v=6"></script>
+  <script src="/games-hub.js?v=7"></script>
   <link rel="stylesheet" href="/games-hub.css">
   <script src="/lesson-design.js"></script>
   <script src="/slide-upload-batch.js?v=3"></script>
@@ -10449,7 +10458,7 @@ This removes the task and closes its link.`)) return;
         </div>`;
       }).join('');
       wrap.innerHTML='<div class="game-library-columns" aria-hidden="true"><span>CONTENT</span><span>CLASS</span><span>PLAYED</span><span>ACCESS</span><span></span></div>'+html;
-      GamesHub.decorate(wrap,games,allGames,gameClassNames);
+      GamesHub.decorate(wrap,games,allGames,gameClassNames,deleteSavedGame);
       wrap.querySelectorAll('.gcopy').forEach(b=>b.addEventListener('click',()=>copyLink(b.dataset.url)));
       wrap.querySelectorAll('.gc-results-btn').forEach(b=>b.addEventListener('click',async()=>{
         const row=document.getElementById(b.dataset.row);
@@ -10605,6 +10614,23 @@ This removes the task and closes its link.`)) return;
       }catch(err){save.disabled=false;save.textContent=original;toast(err.message||'Could not update classes.');}
     }
 
+    async function deleteSavedGame(game,button){
+      const details=game.mode==='moonquest'
+        ? 'Existing MoonQuest missions keep their questions and results.'
+        : 'The game link and room code will close. Recorded marks will still be available in Marks.';
+      const language=window.LessonScopeI18n;
+      const title=language?.t('Delete “{title}”?',{title:game.lessonTitle}) ?? 'Delete “'+game.lessonTitle+'”?';
+      if(!await reviewMarkChange(title,language?.t(details) ?? details,language?.t('Delete game') ?? 'Delete game'))return;
+      button.disabled=true;
+      try{
+        const base=game.mode==='moonquest'?'/api/games/moonquest/games/':'/api/game/';
+        const response=await fetch(base+encodeURIComponent(game.id),{method:'DELETE'});
+        if(!response.ok)throw Error((await response.json()).error||'Could not delete the game.');
+        await loadMyGames();
+        toast('Game deleted.','ok');
+      }catch(error){toast(error.message);button.disabled=false;}
+    }
+
     async function loadMyGames(){
       const wrap=$('gamesList'); wrap.innerHTML='<span class="status">Loading…</span>';
       try{
@@ -10612,7 +10638,6 @@ This removes the task and closes its link.`)) return;
         gd.games=[...(gd.games||[]),...(md.games||[]).map(g=>{const missions=(md.sessions||[]).filter(s=>s.gameId===g.id&&!s.test);return {...g,mode:'moonquest',lessonTitle:g.title,topic:g.title,questionCount:g.questions,rosterIds:[...new Set(missions.map(m=>m.rosterId).filter(Boolean))],missions};})];
         const rosters = rd.rosters || [];
         gameClassRosters=rosters;
-        if(!gd.games||!gd.games.length){allGames=[];renderGamesList([]);return;}
         allGames=gd.games;
         // Build class dropdown — only rosters referenced by at least one game + "No class" if any game has no roster
         const usedRosterIds=new Set(allGames.flatMap(gameRosterIds));
@@ -10852,10 +10877,49 @@ This removes the task and closes its link.`)) return;
             if(opening) loadRosterPins(r.id, pinsPanel);
           });
 
-          actions.append(pb,pinsBtn,db);
+          const addBtn=document.createElement('button');
+          addBtn.type='button';addBtn.className='btn-progress';addBtn.textContent='Add student';addBtn.setAttribute('data-ui-i18n','');
+          addBtn.onclick=()=>openAddStudent(r);
+          actions.append(addBtn,pb,pinsBtn,db);
           item.append(icon,info,actions,pinsPanel); wrap.appendChild(item);
         });
       }catch(e){ if(wrap) wrap.innerHTML='<p class="hint err">Could not load rosters.</p>'; }
+    }
+
+    function openAddStudent(roster){
+      const dialog=document.createElement('dialog');
+      dialog.className='assessment-cross-class roster-add-student';
+      dialog.setAttribute('aria-labelledby','rosterAddTitle');
+      dialog.innerHTML=`<form><h3 id="rosterAddTitle">Add a student to ${esc(roster.name)}</h3>
+        <label data-ui-i18n>Student name<input name="name" maxlength="80" required autofocus></label>
+        <label data-ui-i18n>Student sign-in ID<input name="id" maxlength="200" required autocapitalize="off" spellcheck="false"></label>
+        <details><summary data-ui-i18n>Additional details</summary>
+          <label data-ui-i18n>School student ID<input name="schoolStudentId" maxlength="200" spellcheck="false"></label>
+          <label data-ui-i18n>Gender<select name="gender"><option data-ui-i18n value="">Not recorded</option><option data-ui-i18n value="female">Female</option><option data-ui-i18n value="male">Male</option></select></label>
+        </details>
+        <p role="alert" class="field-err show"></p>
+        <footer class="assessment-cross-actions"><button data-ui-i18n type="button" class="btn ghost">Cancel</button><button data-ui-i18n type="submit" class="btn accent">Add student</button></footer></form>`;
+      window.LessonScopeI18n?.bind(dialog.querySelector('h3'),'Add a student to {name}',{name:roster.name});
+      const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]');
+      form.querySelector('[type="button"]').onclick=()=>dialog.close();
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if(submit.disabled)return;
+        const errorMessage=form.querySelector('[role="alert"]');
+        errorMessage.textContent='';submit.disabled=true;
+        try{
+          const response=await fetch('/api/roster/'+encodeURIComponent(roster.id)+'/students',{
+            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))
+          });
+          const data=await response.json();
+          if(!response.ok)throw Error(data.error||'Could not add this student.');
+          delete rosterPins[roster.id];
+          dialog.close();
+          await loadRosters(true);
+          toast(data.name+' added to '+roster.name+'.','ok');
+        }catch(error){errorMessage.textContent=error.message;submit.disabled=false;}
+      };
+      dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
     }
 
     // Per-student PIN status inside a roster row — set/unset, and any

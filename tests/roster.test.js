@@ -562,3 +562,22 @@ test('repeat imports, including short class names, keep the roster, all learners
   const other = roster.importRoster(owner,{...data,name:'2B6'});
   assert.throws(()=>roster.renameRoster(owner,other.id,'Grade 2B5'),/already exists/);
 });
+
+test('adding a learner preserves existing class data and restores a returning member by ID', () => {
+  const teacher = 'add-owner';
+  const group = roster.saveRoster(teacher, {name:'Cedar', students:[
+    {id:'S1', name:'An', schoolStudentId:'001', gender:'female'},
+    {id:'S2', name:'An', schoolStudentId:'002'}
+  ]});
+  roster.setGradebookWeights(teacher, group.id, { project:0.5 });
+  roster.removeStudent(teacher, group.id, 'S1');
+  assert.throws(() => roster.addStudent(teacher,group.id,{id:'S3',name:'New',schoolStudentId:'002'}), /already/);
+  assert.throws(() => roster.addStudent(teacher,group.id,{id:'  ',name:'New'}), /student ID/);
+  const returning = roster.addStudent(teacher,group.id,{id:' s1 ',name:'An'});
+  assert.deepEqual(returning,{id:'S1',name:'An',schoolStudentId:'001',gender:'female'});
+  assert.throws(() => roster.addStudent(teacher,group.id,{id:'s1',name:'Overwritten'}), /already/);
+  const saved = roster.getRoster(teacher, group.id);
+  assert.deepEqual(saved.gradebookWeights,{ project:0.5 });
+  assert.deepEqual(saved.formerStudents,[]);
+  assert.deepEqual(saved.students.map(s=>s.id),['S2','S1']);
+});

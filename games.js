@@ -88,7 +88,8 @@ function saveRooms(rooms) {
 function getRoomCode(code) {
   if (!code) return null;
   const rooms = loadRooms();
-  return rooms[String(code).toUpperCase()] || null;
+  const id = rooms[String(code).toUpperCase()];
+  return id && getGame(id) ? id : null;
 }
 
 function defaultColonyQuestConfig() {
@@ -132,10 +133,11 @@ function createGame({ teacherId, teacherName, lessonTitle, subject, topic, grade
   return rec;
 }
 
-function getGame(id) {
+function getGame(id, { includeDeleted = false } = {}) {
   try {
     const p = gamePath(String(id));
     const stored = JSON.parse(fs.readFileSync(p, 'utf8'));
+    if (stored.deletedAt && !includeDeleted) return null;
     const checked = repairMathQuestions(stored.questions);
     if (checked.repairedIndexes.length) {
       stored.questions = checked.questions;
@@ -183,14 +185,23 @@ function getHighScores(id) {
   return hs;
 }
 
-function listTeacherGames(teacherId) {
+// Retain the question paper and recorded scores for marks, profiles and school exports.
+function deleteGame(teacherId, id) {
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(id)) return false;
+  const game = getGame(id, { includeDeleted: true });
+  if (!game || game.teacherId !== teacherId) return false;
+  if (!game.deletedAt) writeJsonAtomic(gamePath(id), { ...game, deletedAt: new Date().toISOString() });
+  return true;
+}
+
+function listTeacherGames(teacherId, { includeDeleted = false } = {}) {
   fs.mkdirSync(GAMES_DIR, { recursive: true });
   return fs.readdirSync(GAMES_DIR)
     .filter(isGameFile)
     .map(f => { try { return normalizeGameRecord(JSON.parse(fs.readFileSync(path.join(GAMES_DIR, f), 'utf8'))); } catch { return null; } })
-    .filter(g => g && g.teacherId === teacherId)
+    .filter(g => g && g.teacherId === teacherId && (includeDeleted || !g.deletedAt))
     .map(g => ({
-      id: g.id, lessonTitle: g.lessonTitle, subject: g.subject, topic: g.topic, grade: g.grade,
+      id: g.id, ...(g.deletedAt ? { deletedAt: g.deletedAt } : {}), lessonTitle: g.lessonTitle, subject: g.subject, topic: g.topic, grade: g.grade,
       questionCount: (g.questions || []).length, createdAt: g.createdAt, plays: loadResults(g.id).length,
       roomCode: g.roomCode || null, rosterId: g.rosterId || null, rosterIds: getRosterIds(g), cutoffAt: g.cutoffAt || null,
       mode: g.mode || 'arcade',
@@ -310,7 +321,7 @@ const colonyMarksPath = id => path.join(GAMES_DIR, 'smartboard-marks', `${id}.js
 function colonyQuestMarkRuns(id) {
   let runs = [];
   try { runs = JSON.parse(fs.readFileSync(colonyMarksPath(id), 'utf8')); } catch {}
-  const current = getColonyQuestSession(id), game = getGame(id);
+  const current = getColonyQuestSession(id), game = getGame(id, { includeDeleted: true });
   if (current && current.startedAt && game) {
     const run = { startedAt: current.startedAt, at: current.updatedAt || current.startedAt, rosterIds: getRosterIds(game), answers: current.answers || [] };
     runs = runs.filter(r => r.startedAt !== run.startedAt).concat(run);
@@ -369,7 +380,7 @@ function repairStoredMathAnswers() {
 
 module.exports = {
   colonyQuestMarkRuns,
-  recordParticipant, isStudentRemoved, setStudentRemoved, createGame, getGame, recordResult, getResults, getHighScores, listTeacherGames, getRoomCode,
+  recordParticipant, isStudentRemoved, setStudentRemoved, createGame, deleteGame, getGame, recordResult, getResults, getHighScores, listTeacherGames, getRoomCode,
   updateGameCutoff, updateGameRosters, updateGameQuestions, updateFishQuest, updateColonyQuest, getColonyQuestSession,
   saveColonyQuestSession, clearColonyQuestSession, normalizeStudentId, normalizeRosterIds,
   getRosterIds, hasRoster, repairStoredMathAnswers, reassignRoster,

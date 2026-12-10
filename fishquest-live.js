@@ -324,7 +324,7 @@ function createFishQuestLive({ app, games, roster, requireAuth, requireGameAcces
         catch (err) { match.state.phase = 'ended'; match.state.reason = 'storage_error'; match.state.endedAt = Date.now(); console.error('FishQuest match stopped safely:', err.message); }
         if (match.state.phase === 'ended' && !match.state.resultsSavedAt && Date.now() >= (match.retryResultsAt || 0)) {
           match.retryResultsAt = Date.now() + 5000;
-          try { finalize(readyGame(games.getGame(match.state.gameId)), match); } catch (err) { console.error('FishQuest results will retry on next read:', err.message); }
+          try { finalize(readyGame(games.getGame(match.state.gameId, { includeDeleted: true })), match); } catch (err) { console.error('FishQuest results will retry on next read:', err.message); }
         }
         try {
           if ((match.state.phase === 'running' ? frame % 2 === 0 : frame % 20 === 0) || before !== match.state.phase) broadcast(matchKey);

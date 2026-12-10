@@ -101,6 +101,11 @@ function createStore(dir = path.join(DATA_DIR, 'moonquest'), clock = Date.now) {
     if(read('draft',id).teacherId !== teacherId) fail('This draft belongs to another teacher.');
     fs.unlinkSync(f);
   }
+  // Every launched mission has its own game snapshot, including its questions and answers.
+  function deleteGame(teacherId, id) {
+    if (read('game', id).teacherId !== teacherId) fail('Game not found for this teacher.');
+    fs.unlinkSync(file('game', id));
+  }
   function saveGame(teacherId, input) {
     const normalized = validateGame(input);
     const prior = input.id ? read('game', input.id) : null;
@@ -530,7 +535,7 @@ function createStore(dir = path.join(DATA_DIR, 'moonquest'), clock = Date.now) {
       }) })) };
     result.summary=summarize(result);return result;
   }
-  return { dir, read, list, saveDraft, deleteDraft, saveGame, createSession, session, saveSession, stats, command, join, joinPractice, answer, support, requestTime, avatar, vote, snapshot, review, saveSuggestion, report, saveReflection, saveAssessment,
+  return { dir, read, list, saveDraft, deleteDraft, saveGame, deleteGame, createSession, session, saveSession, stats, command, join, joinPractice, answer, support, requestTime, avatar, vote, snapshot, review, saveSuggestion, report, saveReflection, saveAssessment,
     findCode(code) { if (!/^[A-F0-9]{10}$/.test(code || '')) fail('Enter the ten-character MoonQuest code.'); return list('session').find(s => s.code === code); },
     sessions() { return fs.readdirSync(dir).filter(f => f.startsWith('session-')).map(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))); } };
 }

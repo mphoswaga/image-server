@@ -87,3 +87,28 @@ test('removing a game learner is reversible and preserves other games and saved 
   assert.equal(games.isStudentRemoved(games.getGame(a.id),'S1'),false);
   assert.deepEqual(games.getResults(a.id),before);
 });
+
+test('deleting a saved game closes play and preserves its recorded grade and question evidence', () => {
+  const roster = require('../roster');
+  const gradebook = require('../gradebook');
+  const teacher = 'delete-owner';
+  const group = roster.saveRoster(teacher, { name: 'Test class', students: [{ id: 'S1', name: 'Test student' }] });
+  const create = () => games.createGame({ teacherId: teacher, lessonTitle: 'Practice', rosterId: group.id,
+    game: { questions: [{ question: 'Pick A', options: ['A', 'B'], correctIndex: 0 }] } });
+  const played = create(), unused = create(), keep = create();
+  games.recordResult(played.id, { studentId: 'S1', score: 0, total: 1, answers: [1], rosterId: group.id });
+  const before = gradebook.buildGradebook(teacher, group.id);
+  assert.equal(games.deleteGame('another-teacher', played.id), false);
+  assert.equal(games.getRoomCode(played.roomCode), played.id);
+  assert.equal(games.deleteGame(teacher, played.id), true);
+  assert.equal(games.deleteGame(teacher, played.id), true);
+  assert.equal(games.deleteGame(teacher, unused.id), true);
+  assert.deepEqual(games.listTeacherGames(teacher).map(g => g.id), [keep.id]);
+  assert.equal(games.getRoomCode(played.roomCode), null);
+  assert.equal(games.getGame(played.id), null);
+  assert.equal(games.getGame(played.id, { includeDeleted: true }).questions[0].question, 'Pick A');
+  const after = gradebook.buildGradebook(teacher, group.id);
+  assert.deepEqual(after.rows[0].cells[played.id], before.rows[0].cells[played.id]);
+  assert.equal(after.rows[0].cells[played.id].mark, 0);
+  assert.ok(!after.assessments.some(a => a.id === unused.id));
+});

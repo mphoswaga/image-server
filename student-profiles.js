@@ -45,7 +45,7 @@ function createProfiles({ roster, assignments, games, gradebook, practice }) {
     const recorded = gradebook.gatherStudentResults([teacherId], student.id);
     for (const row of recorded.rows || []) {
       if (row.kind !== 'game') continue;
-      const game = games.getGame(row.assessmentId);
+      const game = games.getGame(row.assessmentId, { includeDeleted: true });
       if (game && !games.getRosterIds(game).some(id=>classIds.has(id) || history.has(id))) continue;
       const result = game && games.getResults(game.id).find(r=>norm(r.studentId)===student.id);
       activities.push({ key: 'game:'+row.assessmentId, kind: 'game', title: row.title, subject: row.subject,
