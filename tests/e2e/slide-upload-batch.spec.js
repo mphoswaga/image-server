@@ -82,6 +82,69 @@ test('upload-only batch can subsequently generate plans without uploading again'
   expect(lessons.every(item=>item.hasPlan)).toBe(true);
 });
 
+test('slide-only save opens My lessons on the next click and each saved deck reopens', async ({ page }) => {
+  const uploads = [];
+  let planCalls = 0;
+  let writes = 0;
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/import/slides') uploads.push(path);
+    if (path === '/api/lesson-plan') planCalls++;
+    if (path.startsWith('/api/lesson-workspaces') && ['POST','PATCH'].includes(request.method())) writes++;
+  });
+  await prepare(page);
+  const action = page.locator('#importSlidesOnlyBtn');
+  await expect(action).toHaveText('Upload & save all slides');
+  await action.click();
+  await expect(page.locator('#slideBatchPanel')).toContainText('2 of 2 lessons completed');
+  await expect(action).toHaveText('Open My lessons');
+  expect(writes).toBe(2); // One workspace save per file.
+  await action.click();
+  const library = page.locator('#lessonsPanel');
+  await expect(library).toBeVisible();
+  const cards = library.locator('.lesson-workspace-card');
+  await expect(cards).toHaveCount(2);
+  for (const topic of ['File sizes', 'Safe searching']) {
+    const card = cards.filter({ hasText: topic });
+    await expect(card).toContainText('1 deck');
+    await card.getByRole('button', {name:'Open lesson'}).click();
+    await expect(page.locator('#deckTitle')).toBeVisible();
+    await expect(page.locator('#deck .slide').first()).toContainText(topic);
+    await page.getByRole('button', {name:'My lessons', exact:true}).click();
+    await expect(library).toBeVisible();
+  }
+  expect(uploads).toHaveLength(2);
+  expect(planCalls).toBe(0);
+});
+
+test('a missing saved deck is reported and retried without showing false success', async ({ page }) => {
+  let unavailable = true;
+  let uploads = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/import/slides') uploads++;
+  });
+  await page.route('**/api/lesson-workspaces', route => {
+    const req = route.request();
+    if (req.method() !== 'POST' || !unavailable) return route.continue();
+    unavailable = false;
+    return route.continue({ postData: { ...req.postDataJSON(), deckRefs: [] } });
+  });
+  await prepare(page);
+  const action = page.locator('#importSlidesOnlyBtn');
+  await action.click();
+  const rows = page.locator('#slideBatchPanel ol > li');
+  await expect(rows.first()).toContainText('The imported slides are no longer available to save.');
+  await expect(rows.first().getByRole('button',{name:'Open saved lesson'})).toBeHidden();
+  await expect(action).toBeEnabled();
+  await expect(page.locator('#slideBatchPanel')).toContainText('1 of 2 lessons completed');
+  const list = async () => (await (await page.request.get('/api/lesson-workspaces')).json()).lessons;
+  expect(await list()).toHaveLength(1);
+  await action.click();
+  await expect(page.locator('#slideBatchPanel')).toContainText('2 of 2 lessons completed');
+  expect(uploads).toBe(3); // Retry the missing deck only.
+  expect((await list()).map(lesson => lesson.deckCount)).toEqual([1,1]);
+});
+
 test('single-file import still opens its plan', async ({ page }) => {
   await signInDisposableTeacher(page);
   await page.route('**/api/lesson-plan',route=>route.fulfill({json:plan(route.request().postDataJSON().topic)}));

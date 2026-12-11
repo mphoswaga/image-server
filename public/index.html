@@ -3028,7 +3028,7 @@
     <section id="importSlidesCard" class="card wide" style="display:none">
       <button type="button" class="back-btn mode-back" data-mode-back><svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg> Choose a different starting point</button>
       <h2 class="card-title"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg> Start from your slides</h2>
-      <p class="hint" style="margin-bottom:20px">Upload one PowerPoint, or select several for your week. Each file creates its own lesson plan and saved lesson. Review the titles below before generating. Each plan uses its own slides and the grade, subject and lesson structure you choose here.</p>
+      <p class="hint" style="margin-bottom:20px">Upload one PowerPoint, or select several for your week. Each PowerPoint is saved as a separate lesson in My lessons. You can save the slides first or also write a lesson plan from each file.</p>
       <div data-tpl-mount="mode:haveSlides"></div>
       <div class="grid2">
         <div><label for="isSubject">Subject <span style="color:var(--err)">*</span></label><input id="isSubject" list="subjectList" placeholder="e.g. Science, Mathematics" maxlength="60" /></div>
@@ -3992,7 +3992,7 @@
   <script src="/games-hub.js?v=7"></script>
   <link rel="stylesheet" href="/games-hub.css">
   <script src="/lesson-design.js"></script>
-  <script src="/slide-upload-batch.js?v=3"></script>
+  <script src="/slide-upload-batch.js?v=4"></script>
   <script src="/slide-generation.js?v=1"></script>
   <script src="/practical-rubric.js?v=1"></script>
   <script>
@@ -5397,17 +5397,36 @@
     const slideBatch = new SlideUploadBatch({
       fileInput:$('isFile'), panel:$('slideBatchPanel'),
       onOpen:async id=>{ if(ctx) await saveWorkspaceNow(); await resumeLessonWorkspace(id); },
-      onBusy:busy=>{ $('importSlidesPlanBtn').disabled=busy; $('importSlidesOnlyBtn').disabled=busy; },
+      onStateChange:updateSlideUploadActions,
     });
+    function updateSlideUploadActions(){
+      const multiple=slideBatch.rows.length>1;
+      $('importSlidesPlanBtn').disabled=slideBatch.busy;
+      $('importSlidesOnlyBtn').disabled=slideBatch.busy;
+      if(multiple && slideBatch.allSlidesSaved){
+        $('importSlidesOnlyBtn').textContent='Open My lessons';
+        $('importSlidesPlanBtn').textContent='Write lesson plans from saved slides';
+      }else{
+        $('importSlidesPlanBtn').textContent=multiple?'Upload & write lesson plans':'Upload & write a lesson plan';
+        $('importSlidesOnlyBtn').textContent=multiple?'Upload & save all slides':'Upload & go to worksheets';
+      }
+    }
     $('isFile').addEventListener('change',()=>{
       const multiple=$('isFile').files.length>1;
       $('isTopic').parentElement.hidden=multiple;
-      $('importSlidesPlanBtn').textContent=multiple?'Upload & write lesson plans':'Upload & write a lesson plan';
-      $('importSlidesOnlyBtn').textContent=multiple?'Upload & save all slides':'Upload & go to worksheets';
       document.querySelector('label[for="isObjectives"]').textContent=multiple?'Shared learning objectives (optional; applies to every file unless overridden above)':'Learning objectives (optional if stated in your slides)';
     });
     async function importSlides(withPlan){
       if(slideBatch.busy)return;
+      if(!withPlan&&slideBatch.allSlidesSaved&&slideBatch.rows.length>1){
+        $('lessonsSearch').value='';
+        $('lessonsGrade').value='';
+        $('lessonsSubject').value='';
+        $('lessonsSort').value='recent';
+        lessonLibraryPage=1;
+        await openLessons();
+        return;
+      }
       const subject=$('isSubject').value.trim(), single=$('isFile').files.length===1;
       if(!subject){toast('Enter the subject.');nudge('isSubject');return;}
       if(!$('isFile').files.length){toast('Choose your slides (.pptx) file.');nudge('isDrop');return;}
@@ -5426,7 +5445,7 @@
         weekPlannerId:!selectedTemplateId?weekPlannerState?.activeId:null,
       });
       refreshCredits();
-      if(single&&slideBatch.rows[0]?.done)await slideBatch.onOpen(slideBatch.rows[0].workspaceId);
+      if(single&&slideBatch.completed(slideBatch.rows[0]))await slideBatch.onOpen(slideBatch.rows[0].workspaceId);
     }
     $('importSlidesPlanBtn').addEventListener('click',()=>importSlides(true));
     $('importSlidesOnlyBtn').addEventListener('click',()=>importSlides(false));
@@ -8544,6 +8563,9 @@
         const d=await r.json();
         if(!r.ok) throw new Error(d.error||'Could not reopen that lesson.');
         const saved=d.workspace;
+        if(saved?.context?.slideImportKey && !d.decks?.length && !saved.plan){
+          throw new Error('This lesson is saved without its slides. Upload the original PowerPoint again.');
+        }
         restoringWorkspace=true;
         newsletterEpoch++;newsletterBusy=false;newsletter=saved.newsletter||null;$('newsletterStatus').textContent='';
         currentWorkspaceId=saved.id;

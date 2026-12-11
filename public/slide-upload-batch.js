@@ -5,21 +5,23 @@
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const interrupted = error => error.retryable || [500, 502, 503, 504].includes(error.status);
   class SlideUploadBatch {
-    constructor({fileInput, panel, onOpen, onBusy}) {
-      Object.assign(this, {fileInput,panel,onOpen,onBusy});
+    constructor({fileInput, panel, onOpen, onStateChange}) {
+      Object.assign(this, {fileInput,panel,onOpen,onStateChange});
       this.rows=[];this.busy=false;this.stopRequested=false;
       fileInput.addEventListener('change',()=>{
         if(this.busy)return;
         this.started=false;this.withPlan=false;
-        this.rows=Array.from(fileInput.files).map(file=>({file,key:crypto.randomUUID(),topic:file.name.replace(/\.pptx$/i,'').replace(/[_]+/g,' ').slice(0,80),objectives:'',status:'Ready',done:false}));
+        this.rows=Array.from(fileInput.files).map(file=>({file,key:crypto.randomUUID(),topic:file.name.replace(/\.pptx$/i,'').replace(/[_]+/g,' ').slice(0,80),objectives:'',status:'Ready',planSaved:false}));
         this.render();
       });
       window.addEventListener('beforeunload',event=>{if(this.busy){event.preventDefault();event.returnValue='';}});
     }
     get hasProgress(){return this.rows.some(row=>row.imported||row.workspaceId);}
+    get allSlidesSaved(){return this.rows.length>0&&this.rows.every(row=>row.workspaceId);}
+    completed(row){return this.withPlan ? row.planSaved : !!row.workspaceId;}
     render(){
       const panel=this.panel;panel.replaceChildren();panel.hidden=this.rows.length<2&&!this.hasProgress&&!this.started;
-      if(panel.hidden)return;
+      if(panel.hidden){this.onStateChange();return;}
       const hint=document.createElement('p');hint.className='hint';hint.textContent='One saved lesson or connected sequence per PowerPoint, in the order below. Plans use the normal credits per lesson. Keep this tab open while processing. Completed lessons stay in My lessons.';panel.append(hint);
       this.summary=document.createElement('p');this.summary.setAttribute('role','status');panel.append(this.summary);
       const list=document.createElement('ol');list.style.cssText='padding-left:24px;display:grid;gap:14px';panel.append(list);
@@ -41,7 +43,7 @@
     }
     refresh(){
       if(!this.summary)return;
-      const complete=this.rows.filter(r=>r.done&&(!this.withPlan||r.plan)).length;
+      const complete=this.rows.filter(row=>this.completed(row)).length;
       this.summary.textContent=`${complete} of ${this.rows.length} lessons completed${this.busy?' · Processing one file at a time…':complete===this.rows.length?'. Open a lesson below or find it in My lessons.':this.started?'. Select Upload again to retry unfinished files.':'. Review the topics, then choose Upload below.'}`;
       for(const row of this.rows){
         row.statusEl.textContent=row.status;row.statusEl.style.color=row.error?'#b42318':'';
@@ -52,10 +54,11 @@
           }));
           row.renderedIssues = row.issues;
         }
-        row.topicInput.disabled=this.busy||!!row.plan||row.done;row.objectivesInput.disabled=this.busy||!!row.plan||row.done;
+        row.topicInput.disabled=this.busy||!!row.plan||!!row.workspaceId;row.objectivesInput.disabled=this.busy||!!row.plan;
         row.openButton.style.display=row.workspaceId?'':'none';row.openButton.disabled=this.busy;
       }
       this.stopButton.style.display=this.busy?'':'none';this.stopButton.disabled=this.stopRequested;
+      this.onStateChange();
     }
     async json(url,options, timeoutMs = url==='/api/lesson-plan'?300000:120000){
       const controller=new AbortController();
@@ -64,7 +67,7 @@
         const response=await fetch(url,{...options,signal:controller.signal});
         const data=await response.json().catch(error=>{if(controller.signal.aborted)throw error;return null;});
         if(!data)throw Object.assign(new Error(response.status===504||response.status===502?'The server did not return the result in time. Please retry; completed lessons are kept.':'The server returned an unreadable response. Please retry; saved lessons are kept.'), {status:response.status});
-        if(!response.ok){const error=new Error(data.error||`Request failed (${response.status}). Please retry this file.`);error.status=response.status;throw error;}
+        if(!response.ok){const error=new Error(data.error||`Request failed (${response.status}). Please retry this file.`);error.status=response.status;error.code=data.code;throw error;}
         return data;
       } catch(error) {
         if(controller.signal.aborted)throw Object.assign(new Error('This step took too long and was stopped. Select Upload again to retry this file. Completed lessons are kept.'), {retryable:true});
@@ -150,22 +153,21 @@
     post(url,body,method='POST'){return this.json(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
     async run(withPlan,settings){
       if(this.busy)return;
-      this.started=true;this.render();
+      this.started=true;this.withPlan=withPlan;this.render();
       if(!Number.isFinite(settings.lessonSettings.durationMinutes)||settings.lessonSettings.durationMinutes<5||settings.lessonSettings.durationMinutes>180){this.summary.textContent='Choose a lesson duration between 5 and 180 minutes.';return;}
-      if(settings.sequenceLessonCount!=null&&(!Number.isInteger(settings.sequenceLessonCount)||settings.sequenceLessonCount<1||settings.sequenceLessonCount>10)){this.summary.textContent='Choose between 1 and 10 lessons from each PowerPoint.';return;}
-      this.started=true;this.withPlan=withPlan;this.busy=true;this.stopRequested=false;this.fileInput.disabled=true;this.onBusy(true);this.refresh();
+      if(withPlan&&settings.sequenceLessonCount!=null&&(!Number.isInteger(settings.sequenceLessonCount)||settings.sequenceLessonCount<1||settings.sequenceLessonCount>10)){this.summary.textContent='Choose between 1 and 10 lessons from each PowerPoint.';return;}
+      this.busy=true;this.stopRequested=false;this.fileInput.disabled=true;this.refresh();
       try{
         for(const row of this.rows){
           if(this.stopRequested)break;
-          if(row.done&&(!withPlan||row.plan))continue;
-          row.done=false;
+          if(this.completed(row))continue;
           row.error=false;row.issues=null;row.status='Checking file…';
           try{
             if(!/\.pptx$/i.test(row.file.name))throw Error('Choose a PowerPoint (.pptx) file.');
             if(row.file.size>MAX_BYTES)throw Error('This PowerPoint exceeds 150 MB. Choose a smaller file.');
             if(!row.topic.trim())throw Error('Enter a lesson topic for this file.');
             if(!row.plan)row.settings=structuredClone(settings);
-            const context={...row.settings,topic:row.topic.trim(),tone:'clear and engaging',lessonPurpose:'lesson',startMode:'haveSlides',deckImported:true,workspaceView:withPlan?'plan':'slides'};
+            const context={...row.settings,topic:row.topic.trim(),tone:'clear and engaging',lessonPurpose:'lesson',startMode:'haveSlides',deckImported:true,workspaceView:'slides'};
             if(!row.imported){
               row.status='Uploading and reading slides…';this.refresh();
               row.imported=await this.importFile(row,context);
@@ -177,7 +179,9 @@
             // opened from My lessons without uploading the deck again.
             if(!row.workspaceId){
               row.status='Saving uploaded lesson…';this.refresh();
-              const saved=await this.post('/api/lesson-workspaces',payload);row.workspaceId=saved.workspace.id;
+              const {workspace}=await this.post('/api/lesson-workspaces',payload);
+              if(!workspace?.id || !workspace.deckCount) throw Error('Could not confirm that the slides were saved. Retry this file.');
+              row.workspaceId=workspace.id;
             }
             if(withPlan){
               if(!context.objectives.trim())throw Error('Slides saved. Add this file’s learning objectives above, then retry.');
@@ -186,17 +190,24 @@
                 row.plan=await this.writePlan(row,context);
               }
               if(!Array.isArray(row.plan.sections)||!row.plan.sections.length){row.plan=null;throw Error('No lesson plan content was returned. Please retry this file.');}
-              context.planTemplateId=row.plan.templateId||null;context.successCriteria=row.plan.successCriteria||context.successCriteria;context.addedSuccessCriteria=row.plan.addedSuccessCriteria||[];
+              context.workspaceView='plan';context.planTemplateId=row.plan.templateId||null;context.successCriteria=row.plan.successCriteria||context.successCriteria;context.addedSuccessCriteria=row.plan.addedSuccessCriteria||[];
               payload.plan=row.plan;payload.stage='plan';
               if(context.sequenceEnabled){payload.sequencePlans=[row.plan];payload.activeSequencePlanIndex=0;}
+              row.status='Saving finished lesson…';this.refresh();
+              await this.post(`/api/lesson-workspaces/${encodeURIComponent(row.workspaceId)}`,payload,'PATCH');
+              row.planSaved=true;
             }
-            row.status='Saving finished lesson…';this.refresh();
-            await this.post(`/api/lesson-workspaces/${encodeURIComponent(row.workspaceId)}`,payload,'PATCH');
-            row.done=true;row.status=withPlan?(context.sequenceEnabled?`Lesson 1 of ${context.sequenceLessonCount} saved. Open the lesson to review it and generate the next period.`:'Lesson plan saved in My lessons.'):'Slides saved in My lessons.';
-          }catch(error){row.error=true;row.issues=Array.isArray(error.issues)?error.issues:null;row.status=`${row.status.replace(/…$/, '')} failed: ${error.message}`;if([401,402,429].includes(error.status))this.stopRequested=true;}
+            row.status=withPlan?(context.sequenceEnabled?`Lesson 1 of ${context.sequenceLessonCount} saved. Open the lesson to review it and generate the next period.`:'Lesson plan saved in My lessons.'):'Slides saved in My lessons.';
+          }catch(error){
+            if(error.code==='imported_deck_missing'&&!row.workspaceId){
+              delete row.imported;
+              delete row.importRequest;
+            }
+            row.error=true;row.issues=Array.isArray(error.issues)?error.issues:null;row.status=`${row.status.replace(/…$/, '')} failed: ${error.message}`;if([401,402,429].includes(error.status))this.stopRequested=true;
+          }
           this.refresh();
         }
-      }finally{this.busy=false;this.fileInput.disabled=false;this.onBusy(false);this.refresh();}
+      }finally{this.busy=false;this.fileInput.disabled=false;this.refresh();}
     }
   }
   window.SlideUploadBatch=SlideUploadBatch;

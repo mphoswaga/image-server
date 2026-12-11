@@ -5783,7 +5783,18 @@ app.post('/api/lesson-workspaces/:id/newsletter', requireAuth, generationLimiter
 app.post('/api/lesson-workspaces', requireAuth, (req, res) => {
   if (req.user.role === 'student') return res.status(403).json({ error: 'Teacher account required.' });
   try {
-    const record = lessonWorkspaces.create(req.userId, workspaceUpdateFrom(req, null));
+    const update = workspaceUpdateFrom(req, null);
+    if (update.context?.slideImportKey === update.requestKey && update.requestKey && !update.deckSnapshots?.some(item => item.deckId === update.activeDeckId)) {
+      const saved = lessonWorkspaces.get(req.userId, update.requestKey);
+      if (saved?.activeDeckId === update.activeDeckId && saved.deckSnapshots?.some(item => item.deckId === saved.activeDeckId)) {
+        return res.status(201).json({ workspace: lessonWorkspaces.withoutDeckSnapshots(saved) });
+      }
+      return res.status(409).json({
+        code: 'imported_deck_missing',
+        error: 'The imported slides are no longer available to save. Retry this file to upload it again.',
+      });
+    }
+    const record = lessonWorkspaces.create(req.userId, update);
     persistDecks();
     audit.log('lesson_workspace.created', { userId: req.userId, workspaceId: record.id, stage: record.stage });
     res.status(201).json({ workspace: lessonWorkspaces.withoutDeckSnapshots(record) });
