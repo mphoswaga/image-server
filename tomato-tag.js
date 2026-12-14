@@ -1,8 +1,30 @@
 const { WebSocketServer } = require("ws");
-const { randomUUID } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
 const { Match, stepMs } = require("./public/tomato/engine");
 const Squads = require("./public/tomato/squads");
 const { prepare, unpackMove } = require("./public/tomato/wire");
+
+// Keep the game page in sync with its scripts even when an edge cache
+// still has the previous release. Unchanged assets retain their URLs.
+function registerPage(app) {
+  const dir = path.join(__dirname, "public", "tomato");
+  const page = readFileSync(path.join(dir, "index.html"), "utf8").replace(
+    /((?:src|href)=")([\w.-]+\.(?:js|css))"/g,
+    (_, attr, file) => {
+      const hash = createHash("sha256")
+        .update(readFileSync(path.join(dir, file)))
+        .digest("hex")
+        .slice(0, 12);
+      return attr + file + "?v=" + hash + '"';
+    },
+  );
+  app.get(/^\/tomato\/(?:index\.html)?$/, (_req, res) => {
+    res.set("Cache-Control", "no-store").type("html").send(page);
+  });
+}
+
 function register({
   app,
   games,
@@ -424,4 +446,4 @@ function register({
     },
   };
 }
-module.exports = { register };
+module.exports = { register, registerPage };

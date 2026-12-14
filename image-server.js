@@ -330,6 +330,7 @@ app.use((req, res, next) => {
 // served first; committed starter images fall through to public/. Both map the
 // same root-relative relpaths, so an image URL resolves from whichever has it.
 require('./fishquest-board-assets').registerFishBoardAssets(app);
+require('./tomato-tag').registerPage(app);
 app.use(express.static(MEDIA_DIR));
 app.get('/fishquest-client.js', (req, res) => {
   res.set('Cache-Control', 'no-store, max-age=0');

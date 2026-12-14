@@ -128,6 +128,10 @@ test("expired question set supports a class lobby, pilot controls, pause, reconn
 test("local practice and protected crate quiz", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/tomato/?demo=1");
+  await page.click("#testConnection");
+  await expect(page.locator("#connectionResult")).toContainText(
+    "ms peak (5 requests)",
+  );
   await page.click("#open");
   await page.click("#start");
   await page.waitForFunction(() => score.currentTime > 0.15 && !score.paused);

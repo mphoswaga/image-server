@@ -2,8 +2,50 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { WebSocketServer } = require("ws");
-const { register } = require("../tomato-tag");
+const { register, registerPage } = require("../tomato-tag");
 const { packMove, unpackMove, unpack } = require("../public/tomato/wire");
+
+test("both game entry points load current scripts and styles after a deployment", () => {
+  let page;
+  registerPage({
+    get(route, serve) {
+      assert.match("/tomato/", route);
+      assert.match("/tomato/index.html", route);
+      assert.doesNotMatch("/tomato/connection", route);
+      serve(
+        {},
+        {
+          set(key, value) {
+            assert.equal(key, "Cache-Control");
+            assert.equal(value, "no-store");
+            return this;
+          },
+          type() {
+            return this;
+          },
+          send(html) {
+            page = html;
+          },
+        },
+      );
+    },
+  });
+  const assets = [
+    ...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css))([^"]*)"/g),
+  ];
+  assert.ok(assets.some(([, name]) => name === "client.js"));
+  assert.ok(assets.some(([, name]) => name === "game.css"));
+  for (const [, name, query] of assets) {
+    const bytes = require("node:fs").readFileSync(
+      require.resolve("../public/tomato/" + name),
+    );
+    const digest = require("node:crypto")
+      .createHash("sha256")
+      .update(bytes)
+      .digest("hex");
+    assert.equal(query, "?v=" + digest.slice(0, 12));
+  }
+});
 
 test("8-byte controls preserve aim, direction, tap and sequence, including sliced buffers", () => {
   for (const seq of [1, 16383])
