@@ -57,6 +57,7 @@ choose("minutes", [3, 5, 8]);
 function setup(m) {
   show("setup");
   $("topic").textContent = `${m.title || "Quiz"} · ${m.count} questions`;
+  $("pastCutoff").hidden = !m.pastCutoff;
   $("classField").hidden = !m.classes.length;
   $("rosters").replaceChildren(
     ...m.classes.map((c) => new Option(c.name, c.id)),

@@ -14,14 +14,15 @@ function register({
   const send = (ws, data) => {
     if (ws.readyState === 1) ws.send(JSON.stringify(data));
   };
+  // A teacher opens a separate live session. The saved set supplies the
+  // questions and roster, while the match timer controls this session.
   function allowed(g, session, room) {
     return (
       session &&
       session.gameId === g.id &&
       !games.isStudentRemoved(g, session.studentId) &&
       gameSessionCanAccess(g, session) &&
-      (!room.rosterId || room.rosterId === session.rosterId) &&
-      (!g.cutoffAt || Date.parse(g.cutoffAt) > Date.now())
+      (!room.rosterId || room.rosterId === session.rosterId)
     );
   }
   function rosterInfo(g) {
@@ -57,8 +58,6 @@ function register({
       if (b.action === "open") {
         if (room && room.match.phase !== "ended")
           throw Error("A match is already open. Reconnect to it first.");
-        if (g.cutoffAt && Date.parse(g.cutoffAt) <= Date.now())
-          throw Error("Reopen this question set before starting.");
         if (
           games.getRosterIds(g).length &&
           !classes.some((r) => r.id === b.rosterId)
@@ -73,7 +72,6 @@ function register({
           gameId: g.id,
           code: g.roomCode,
           updated: Date.now(),
-          deadline: Date.parse(g.cutoffAt),
           next: 0,
         };
         match.onTag = (event) => {
@@ -86,6 +84,7 @@ function register({
       if (!room || (b.action === "setup" && room.match.phase === "ended"))
         return res.json({
           setup: true,
+          pastCutoff: Date.parse(g.cutoffAt) <= Date.now(),
           title: g.lessonTitle,
           classes,
           count: g.questions.length,
@@ -235,10 +234,6 @@ function register({
             ws.ping();
           }
         }
-      if (s.phase !== "ended" && now >= r.deadline) {
-        s.phase = "ended";
-        sync(r);
-      }
       if (s.phase === "lobby" && r.launchAt && now >= r.launchAt) {
         r.launchAt = 0;
         if (s.players.filter((p) => p.online).length >= 2) s.start();

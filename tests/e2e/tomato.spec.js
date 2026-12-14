@@ -48,14 +48,28 @@ async function create(page, rosterIds = []) {
   ).toBeTruthy();
   return gameId;
 }
-test("class lobby, pilot controls, pause, reconnect and finish", async ({
+const pastCutoff = "2025-01-01T00:00:00.000Z";
+async function expireSet(page, id) {
+  const response = await page.request.patch("/api/game/" + id + "/cutoff", {
+    data: { cutoffAt: pastCutoff },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+}
+test("expired question set supports a class lobby, pilot controls, pause, reconnect and finish", async ({
   page,
   browser,
   baseURL,
 }) => {
   const id = await create(page);
+  await expireSet(page, id);
   await page.goto("/tomato/?game=" + id);
+  await expect(page.locator("#pastCutoff")).toBeVisible();
+  const opening = page.waitForResponse((r) =>
+    r.url().endsWith("/api/game/" + id + "/tomato"),
+  );
   await page.click("#open");
+  const response = await opening;
+  expect(response.ok(), await response.text()).toBeTruthy();
   await expect(page.locator("#start")).toBeDisabled();
   const students = [];
   try {
@@ -98,6 +112,10 @@ test("class lobby, pilot controls, pause, reconnect and finish", async ({
     await expect(p.locator("#scores li")).toHaveCount(2);
     await page.click("#again");
     await expect(page.locator("#setup")).toBeVisible();
+    const { games } = await (await page.request.get("/api/games")).json();
+    expect(games.find((g) => g.id === id).cutoffAt).toBe(pastCutoff);
+    await page.click("#open");
+    await expect(page.locator("#ready")).toContainText("2 ready");
   } finally {
     for (const p of students) await p.close();
   }
@@ -205,6 +223,7 @@ test("only the selected class joins from shared content", async ({
     page,
     classes.map((c) => c.id),
   );
+  await expireSet(page, id);
   await page.goto("/tomato/?game=" + id);
   await page.selectOption("#rosters", classes[1].id);
   await page.click("#open");
