@@ -139,6 +139,39 @@ function setup(m) {
       : "PRACTICE WITH COMPUTER PILOTS";
   $("open").disabled = false;
 }
+$("testConnection").onclick = async () => {
+  const button = $("testConnection"),
+    output = $("connectionResult");
+  button.disabled = true;
+  output.textContent = "Testing this device…";
+  try {
+    const times = [];
+    let location;
+    // Warm the connection, then measure five sequential, same-origin requests.
+    const signal = AbortSignal.timeout(15000);
+    for (let i = 0; i < 6; i++) {
+      const start = performance.now();
+      const response = await fetch("/tomato/connection", {
+        cache: "no-store",
+        signal,
+      });
+      if (!response.ok) throw Error();
+      location = (await response.json()).location;
+      if (i) times.push(Math.round(performance.now() - start));
+    }
+    times.sort((a, b) => a - b);
+    output.textContent =
+      (location ? location + " · " : "") +
+      times[2] +
+      " ms median · " +
+      times[4] +
+      " ms peak (5 requests)";
+  } catch {
+    output.textContent = "Could not reach the server. Try again.";
+  } finally {
+    button.disabled = false;
+  }
+};
 $("settings").onsubmit = (e) => {
   e.preventDefault();
   $("open").disabled = true;
@@ -248,7 +281,10 @@ $("again").onclick = () => {
 };
 function send(m) {
   if (demo) return practice(m);
-  if (socket?.readyState === 1) socket.send(JSON.stringify(m));
+  if (socket?.readyState !== 1) return;
+  if (m.type === "move" && arena.room?.compactMoves && TagWire.packMove)
+    socket.send(TagWire.packMove(m));
+  else socket.send(JSON.stringify(m));
 }
 function room(m) {
   if (arena.room?.phase === "ended" && m.phase === "ended") return;
@@ -273,7 +309,7 @@ function room(m) {
     : " TOMATO TAG";
   $("effects").hidden = host;
   $("devices").hidden = !host || demo;
-  if (!active || !host || fresh) {
+  if (!active || !host) {
     $("health").close();
     director.readings = [];
     $("devices").textContent = "Devices";

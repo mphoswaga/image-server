@@ -93,6 +93,12 @@
             earn a squad shield.
           </p>
           <button class="gold wide" id="open">Open lobby →</button>
+          <div class="connectionCheck">
+            <button id="testConnection" type="button">Test connection</button>
+            <output id="connectionResult" aria-live="polite"
+              >Check this device before a match.</output
+            >
+          </div>
         </form>
       </section>
       <section hidden id="lobby">
@@ -225,7 +231,8 @@
                 <tr>
                   <th>Pilot</th>
                   <th>FPS</th>
-                  <th>Delay</th>
+                  <th>Latest</th>
+                  <th>Typical</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -233,9 +240,9 @@
             </table>
           </div>
           <p>
-            Updates every 3 seconds. Under 30 FPS means slow drawing. Delay is
-            the round trip to the server. Lite mode reduces effects
-            automatically.
+            Updates every 3 seconds. Typical delay is the median of the last 3–5
+            round trips. A spike is a high reading above a lower typical delay.
+            FPS is blank during questions.
           </p>
         </dialog>
         <dialog id="finishDialog" class="panel">

@@ -353,7 +353,7 @@
   }
 }
 #health {
-  width: min(650px, 94vw);
+  width: min(840px, 96vw);
   max-height: 90dvh;
   background: #111b40;
   color: white;
@@ -406,7 +406,13 @@
   max-width: 30vw;
   overflow-wrap: anywhere;
 }
-#health td:nth-child(3) {
+#health td small {
+  display: block;
+  color: #b7ccf6;
+  font-size: 0.8em;
+  letter-spacing: 0.05em;
+}
+#health td:is(:nth-child(3), :nth-child(4)) {
   white-space: nowrap;
 }
 #health .warning,

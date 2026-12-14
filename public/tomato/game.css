@@ -151,6 +151,24 @@ h3 {
   padding: clamp(18px, 3vw, 38px);
   min-width: 0;
 }
+.connectionCheck {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  color: #cbd9fa;
+  font-size: 14px;
+}
+.connectionCheck button {
+  padding: 7px 12px;
+  font-size: 14px;
+  box-shadow: none;
+  color: #8dffdc;
+}
+.connectionCheck output {
+  flex: 1 1 165px;
+}
 #settings {
   text-align: left;
 }
@@ -459,8 +477,8 @@ canvas {
 }
 @keyframes pickupSpin {
   from {
-    transform: translate(var(--start-x, 0px), var(--start-y, 0px))
-      rotate(-7deg) scale(var(--start-scale, 0.55));
+    transform: translate(var(--start-x, 0px), var(--start-y, 0px)) rotate(-7deg)
+      scale(var(--start-scale, 0.55));
   }
   72% {
     transform: translate(0, -3px) rotate(363deg) scale(1.18);

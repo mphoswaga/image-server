@@ -306,10 +306,13 @@ class Arena {
             b.seen = true;
             return true;
           }
-          return (
-            !b.seen &&
-            this.received - b.at < Math.max(700, (this.delay || 0) + 200)
+          // An unacknowledged throw can still be in flight to the server.
+          // Hold its ID past visual expiry to suppress a delayed duplicate.
+          const pending = this.inputs.some(
+            (input) => input.seq === b.id >> 2 && !input.confirmed,
           );
+          const limit = pending ? 2000 : Math.max(700, this.delay + 200);
+          return !b.seen && this.received - b.at < limit;
         });
       }
       const watch = !me.lives;
@@ -388,7 +391,9 @@ class Arena {
     if (
       index < 0 &&
       this.inputs.length &&
-      this.received - this.inputs[0].at < 1000
+      // A round trip can exceed a second on classroom Wi-Fi. Old frames
+      // cannot correct the first movement before the server has seen it.
+      this.received - this.inputs[0].at < 2000
     )
       return;
     const target = { x: p.x, y: p.y };

@@ -2,7 +2,7 @@ const { WebSocketServer } = require("ws");
 const { randomUUID } = require("node:crypto");
 const { Match, stepMs } = require("./public/tomato/engine");
 const Squads = require("./public/tomato/squads");
-const { prepare } = require("./public/tomato/wire");
+const { prepare, unpackMove } = require("./public/tomato/wire");
 function register({
   app,
   games,
@@ -26,6 +26,17 @@ function register({
       (!room.rosterId || room.rosterId === session.rosterId)
     );
   }
+  // Small, uncached preflight. Return only a known broad location.
+  const region = process.env.RAILWAY_REPLICA_REGION || "";
+  const location = [
+    ["asia-southeast1", "Singapore"],
+    ["us-west2", "California"],
+    ["us-east4", "Virginia"],
+    ["europe-west4", "Amsterdam"],
+  ].find(([code]) => region === code || region.startsWith(code + "-"))?.[1];
+  app.get("/tomato/connection", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ location: location || null });
+  });
   function rosterInfo(g) {
     return games
       .getRosterIds(g)
@@ -130,35 +141,79 @@ function register({
         lives: s.lives,
         minutes: s.minutes,
         controls: s.controls,
+        compactMoves: true,
         you: ws.p?.id ?? -1,
       });
     }
+    if ((!only || !only.p) && ["play", "paused"].includes(all.phase))
+      reportDevices(room, Date.now(), only);
   }
-  // Only the teacher receives these short-lived readings. Never store them on a game.
-  function checkDevices(room, now) {
-    const rows = new Map();
+  // Each socket holds at most five recent round trips. No device history is
+  // saved on a game or shared with other pilots.
+  function sample(ws, m, now) {
+    const ms = Math.max(0, now - ws.probe);
+    const recent = (ws.recent || []).filter((r) => now - r.at < 15000);
+    recent.push({ at: now, ms });
+    ws.recent = recent.slice(-5);
+    const sorted = ws.recent.map((r) => r.ms).sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    ws.sample = {
+      at: now,
+      ms,
+      typical:
+        sorted.length < 3
+          ? null
+          : sorted.length % 2
+            ? sorted[mid]
+            : Math.round((sorted[mid - 1] + sorted[mid]) / 2),
+      fps: Number.isInteger(m.fps) && m.fps >= 0 && m.fps <= 500 ? m.fps : null,
+      reduced: m.reduced === true,
+      hidden: m.hidden === true,
+    };
+    ws.probe = 0;
+  }
+  function reportDevices(room, now, only) {
+    const readings = new Map();
     for (const ws of room.clients) {
       if (!ws.p || ws.readyState !== 1) continue;
-      if (ws.sample && now - ws.sample.at < 7500) rows.set(ws.p, ws.sample);
+      if (ws.sample && now - ws.sample.at < 7500) readings.set(ws.p, ws.sample);
       else if (ws.firstProbe && now - ws.firstProbe > 7500)
-        rows.set(ws.p, { stale: true });
-      if (ws.bufferedAmount > 2048) continue;
-      ws.firstProbe ||= now;
-      ws.probe = now;
-      send(ws, { type: "probe", stamp: now });
+        readings.set(ws.p, { stale: true });
     }
+    // Squad-local player IDs repeat. Key by player object, then send the
+    // complete class to the teacher independently of the camera selection.
+    const rows = room.match.players.map((p) => ({
+      name: p.name,
+      squad: Squads.names[p.group],
+      online: p.online,
+      answering: !!p.quiz,
+      finished: room.match.groups?.[p.group]?.phase === "ended",
+      ...readings.get(p),
+    }));
     for (const ws of room.clients)
-      if (!ws.p && ws.bufferedAmount < 4096)
-        send(ws, {
-          type: "devices",
-          rows: Squads.arena(room.match, null, ws.focus).players.map(
-            (p) => rows.get(p) || null,
-          ),
-        });
+      if (!ws.p && (!only || ws === only) && ws.bufferedAmount < 4096)
+        send(ws, { type: "devices", rows });
+  }
+  function checkDevices(room, now) {
+    // Stagger the probes over one second to avoid a class-wide reply burst.
+    const slot = ticks % 60;
+    if (slot < 20) {
+      let i = 0;
+      for (const ws of room.clients) {
+        if (!ws.p || ws.readyState !== 1) continue;
+        if (i++ % 20 !== slot) continue;
+        ws.firstProbe ||= now;
+        if (ws.bufferedAmount > 2048) continue;
+        const stamp = Date.now();
+        ws.probe = stamp;
+        send(ws, { type: "probe", stamp });
+      }
+    }
+    if (slot === 40) reportDevices(room, now);
   }
   function frame(room) {
     const s = room.match;
-    const snapshots = (s.groups || [s]).map(prepare);
+    const snapshots = [];
     const tiles = s.groups && ticks % 10 === 0 ? Squads.previews(s) : null;
     for (const ws of room.clients) {
       if (ws.readyState !== 1 || ws.bufferedAmount > 8192) continue;
@@ -167,11 +222,17 @@ function register({
       if (tiles && ws.p && ticks % 20 === 0)
         send(ws, { type: "total", score: tiles[g.index].score });
       if (g.phase === "ended") continue;
-      const snapshot = snapshots[g.index || 0];
       const quiz = ws.p?.quiz;
-      // A covered arena only needs the countdown and a slower background.
-      // Always send question changes and answers immediately.
-      if (quiz && ws.quiz === quiz.id && ticks % 4 !== 0) continue;
+      if (ws.quiz === quiz?.id) {
+        // Full snapshots supersede each other. Do not pile them up behind
+        // a queued write. Alternate squads (or pilots in a single arena)
+        // across 50 ms ticks, keeping 10 Hz for active play.
+        const slot = g.index ?? ws.p?.id ?? 0;
+        if (ws.bufferedAmount > 0 || (ticks + slot) % 2 !== 0) continue;
+        // A covered arena needs just the shield countdown. Send the first
+        // frame on each quiz transition immediately, even on the other tick.
+        if (quiz && ws.nextQuizFrame > ticks) continue;
+      }
       if (ws.quiz !== quiz?.id) {
         ws.quiz = quiz?.id;
         send(
@@ -189,6 +250,8 @@ function register({
             : { type: "quiz" },
         );
       }
+      if (quiz) ws.nextQuizFrame = ticks + 20;
+      const snapshot = (snapshots[g.index || 0] ??= prepare(g));
       ws.send(snapshot(ws.p));
     }
   }
@@ -224,29 +287,25 @@ function register({
       sync(room);
     });
     let windowStart = 0,
-      count = 0;
-    ws.on("message", (raw) => {
+      count = 0,
+      movements = 0,
+      packets = 0;
+    ws.on("message", (raw, binary) => {
       const now = Date.now();
       if (now - windowStart > 1000) {
         windowStart = now;
-        count = 0;
+        count = movements = packets = 0;
       }
-      if (++count > 40 || !room.clients.has(ws)) return;
+      // Reserve headroom for quiz answers and probes when buffered steering
+      // packets arrive in a burst. Keep separate bounded per-second budgets.
+      if (!room.clients.has(ws) || ++packets > (teacher ? 40 : 60)) return;
       try {
-        const m = JSON.parse(raw);
+        const m = binary ? unpackMove(raw) : JSON.parse(raw);
+        if (!m) return;
         if (!teacher) {
+          if (m.type === "move" ? ++movements > 40 : ++count > 10) return;
           if (m.type === "reading" && ws.probe && m.stamp === ws.probe) {
-            ws.sample = {
-              at: now,
-              ms: Math.max(0, now - ws.probe),
-              fps:
-                Number.isInteger(m.fps) && m.fps >= 0 && m.fps <= 500
-                  ? m.fps
-                  : null,
-              reduced: m.reduced === true,
-              hidden: m.hidden === true,
-            };
-            ws.probe = 0;
+            sample(ws, m, now);
             return;
           }
           if (s.phase !== "play") return;
@@ -313,8 +372,7 @@ function register({
         if (s.players.filter((p) => p.online).length >= 2) Squads.start(s);
         sync(r);
       }
-      if ((s.phase === "play" || s.phase === "paused") && ticks % 60 === 0)
-        checkDevices(r, now);
+      if (s.phase === "play" || s.phase === "paused") checkDevices(r, now);
       if (s.phase !== "play") continue;
       const first = Squads.arena(s),
         held = !!first.defense?.remaining;
@@ -327,7 +385,7 @@ function register({
       )
         sync(r);
       if (s.phase === "ended" || first.defense?.remaining) continue;
-      else if (ticks % 2 === 0) frame(r);
+      frame(r);
     }
   }, stepMs);
   clock.unref();

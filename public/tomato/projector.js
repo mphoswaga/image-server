@@ -28,52 +28,72 @@ class Projector {
     const room = this.arena.room;
     if (room?.you !== -1) return;
     this.readings = rows;
-    const entries = room.players.map((p, i) => {
-      const r = rows[i],
-        active = this.arena.frame?.players[i];
-      const state = !p.online
+    const entries = rows.map((r) => {
+      const state = !r.online
         ? "Disconnected"
-        : r?.stale
+        : r.stale
           ? "No signal"
-          : !r
-            ? "Checking…"
+          : r.finished
+            ? "Finished"
             : r.hidden
               ? "Tab hidden"
               : room.phase === "paused"
                 ? "Paused"
-                : active?.quiz
+                : r.answering
                   ? "Answering"
                   : "";
       const fps = state ? null : r.fps;
-      const ms = p.online ? r?.ms : null;
       const problems = [];
       if (fps != null && fps < 30) problems.push("Low FPS");
-      if (ms >= 250) problems.push("High delay");
-      const warn = !p.online || r?.stale || problems.length > 0;
+      if (r.ms >= 250)
+        problems.push(
+          r.typical != null && r.typical < 250 ? "Delay spike" : "High delay",
+        );
+      else if (r.typical >= 250) problems.push("Usually high");
+      const warn = !r.online || r.stale || problems.length > 0;
       const status =
         [state, ...problems].filter(Boolean).join(" · ") ||
         (fps == null ? "Checking…" : "Smooth");
       return {
-        name: p.name,
-        fps: fps ?? "—",
-        delay: ms == null ? "—" : ms + " ms",
-        status: status + (p.online && r?.reduced ? " · Lite" : ""),
+        ...r,
+        fps,
+        status: status + (r.online && r.reduced ? " · Lite" : ""),
         warn,
       };
     });
     const count = entries.filter((e) => e.warn).length;
+    const measured = entries.filter(
+      (e) => e.ms != null && !e.hidden && !e.finished,
+    );
+    const high = measured.filter((e) => e.ms >= 250).length;
     $("devices").textContent = count ? "Devices · " + count : "Devices";
     $("devices").classList.toggle("warning", count > 0);
-    $("healthSummary").textContent =
-      entries.length + " pilots · " + count + " flagged";
+    $("healthSummary").textContent = entries.length
+      ? entries.length +
+        " pilots" +
+        (room.squads ? " across " + room.squads.length + " squads" : "") +
+        " · " +
+        count +
+        " flagged" +
+        (measured.length
+          ? " · " + high + "/" + measured.length + " at 250 ms or more"
+          : "")
+      : "Checking class devices…";
+    const ms = (n) => (n == null ? "—" : n + " ms");
     $("deviceRows").replaceChildren(
       ...entries
-        .sort((a, b) => Number(b.warn) - Number(a.warn))
+        .sort(
+          (a, b) =>
+            Number(b.warn) - Number(a.warn) || (b.ms ?? 0) - (a.ms ?? 0),
+        )
         .map((e) => {
           const row = document.createElement("tr");
           if (e.warn) row.className = "warning";
+          const name = el("td", e.name);
+          if (e.squad) name.append(el("small", e.squad));
           row.append(
-            ...[e.name, e.fps, e.delay, e.status].map((text) =>
+            name,
+            ...[e.fps ?? "—", ms(e.ms), ms(e.typical), e.status].map((text) =>
               el("td", String(text)),
             ),
           );

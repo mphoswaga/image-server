@@ -1,6 +1,40 @@
 // One little-endian frame for the whole room. Names and questions travel separately.
 // A complete frame can replace a dropped one without retransmitting the backlog.
 (function (root) {
+  // Steering is already rounded to hundredths by Arena. Keep the 14-bit
+  // acknowledgement and fire bit together in an eight-byte movement packet.
+  function packMove(m) {
+    const buffer = new ArrayBuffer(8);
+    const d = new DataView(buffer);
+    d.setUint16(0, (m.seq & 16383) | (m.fire ? 16384 : 0), true);
+    d.setInt8(2, Math.round(m.x * 100));
+    d.setInt8(3, Math.round(m.y * 100));
+    d.setFloat32(4, m.angle, true);
+    return buffer;
+  }
+  function unpackMove(bytes) {
+    if (bytes.byteLength !== 8) return null;
+    const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const flags = d.getUint16(0, true);
+    const x = d.getInt8(2),
+      y = d.getInt8(3),
+      angle = d.getFloat32(4, true);
+    if (
+      flags & 32768 ||
+      Math.abs(x) > 100 ||
+      Math.abs(y) > 100 ||
+      !Number.isFinite(angle)
+    )
+      return null;
+    return {
+      type: "move",
+      seq: flags & 16383,
+      fire: !!(flags & 16384),
+      x: x / 100,
+      y: y / 100,
+      angle,
+    };
+  }
   // Reuse one encoded snapshot across the classroom. Never share a pilot's
   // input acknowledgement or reuse the snapshot after this tick.
   function prepare(s) {
@@ -187,6 +221,7 @@
     const ackAt = ack ? word() * 50 : 0;
     return { time, left, defense, players, crates, shots, ack, ackAt };
   }
-  if (typeof module === "object") module.exports = { pack, unpack, prepare };
-  else root.TagWire = { pack, unpack };
+  if (typeof module === "object")
+    module.exports = { pack, unpack, prepare, packMove, unpackMove };
+  else root.TagWire = { pack, unpack, packMove };
 })(globalThis);

@@ -250,6 +250,15 @@ for (const grouped of [false, true])
         expect(peers.every((p) => p.controls === "mouse")).toBe(true);
         if (grouped) {
           await expect(page.locator("#command button")).toHaveCount(6);
+          await page.click("#devices");
+          await expect(page.locator("#healthSummary")).toContainText(
+            "30 pilots across 6 squads",
+          );
+          await expect(page.locator("#deviceRows tr")).toHaveCount(30);
+          await expect(
+            page.locator("#deviceRows small").filter({ hasText: "Orion" }),
+          ).toHaveCount(5);
+          await page.locator("#health button").click();
           await page.locator("#command button").nth(2).click();
           await expect(page.locator("#broadcastName")).toContainText("Orion");
           await expect(page.locator("#follow option")).toHaveCount(7);

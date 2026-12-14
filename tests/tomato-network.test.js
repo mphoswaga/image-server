@@ -1,0 +1,286 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+const { WebSocketServer } = require("ws");
+const { register } = require("../tomato-tag");
+const { packMove, unpackMove, unpack } = require("../public/tomato/wire");
+
+test("8-byte controls preserve aim, direction, tap and sequence, including sliced buffers", () => {
+  for (const seq of [1, 16383])
+    for (const fire of [true, false]) {
+      const move = {
+        type: "move",
+        seq,
+        fire,
+        x: -0.78,
+        y: 1,
+        angle: -Math.PI / 3,
+      };
+      const bytes = Buffer.from(packMove(move));
+      assert.equal(bytes.length, 8);
+      const frame = Buffer.concat([Buffer.alloc(12), bytes]).subarray(12);
+      assert.deepEqual(unpackMove(frame), {
+        ...move,
+        angle: Math.fround(move.angle),
+      });
+      frame.writeFloatLE(NaN, 4);
+      assert.equal(unpackMove(frame), null);
+    }
+  assert.equal(unpackMove(Buffer.alloc(6)), null);
+  assert.equal(unpackMove(Buffer.alloc(8, 255)), null);
+});
+
+// Exercise the real room, clock, session and packet handlers without binding
+// a network port. Only the WebSocket transport and time are simulated.
+function classroom(t, size = 30, mode = "defense") {
+  let enter,
+    tick,
+    now = 100000;
+  const server = new EventEmitter();
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(global, "setInterval", (fn) => {
+    tick = fn;
+    return { unref() {} };
+  });
+  t.mock.method(
+    WebSocketServer.prototype,
+    "handleUpgrade",
+    (_, socket, head, done) => done(socket),
+  );
+  const game = {
+    id: "demo",
+    teacherId: "host",
+    questions: [{ question: "Pick A", options: ["A", "B"], correctIndex: 0 }],
+  };
+  register({
+    app: {
+      get() {},
+      post(path, auth, fn) {
+        enter = fn;
+      },
+    },
+    games: {
+      getGame: () => game,
+      getRosterIds: () => [],
+      isStudentRemoved: () => false,
+    },
+    gameSessionCanAccess: () => true,
+  }).attach(server);
+  class Peer extends EventEmitter {
+    readyState = 1;
+    bufferedAmount = 0;
+    frames = [];
+    messages = [];
+    send(data) {
+      if (typeof data === "string") this.messages.push(JSON.parse(data));
+      else this.frames.push(data);
+    }
+    last(type) {
+      return this.messages.filter((m) => m.type === type).at(-1);
+    }
+    input(m) {
+      this.emit("message", JSON.stringify(m), false);
+    }
+    ping() {
+      this.emit("pong");
+    }
+  }
+  function connect(name) {
+    let key;
+    const ws = new Peer();
+    enter(
+      {
+        params: { id: game.id },
+        body: { action: "open", mode, squads: 0 },
+        userId: name ? null : game.teacherId,
+        gameSession: name ? { gameId: game.id, studentId: name, name } : null,
+      },
+      {
+        set() {},
+        json(response) {
+          key = response.key;
+        },
+      },
+    );
+    assert.ok(key);
+    server.emit(
+      "upgrade",
+      {
+        url: "/ws/tomato",
+        headers: {
+          host: "class.test",
+          origin: "https://class.test",
+          "sec-websocket-protocol": key,
+        },
+      },
+      ws,
+      null,
+    );
+    return ws;
+  }
+  const host = connect();
+  const pupils = Array.from({ length: size }, (_, i) => connect("Pilot " + i));
+  host.input({ type: "start" });
+  return {
+    host,
+    pupils,
+    advance(n = 1) {
+      for (let i = 0; i < n; i++) {
+        now += 50;
+        tick();
+      }
+    },
+    reply(ws, delay) {
+      const stamp = ws.last("probe").stamp;
+      const before = now;
+      now = stamp + delay;
+      ws.input({ type: "reading", stamp, fps: 60 });
+      now = before;
+    },
+  };
+}
+test("thirty players in six squads share the frame load and only teachers see the full device list", (t) => {
+  const { host, pupils, advance, reply } = classroom(t);
+  const [a, b] = pupils;
+  a.emit(
+    "message",
+    Buffer.from(packMove({ seq: 15, fire: true, x: 0, y: 0, angle: 0 })),
+    true,
+  );
+  b.input({ type: "move", seq: 7, fire: false, x: 0, y: 0, angle: 0 });
+  advance();
+  assert.equal(pupils.filter((p) => p.frames.length === 1).length, 15);
+  advance(19);
+  assert.ok(pupils.every((p) => p.frames.length === 10));
+  assert.equal(unpack(a.frames.at(-1)).ack, 15);
+  assert.equal(unpack(b.frames.at(-1)).ack, 7);
+  assert.ok(pupils.every((p) => !p.last("devices")));
+  for (const delay of [100, 110, 1784]) {
+    advance(60);
+    reply(a, delay);
+    reply(b, 300);
+  }
+  advance(20);
+  host.input({ type: "focus", index: 2 });
+  const { rows } = host.last("devices");
+  assert.equal(rows.length, 30);
+  assert.equal(new Set(rows.map((r) => r.squad)).size, 6);
+  assert.equal(rows[0].typical, 110);
+  assert.equal(rows[0].ms, 1784);
+  assert.equal(rows[1].typical, 300);
+  assert.equal(rows[1].fps, 60);
+  assert.ok(rows[2].stale);
+  assert.ok(rows.every((r) => r.answering));
+  assert.ok(pupils.every((p) => !p.last("devices")));
+});
+test("questions and answers do not wait for a background update or a queued snapshot", (t) => {
+  const {
+    pupils: [a, b],
+    advance,
+  } = classroom(t, 2, "tag");
+  a.bufferedAmount = 200;
+  advance(199);
+  assert.equal(a.frames.length, 0);
+  advance();
+  assert.ok(a.last("quiz").id);
+  assert.equal(a.frames.length, 1);
+  a.bufferedAmount = 0;
+  advance(100);
+  assert.equal(a.frames.length, 6);
+  assert.ok(b.last("quiz").id);
+  // A burst of stale movement after Wi-Fi stalls must not swallow an answer.
+  for (let i = 0; i < 42; i++)
+    a.input({ type: "move", seq: i + 1, x: 0, y: -1, angle: 0 });
+  a.input({ type: "answer", id: a.last("quiz").id, choice: 0 });
+  assert.equal(a.last("answer").ok, true);
+  advance();
+  assert.equal(a.last("quiz").id, undefined);
+  assert.equal(unpack(a.frames.at(-1)).players[0].boost, 9950);
+  advance(20);
+  assert.equal(a.frames.length, 17);
+});
+
+function browserClass(file, name, globals = {}) {
+  const source = require("node:fs").readFileSync(
+    require.resolve("../public/tomato/" + file),
+    "utf8",
+  );
+  return require("node:vm").runInNewContext(source + "\n" + name, {
+    window: {},
+    ...globals,
+  });
+}
+test("the teacher can distinguish a single spike from sustained delay while looking at another squad", () => {
+  const nodes = {};
+  const el = (type, textContent) => ({
+    type,
+    textContent,
+    children: [],
+    append(...kids) {
+      this.children.push(...kids);
+    },
+    replaceChildren(...kids) {
+      this.children = kids;
+    },
+    classList: { toggle() {} },
+  });
+  const $ = (id) => (nodes[id] ??= el("div", ""));
+  const Projector = browserClass("projector", "Projector", {
+    $,
+    el,
+    document: { createElement: el },
+  });
+  const director = Object.create(Projector.prototype);
+  director.arena = {
+    room: {
+      phase: "play",
+      you: -1,
+      players: [{ name: "A" }],
+      squads: [{}, {}],
+    },
+  };
+  director.devices([
+    { name: "A", squad: "Orion", online: true, ms: 260, typical: 255, fps: 60 },
+    {
+      name: "B",
+      squad: "Aurora",
+      online: true,
+      ms: 1784,
+      typical: 130,
+      answering: true,
+      fps: 60,
+    },
+    { name: "C", squad: "Aurora", online: true, ms: 90, typical: 95, fps: 60 },
+  ]);
+  assert.match(
+    $("healthSummary").textContent,
+    /3 pilots across 2 squads · 2 flagged/,
+  );
+  const [b, a, c] = $("deviceRows").children.map((row) => row.children);
+  assert.equal(b[0].children[0].textContent, "Aurora");
+  assert.equal(b[1].textContent, "—");
+  assert.equal(b[4].textContent, "Answering · Delay spike");
+  assert.equal(a[4].textContent, "High delay");
+  assert.equal(c[4].textContent, "Smooth");
+});
+test("old positions do not pull a moving pilot back during a 1784 ms round trip", () => {
+  const Arena = browserClass("arena", "Arena", {
+    Tomato: require("../public/tomato/engine"),
+  });
+  const arena = Object.assign(Object.create(Arena.prototype), {
+    inputs: [
+      { seq: 3, at: 0, x: 1, y: 0 },
+      { seq: 4, at: 140, x: 0, y: 0 },
+    ],
+    predicted: { x: 542, y: 500 },
+    received: 1784,
+    correctX: 0,
+    correctY: 0,
+    room: { w: 3000, h: 1500 },
+  });
+  arena.reconcile({ x: 500, y: 500 }, { ack: 0 });
+  assert.equal(arena.correctX, 0);
+  arena.reconcile({ x: 545, y: 500 }, { ack: 4, time: 900, ackAt: 900 });
+  assert.equal(arena.correctX, 3);
+  assert.ok(arena.inputs[0].confirmed);
+});
