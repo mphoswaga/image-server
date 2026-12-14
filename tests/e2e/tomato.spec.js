@@ -190,7 +190,7 @@ test("25 simultaneous student connections receive live frames", async ({
     await expect
       .poll(() => Math.min(...peers.map((p) => p.frames)))
       .toBeGreaterThanOrEqual(20);
-    await expect(page.locator("#points")).toContainText("25 flying");
+    await expect(page.locator("#points")).toContainText("25 answering");
     page.once("dialog", (d) => d.accept());
     await page.click("[data-action=end]:visible");
     await expect(page.locator("#scores li")).toHaveCount(25);
@@ -277,4 +277,111 @@ test("projector switches views, wakes and stays in presentation for results", as
   await expect(page.locator("#leave")).toBeVisible();
   await page.click("#leave");
   await expect(page.locator("#leave")).toBeHidden();
+});
+
+test("late joins, immediate flight and taps with 320 ms round trip, timed question and boost", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  test.skip(info.project.name !== "windows-100", "One delayed network session");
+  test.setTimeout(45000);
+  const id = await create(page);
+  await page.goto("/tomato/?game=" + id);
+  await page.click("#open");
+  await page.uncheck("#story");
+  const clients = [];
+  async function join(name, slow = false) {
+    const p = await browser.newPage({ baseURL });
+    clients.push(p);
+    if (slow)
+      await p.addInitScript(() => {
+        const Native = window.WebSocket;
+        window.WebSocket = class extends Native {
+          set onmessage(handler) {
+            super.onmessage = (e) => setTimeout(() => handler(e), 160);
+          }
+          send(data) {
+            setTimeout(() => {
+              if (this.readyState === 1) super.send(data);
+            }, 160);
+          }
+        };
+      });
+    const res = await p.request.post("/api/game/" + id + "/enter", {
+      data: { studentId: "TT-DELAY-" + name, name, pin: "1234" },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await p.goto("/play/" + id);
+    return p;
+  }
+  try {
+    const first = await join("Blue");
+    await join("Red");
+    await page.click("#start");
+    await expect(first.locator("#identity")).toContainText("Blue");
+    const late = await join("Amber", true);
+    await expect(late.locator("#identity")).toContainText("Amber");
+    await expect(page.locator("#points")).toContainText("3 flying");
+    const trace = await late.evaluate(async () => {
+      const next = () => new Promise((r) => requestAnimationFrame(r));
+      const id = arena.room.you;
+      const start = arena.predicted.y;
+      const dir = start > arena.room.h / 2 ? "ArrowUp" : "ArrowDown";
+      const at = performance.now();
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { code: dir, bubbles: true }),
+      );
+      const canvas = document.querySelector("canvas");
+      canvas.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "Space", bubbles: true }),
+      );
+      canvas.dispatchEvent(
+        new KeyboardEvent("keyup", { code: "Space", bubbles: true }),
+      );
+      const samples = [];
+      while (performance.now() - at < 550) {
+        await next();
+        samples.push({
+          t: performance.now() - at,
+          shots: arena.ghosts.length,
+          dy: Math.abs(arena.predicted.y - start),
+          confirmed: arena.frame.shots.some((s) => s.owner === id),
+        });
+      }
+      window.dispatchEvent(
+        new KeyboardEvent("keyup", { code: dir, bubbles: true }),
+      );
+      return samples;
+    });
+    console.log(
+      "First local shot and movement",
+      trace.find((s) => s.shots && s.dy),
+      "first server shot",
+      trace.find((s) => s.confirmed),
+    );
+    expect(trace.find((s) => s.shots)?.t).toBeLessThan(150);
+    expect(trace.find((s) => s.dy)?.t).toBeLessThan(150);
+    expect(
+      trace.some((s) => s.t < 275 && s.dy > 40 && !s.confirmed),
+    ).toBeTruthy();
+    expect(
+      trace.filter((s) => s.t > 100 && s.t < 320).every((s) => s.shots === 1),
+    ).toBeTruthy();
+    await page.click("#pause");
+    const paused = await join("Jade");
+    await expect(paused.locator("#paused")).toBeVisible();
+    await page.click("#pause");
+    await expect(paused.locator("#identity")).toContainText("Jade");
+    await expect(first.locator("#question")).toBeVisible({ timeout: 14000 });
+    await expect(page.locator("#points")).toContainText("answering");
+    await first
+      .getByRole("button", { name: /Monitor|^B\. Keyboard/ })
+      .first()
+      .click();
+    await expect(first.locator("#power")).toBeVisible();
+    await expect(late.locator("#question")).toBeVisible({ timeout: 12000 });
+  } finally {
+    for (const p of clients) await p.close();
+  }
 });

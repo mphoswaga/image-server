@@ -449,7 +449,7 @@ function practice(m) {
     return message({ type: "answer", ok: local.answer(p, m.id, m.choice) });
   if (m.type === "start") {
     local.start();
-    local.crates[0] = { x: p.x + 215, y: p.y };
+
     loop = setInterval(simulate, Tomato.stepMs);
   } else
     local.phase = { pause: "paused", resume: "play", end: "ended" }[m.type];
@@ -491,7 +491,7 @@ function simulate() {
     lastQuiz = q;
     message({ type: "quiz", id: q?.id, until: q?.until, ...q?.q });
   }
-  arena.update(TagWire.pack(local));
+  arena.update(TagWire.pack(local, watch ? null : local.players[0]));
 }
 function startPractice(action) {
   status();

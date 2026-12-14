@@ -51,8 +51,16 @@ class Arena {
     this.lookX = this.lookY = this.dx = this.dy = 0;
     this.cost = 16;
     this.ghosts = [];
+    this.inputs = [];
+    this.seq = 0;
+    this.correctX = this.correctY = 0;
+    this.lastMove = "";
+
     this.bursts = [];
-    this.lastInput = "";
+    this.wasMoving = false;
+    this.delay = 0;
+    this.slowFrames = 0;
+    this.reduced = false;
     this.lastSend = 0;
     this.fireAt = 0;
     this.release();
@@ -62,7 +70,7 @@ class Arena {
     this.stick = null;
     this.hold = false;
     this.mouseDown = false;
-    this.tap = false;
+    this.tap = this.autoTap = false;
   }
   bind() {
     const surface = this.canvas,
@@ -75,6 +83,7 @@ class Arena {
     addEventListener("keydown", (e) => {
       if (!active() || e.target.closest("#question")) return;
       if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
+      if (e.code === "Space" && !e.repeat) this.autoTap = true;
       this.keys.add(e.code);
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
@@ -121,7 +130,7 @@ class Arena {
     addEventListener("pointermove", drag);
     fire.onpointerdown = (e) => {
       fire.setPointerCapture(e.pointerId);
-      this.hold = true;
+      this.hold = this.autoTap = true;
     };
     for (const event of ["pointerup", "pointercancel"])
       addEventListener(event, (e) => {
@@ -141,6 +150,12 @@ class Arena {
     f.players.forEach((p, j) => {
       const last = old?.players[j];
       p.from = last ? { x: last.drawX ?? last.x, y: last.drawY ?? last.y } : p;
+      // A little velocity prediction smooths motion between sparse snapshots.
+      const gap = last ? f.time - old.time : 0;
+      if (gap > 0 && gap <= 250 && last.online && p.online && !p.quiz) {
+        p.vx = (p.x - last.x) / gap;
+        p.vy = (p.y - last.y) / gap;
+      }
       if (last && p.score > last.score)
         this.bursts.push({
           x: p.x,
@@ -152,15 +167,44 @@ class Arena {
         this.bursts.push({ x: p.x, y: p.y, text: "Splat!", at: this.received });
     });
     if (me) {
-      if (!this.predicted || me.quiz || !me.lives)
+      if (
+        !this.predicted ||
+        me.quiz ||
+        !me.lives ||
+        old?.players[me.id]?.quiz
+      ) {
         this.predicted = { x: me.x, y: me.y };
-      const ack = f.shots.some((b) => b.owner === me.id && b.ttl >= 1400);
-      if (ack) this.ghosts = [];
+        this.inputs.length = 0;
+        this.correctX = this.correctY = 0;
+        this.lastMove = "";
+      } else this.reconcile(me, f);
+      // Match each predicted tomato to its server ID. Do not draw a second
+      // tomato or rewind the first one when a delayed confirmation arrives.
+      if (this.ghosts.length) {
+        const owned = new Map(
+          f.shots.filter((b) => b.owner === me.id).map((b) => [b.id, b]),
+        );
+        this.ghosts = this.ghosts.filter((b) => {
+          const seen = owned.get(b.id);
+          if (seen) {
+            seen.local = true;
+            b.seen = true;
+            return true;
+          }
+          return (
+            !b.seen &&
+            this.received - b.at < Math.max(700, (this.delay || 0) + 200)
+          );
+        });
+      }
       const watch = !me.lives;
-      document.querySelector("#touch").hidden = watch;
-      document.querySelector("#hint").hidden =
-        watch || !document.querySelector("#admin").hidden;
-      document.querySelector("#points").textContent = me.score + " pts";
+      if (!old || !!old.players[me.id]?.lives !== !!me.lives) {
+        document.querySelector("#touch").hidden = watch;
+        document.querySelector("#hint").hidden =
+          watch || !document.querySelector("#admin").hidden;
+      }
+      if (old?.players[me.id]?.score !== me.score)
+        document.querySelector("#points").textContent = me.score + " pts";
       const id = document.querySelector("#identity");
       const label = watch
         ? "Spectating"
@@ -176,19 +220,64 @@ class Arena {
         id.replaceChildren(name, hearts);
       }
       const power = document.querySelector("#power");
-      power.hidden = !me.boost || watch;
-      if (!power.hidden)
+      if (!old || !!old.players[me.id]?.boost !== !!me.boost || watch)
+        power.hidden = !me.boost || watch;
+      if (
+        !power.hidden &&
+        Math.ceil(old?.players[me.id]?.boost / 1000) !==
+          Math.ceil(me.boost / 1000)
+      )
         power.textContent =
           "⚡ Triple tomatoes · " + Math.ceil(me.boost / 1000) + "s";
     }
     const sec = Math.ceil(f.left / 1000);
-    document.querySelector("#timer").textContent =
-      Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
-    document.querySelector("#shield").textContent =
-      "Shield on · " +
-      Math.ceil(Math.max(0, (this.until || 0) - f.time) / 1000) +
-      "s";
+    if (sec !== Math.ceil(old?.left / 1000))
+      document.querySelector("#timer").textContent =
+        Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+    if (me?.quiz)
+      document.querySelector("#shield").textContent =
+        "Shield on · " +
+        Math.ceil(Math.max(0, (this.until || 0) - f.time) / 1000) +
+        "s";
     this.frame = f;
+  }
+  reconcile(p, f) {
+    // Replay only the time after the last server-simulated input. A stale
+    // position must never pull a moving pilot backwards on every paint.
+    const index = this.inputs.findIndex((i) => i.seq === f.ack);
+    if (
+      index < 0 &&
+      this.inputs.length &&
+      this.received - this.inputs[0].at < 1000
+    )
+      return;
+    const target = { x: p.x, y: p.y };
+    if (index >= 0) {
+      this.inputs.splice(0, index);
+      const first = this.inputs[0];
+      if (!first.confirmed) {
+        first.confirmed = true;
+        this.delay = this.received - first.at;
+      }
+      let start = first.at + f.time - f.ackAt + Tomato.stepMs;
+      for (let i = 0; i < this.inputs.length; i++) {
+        const m = this.inputs[i],
+          end = Math.min(this.inputs[i + 1]?.at ?? this.received, m.at + 350);
+        start = Math.max(start, m.at);
+        if (end > start)
+          Tomato.move(
+            target,
+            m.x,
+            m.y,
+            (end - start) / 1000,
+            this.room.w,
+            this.room.h,
+          );
+        start = Math.max(start, end);
+      }
+    }
+    this.correctX = target.x - this.predicted.x;
+    this.correctY = target.y - this.predicted.y;
   }
   control(p, t, dt) {
     const key = (a, b) => +(this.keys.has(a) || this.keys.has(b));
@@ -200,7 +289,7 @@ class Arena {
     y = Math.round((y / mag) * 100) / 100;
     this.dx = x;
     this.dy = y;
-    const auto = this.hold || this.keys.has("Space");
+    const auto = this.autoTap || this.hold || this.keys.has("Space");
     let angle = this.cursor
       ? Math.atan2(this.cursor.y - this.sy, this.cursor.x - this.sx)
       : 0;
@@ -216,36 +305,43 @@ class Arena {
         }
       }
     }
-    const fire = !!(auto || this.mouseDown || this.tap);
-    const sig = [x, y, fire, fire ? Math.round(angle * 50) : 0].join("/");
+    const fire = (auto || this.mouseDown || this.tap) && t >= this.fireAt;
+    const sig = x + "/" + y;
+    const elapsed = t - this.lastSend;
+    // Aim is needed only on a throw. Send starts, stops and throws immediately.
     if (
-      (sig !== this.lastInput && t - this.lastSend >= 48) ||
-      ((x || y || fire) && t - this.lastSend >= 150)
+      fire ||
+      (sig !== this.lastMove &&
+        (!this.stick || !this.wasMoving || elapsed >= 45)) ||
+      ((x || y) && elapsed >= 130)
     ) {
-      this.send({ type: "move", x, y, angle, fire });
-      this.tap = false;
-      this.lastInput = sig;
+      const seq = (this.seq = (this.seq % 16383) + 1);
+      this.send({ type: "move", x, y, angle, fire, seq });
+      this.inputs.push({ at: t, x, y, seq });
+      if (this.inputs.length > 80) this.inputs.shift();
+      this.lastMove = sig;
       this.lastSend = t;
+      this.wasMoving = !!(x || y);
+      if (fire) {
+        this.tap = this.autoTap = false;
+        this.fireAt = t + Tomato.reloadMs / (p.boost ? 2 : 1);
+        this.ghosts.push(
+          ...Tomato.volley(this.predicted, angle, p.boost).map((b, i) => ({
+            ...b,
+            id: seq * 4 + i,
+            angle: Math.atan2(b.vy, b.vx),
+            at: t,
+          })),
+        );
+      }
     }
     const me = this.predicted;
+    const blend = 1 - Math.exp(-dt * 10);
+    me.x += this.correctX * blend;
+    me.y += this.correctY * blend;
+    this.correctX *= 1 - blend;
+    this.correctY *= 1 - blend;
     Tomato.move(me, x, y, dt, this.room.w, this.room.h);
-    // Reconcile gently against the most recent authoritative position.
-    const lead =
-      Math.min(0.16, (t - this.received) / 1000 + 0.06) * Tomato.speed;
-    const weight = Math.min(1, dt * 8);
-    me.x += (p.x + x * lead - me.x) * weight;
-    me.y += (p.y + y * lead - me.y) * weight;
-    Tomato.move(me, 0, 0, 0, this.room.w, this.room.h);
-    if (fire && t >= this.fireAt) {
-      this.fireAt = t + (p.boost ? 250 : 500);
-      this.ghosts.push(
-        ...Tomato.volley(me, angle, p.boost).map((b) => ({
-          ...b,
-          angle: Math.atan2(b.vy, b.vx),
-          at: t,
-        })),
-      );
-    }
   }
   paint(t) {
     requestAnimationFrame((n) => this.paint(n));
@@ -257,11 +353,24 @@ class Arena {
       c = this.ctx,
       W = this.director ? this.canvas.clientWidth : innerWidth,
       H = innerHeight;
-    if (this.canvas.width !== W || this.canvas.height !== H) {
-      this.canvas.width = W;
-      this.canvas.height = H;
+    // Keep CSS positions and input coordinates intact on high resolution boards.
+    // Reduce the backing canvas only after sustained slow rendering.
+    this.slowFrames = this.cost > 28 ? this.slowFrames + 1 : 0;
+    if (this.slowFrames > 45) this.reduced = true;
+    const density = Math.min(
+      1,
+      Math.sqrt((this.reduced ? 950000 : 2100000) / Math.max(1, W * H)),
+    );
+    const width = Math.ceil(W * density),
+      height = Math.ceil(H * density);
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
     }
+    c.setTransform(density, 0, 0, density, 0, 0);
     const me = f.players[you];
+    if (me?.lives && !me.quiz && t - this.received < 900)
+      this.control(me, t, dt);
     const focus = me?.lives ? this.predicted : f.players[this.follow];
     const scale = focus
       ? this.director
@@ -274,7 +383,7 @@ class Arena {
         : Math.max(span / 2, Math.min(size - span / 2, n));
     this.cost += 0.04 * (dt * 1000 - this.cost);
     const rich = !this.quiet && this.cost < 32 && !!focus;
-    if (!me?.lives || me.quiz || t - this.received > 500) this.dx = this.dy = 0;
+    if (!me?.lives || me.quiz || t - this.received > 900) this.dx = this.dy = 0;
     const ease = 1 - Math.exp(-dt * 5);
     this.lookX +=
       ease *
@@ -299,8 +408,6 @@ class Arena {
 
     this.sx = W / 2 + ((focus?.x || cx) - cx) * scale;
     this.sy = H / 2 + ((focus?.y || cy) - cy) * scale;
-    if (me?.lives && !me.quiz && t - this.received < 500)
-      this.control(me, t, dt);
     c.clearRect(0, 0, W, H);
     c.save();
     c.translate(W / 2, H / 2);
@@ -353,19 +460,26 @@ class Arena {
       c.fillText(s, x, y);
     };
     for (const b of f.crates) {
+      if (
+        Math.abs(b.x - cx) > W / scale / 2 + 55 ||
+        Math.abs(b.y - cy) > H / scale / 2 + 55
+      )
+        continue;
       img("crate", b.x, b.y, 70 + 4 * Math.sin(t * 0.005), -0.12);
       arc(b.x, b.y, 48 + 4 * Math.sin(t * 0.004), "#ffde7590");
     }
-    const fraction = Math.min(1, (t - this.received) / 100);
+    const ageMs = Math.max(0, t - this.received);
+    const fraction = Math.min(1, ageMs / 70);
+    const lead = Math.min(105, ageMs);
     for (const p of f.players) {
       if (!p.lives || !p.online) continue;
       const mine = p.id === you;
       const x = (p.drawX = mine
         ? focus.x
-        : p.from.x + (p.x - p.from.x) * fraction);
+        : p.from.x + (p.x + (p.vx || 0) * lead - p.from.x) * fraction);
       const y = (p.drawY = mine
         ? focus.y
-        : p.from.y + (p.y - p.from.y) * fraction);
+        : p.from.y + (p.y + (p.vy || 0) * lead - p.from.y) * fraction);
       if (
         Math.abs(x - cx) > W / scale / 2 + 160 ||
         Math.abs(y - cy) > H / scale / 2 + 100
@@ -425,11 +539,24 @@ class Arena {
           Math.max(15, 12 / scale),
         );
     }
-    this.ghosts = this.ghosts.filter((b) => t - b.at < 185);
-    for (const b of [...f.shots, ...this.ghosts]) {
+    // Retain IDs past visual expiry so a late snapshot cannot resurrect a throw.
+    this.ghosts = this.ghosts.filter((b) => t - b.at < 3000);
+    for (let i = 0; i < f.shots.length + this.ghosts.length; i++) {
+      const b =
+        i < f.shots.length ? f.shots[i] : this.ghosts[i - f.shots.length];
+      if (b.local || (b.at != null && t - b.at >= 1500)) continue;
       const age = b.at != null ? t - b.at : Math.min(110, t - this.received);
       const x = b.x + Math.cos(b.angle) * age * 0.66,
         y = b.y + Math.sin(b.angle) * age * 0.66;
+      if (
+        x < 0 ||
+        y < 0 ||
+        x > w ||
+        y > h ||
+        Math.abs(x - cx) > W / scale / 2 + 50 ||
+        Math.abs(y - cy) > H / scale / 2 + 50
+      )
+        continue;
       c.strokeStyle = "#ff9476a0";
       c.lineWidth = 7;
       c.beginPath();

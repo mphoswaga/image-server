@@ -4,7 +4,8 @@
     speed = 300,
     radius = 24,
     shotSpeed = 660,
-    maxPilots = 48;
+    maxPilots = 48,
+    reloadMs = 400;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const distanceSquared = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
   function move(p, x, y, dt, w, h) {
@@ -57,8 +58,7 @@
     join(key, name) {
       let p = this.players.find((p) => p.key === key);
       if (!p) {
-        if (this.phase !== "lobby")
-          throw Error("This match has already started.");
+        if (this.phase === "ended") throw Error("This match has finished.");
         if (this.players.length >= maxPilots)
           throw Error("This arena is full.");
         p = {
@@ -77,12 +77,20 @@
           asked: 0,
           correct: 0,
           quiz: null,
+          nextQuiz: this.time + 10000,
           deck: [],
           online: true,
         };
+        if (this.phase !== "lobby") {
+          this.expand(this.players.length + 1);
+          Object.assign(p, this.spot(), { shield: this.time + 3000 });
+          this.nearbyCrate(p);
+        }
         this.players.push(p);
       }
       p.online = true;
+      p.pending = null;
+      p.ack = 0;
       p.input = null;
       return p;
     }
@@ -91,11 +99,9 @@
       this.players = this.players.filter((p) => p.online);
       const n = this.players.length;
       if (n < 2) throw Error("Wait for two connected pilots.");
-      // At least one 950 × 800 flight zone per pilot, with a 3 × 2 minimum.
-      const cols = Math.max(3, Math.ceil(Math.sqrt(n * 1.4))),
-        rows = Math.max(2, Math.ceil(n / cols));
-      this.w = cols * 950;
-      this.h = rows * 800;
+      this.expand(n);
+      const cols = this.w / 950,
+        rows = this.h / 800;
       this.players.forEach((p, i) => {
         const cell = Math.floor((i * cols * rows) / n);
         Object.assign(p, {
@@ -106,9 +112,20 @@
           input: null,
         });
       });
-      for (let j = 0; j < Math.max(3, Math.ceil(n * 0.65)); j++)
-        this.crates.push(this.spot());
+      for (const p of this.players) this.nearbyCrate(p);
       this.phase = "play";
+    }
+    expand(n) {
+      // Grow only at the edges. Never move existing pilots or crates on join.
+      const cols = Math.max(3, Math.ceil(Math.sqrt(n * 1.4)));
+      this.w = Math.max(this.w, cols * 950);
+      this.h = Math.max(this.h, Math.max(2, Math.ceil(n / cols)) * 800);
+    }
+    nearbyCrate(p) {
+      this.crates.push({
+        x: p.x + (p.x + 215 < this.w - 60 ? 215 : -215),
+        y: p.y,
+      });
     }
     spot() {
       const others = [...this.players, ...this.crates];
@@ -136,11 +153,17 @@
         ![m.x, m.y, m.angle].every(Number.isFinite)
       )
         return;
+      // A release can arrive before the next tick. Keep one throw latched
+      // through the cooldown without extending continuous fire.
+      const seq = Number.isInteger(m.seq) ? m.seq & 16383 : 0;
+      if (m.fire === true && !p.pending)
+        p.pending = { angle: m.angle, seq, until: this.time + reloadMs };
       p.input = {
+        seq,
         x: clamp(m.x, -1, 1),
         y: clamp(m.y, -1, 1),
         angle: m.angle,
-        fire: m.fire === true,
+        fire: !seq && m.fire === true,
         until: this.time + 350,
       };
     }
@@ -154,6 +177,7 @@
       }
       p.quiz = { id: ++this.serial, q: p.deck.pop(), until: this.time + 25000 };
       p.asked++;
+      p.pending = null;
       p.input = null;
     }
     answer(p, id, choice) {
@@ -172,6 +196,7 @@
         p.correct++;
       }
       p.quiz = null;
+      p.nextQuiz = this.time + 35000;
       p.shield = this.time + 1300;
       return ok;
     }
@@ -186,27 +211,39 @@
       for (const p of this.players) {
         if (p.quiz && this.time >= p.quiz.until) {
           p.quiz = null;
+          p.nextQuiz = this.time + 35000;
           p.shield = this.time + 1300;
         }
         if (!p.online || !p.lives || p.quiz) continue;
         const input = p.input;
         if (input && input.until >= this.time) {
-          move(p, input.x, input.y, 0.05, this.w, this.h);
-          if (input.fire && p.cool <= this.time) {
-            const boost = p.boost > this.time;
-            p.cool = this.time + (boost ? 250 : 500);
-            p.thrown += boost ? 3 : 1;
-            for (const b of volley(p, input.angle, boost))
-              this.shots.push({
-                ...b,
-                id: ++this.serial,
-                expires: this.time + 1500,
-              });
+          if (input.seq !== p.ack) {
+            p.ack = input.seq;
+            p.ackAt = this.time;
           }
+          move(p, input.x, input.y, 0.05, this.w, this.h);
+        }
+        const shot = p.pending || (input?.fire ? input : null);
+        if (shot && shot.until >= this.time && p.cool <= this.time) {
+          p.pending = null;
+          const boost = p.boost > this.time;
+          p.cool = this.time + reloadMs / (boost ? 2 : 1);
+          p.thrown += boost ? 3 : 1;
+          let id = shot.seq * 4;
+          for (const b of volley(p, shot.angle, boost))
+            this.shots.push({
+              ...b,
+              id: shot.seq ? id++ : ++this.serial,
+              expires: this.time + 1500,
+            });
+        }
+        if (this.time >= p.nextQuiz && this.time >= p.boost) {
+          this.ask(p);
+          continue;
         }
         if (this.time >= p.boost)
           for (const c of this.crates) {
-            if (c.ready > this.time || distanceSquared(p, c) > 69 ** 2)
+            if (c.ready > this.time || distanceSquared(p, c) > 86 ** 2)
               continue;
             this.ask(p);
             Object.assign(c, this.spot(), { ready: this.time + 4000 });
@@ -252,7 +289,7 @@
         this.phase = "ended";
     }
   }
-  const api = { Match, move, volley, stepMs, speed, maxPilots };
+  const api = { Match, move, volley, stepMs, speed, maxPilots, reloadMs };
   if (typeof module === "object") module.exports = api;
   else root.Tomato = api;
 })(globalThis);

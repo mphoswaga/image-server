@@ -24,13 +24,26 @@ test("lobby and reconnect preserve identity and marks", () => {
   a.online = false;
   assert.equal(s.join("a", "Ana"), a);
   assert.equal(a.score, 10);
-  assert.throws(() => s.join("c", "Cat"));
+  const original = [a.x, a.y];
+  const c = s.join("c", "Cat");
+  assert.equal(c.shield, s.time + 3000);
+  assert.equal(c.lives, 4);
+  s.phase = "paused";
+  for (let i = 3; i < 48; i++) s.join("late" + i, "Pilot");
+  assert.ok(s.w >= 8550 && s.h >= 4800);
+  assert.deepEqual([a.x, a.y], original);
+  assert.equal(new Set(s.players.map((p) => p.id)).size, 48);
+  assert.throws(() => s.join("full", "Full"), /full/);
+  s.phase = "ended";
+  assert.throws(() => s.join("d", "Dan"), /finished/);
 });
 test("points, shield, elimination and unlimited lives", () => {
   for (const lives of [3, 4, 5, 0]) {
     const s = match(lives),
       [a, b] = s.players;
     s.crates = [];
+    // Isolate collision rules from the timed quiz shield.
+    a.nextQuiz = b.nextQuiz = Infinity;
     b.x = a.x + 90;
     b.y = a.y;
     b.shield = 0;
@@ -98,7 +111,8 @@ for (const n of [25, 48])
         });
       }
       s.tick();
-      if (i % 2 === 0) bytes += pack(s).byteLength;
+      if (i % 2 === 0)
+        for (const p of s.players) bytes += pack(s, p).byteLength / n;
     }
     const ms = (performance.now() - start) / 1200;
     console.log(
@@ -111,3 +125,48 @@ for (const n of [25, 48])
     assert.ok(bytes / 60 < n * 900);
     assert.equal(unpack(pack(s)).players.length, n);
   });
+test("one quick tap survives release before the tick, server still enforces cooldown", () => {
+  const s = match(),
+    p = s.players[0];
+  s.steer(p, { seq: 1, fire: true, angle: 0, x: 0, y: 0 });
+  s.steer(p, { seq: 2, fire: false, angle: 1, x: 0, y: 0 });
+  s.tick();
+  assert.equal(s.shots.length, 1);
+  assert.equal(s.shots[0].id, 4);
+  assert.equal(s.shots[0].vy, 0);
+  const f = unpack(pack(s, p));
+  assert.equal(f.ack, 2);
+  assert.equal(f.ackAt, 50);
+  for (let seq = 3; seq < 10; seq++) {
+    s.steer(p, { seq, fire: true, angle: 0, x: 0, y: 0 });
+    s.tick();
+  }
+  assert.equal(p.thrown, 1);
+  s.tick();
+  assert.equal(p.thrown, 2);
+});
+test("timed questions follow match time for idle and late pilots", () => {
+  const s = match(),
+    p = s.players[0];
+  advance(s, 100);
+  const late = s.join("new", "New");
+  advance(s, 99);
+  assert.equal(p.quiz, null);
+  s.tick();
+  assert.ok(p.quiz);
+  assert.equal(late.quiz, null);
+  s.answer(p, p.quiz.id, 0);
+  advance(s, 100);
+  assert.ok(late.quiz);
+  advance(s, 600);
+  assert.equal(p.asked, 2);
+});
+test("distant shots stay on the teacher screen without reaching unrelated pilots", () => {
+  const s = match(0, 25),
+    p = s.players[0];
+  s.steer(p, { x: 0, y: 0, fire: true, angle: 0, seq: 1 });
+  s.tick();
+  assert.equal(unpack(pack(s)).shots.length, 1);
+  assert.equal(unpack(pack(s, p)).shots.length, 1);
+  assert.equal(unpack(pack(s, s.players.at(-1))).shots.length, 0);
+});

@@ -121,8 +121,8 @@ function register({
     }
   }
   function frame(room) {
-    const s = room.match,
-      bytes = pack(s);
+    const s = room.match;
+    let full;
     for (const ws of room.clients) {
       if (ws.readyState !== 1 || ws.bufferedAmount > 8192) continue;
       const quiz = ws.p?.quiz;
@@ -141,7 +141,7 @@ function register({
             : { type: "quiz" },
         );
       }
-      ws.send(bytes);
+      ws.send(ws.p?.lives ? pack(s, ws.p) : (full ??= pack(s)));
     }
   }
   function connect(ws, { room, student, teacher }) {
@@ -191,6 +191,7 @@ function register({
           if (m.type === "answer") {
             const ok = s.answer(ws.p, m.id, m.choice);
             if (ok !== undefined) send(ws, { type: "answer", ok });
+            else if (ws.p.quiz) ws.quiz = undefined;
           }
           return;
         }

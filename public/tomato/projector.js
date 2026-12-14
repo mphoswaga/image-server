@@ -167,7 +167,10 @@ class Projector {
             ? "Pilot unavailable"
             : this.names[id];
     if ($("identity").textContent !== label) $("identity").textContent = label;
-    const count = live.length + " flying";
+    const answering = live.filter((p) => p.quiz).length;
+    const count = answering
+      ? answering + " answering"
+      : live.length + " flying";
     if ($("points").textContent !== count) $("points").textContent = count;
   }
   celebrate(ranked) {

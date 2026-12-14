@@ -1,10 +1,24 @@
 // One little-endian frame for the whole room. Names and questions travel separately.
 // A complete frame can replace a dropped one without retransmitting the backlog.
 (function (root) {
-  function pack(s) {
+  function pack(s, viewer) {
+    // Keep the full map and scores. Only the teacher and spectators need
+    // distant tomatoes. Leave room for network travel beyond the viewport.
+    const shots = viewer?.lives
+      ? s.shots.filter(
+          (b) =>
+            b.owner === viewer.id ||
+            (Math.abs(b.x - viewer.x) < 1750 &&
+              Math.abs(b.y - viewer.y) < 1450),
+        )
+      : s.shots;
     const boxes = s.crates.filter((c) => !(c.ready > s.time));
     const buffer = new ArrayBuffer(
-      8 + 10 * s.players.length + 4 * boxes.length + 9 * s.shots.length,
+      8 +
+        10 * s.players.length +
+        4 * boxes.length +
+        9 * shots.length +
+        (viewer ? 4 : 0),
     );
     const d = new DataView(buffer);
     let at = 0;
@@ -17,7 +31,7 @@
     word(s.left / 50);
     byte(s.players.length);
     byte(boxes.length);
-    word(s.shots.length);
+    word(shots.length);
     for (const p of s.players) {
       word(p.x);
       word(p.y);
@@ -31,13 +45,17 @@
       word(c.x);
       word(c.y);
     }
-    for (const b of s.shots) {
+    for (const b of shots) {
       word(b.x);
       word(b.y);
       word(b.id);
       byte(b.owner);
       byte(Math.round((Math.atan2(b.vy, b.vx) * 128) / Math.PI));
       byte((b.expires - s.time) / 50);
+    }
+    if (viewer) {
+      word(viewer.ack || 0);
+      word((viewer.ackAt || 0) / 50);
     }
     return buffer;
   }
@@ -83,7 +101,9 @@
       angle: (byte() * Math.PI) / 128,
       ttl: byte() * 50,
     }));
-    return { time, left, players, crates, shots };
+    const ack = at + 4 <= buffer.byteLength ? word() : 0;
+    const ackAt = ack ? word() * 50 : 0;
+    return { time, left, players, crates, shots, ack, ackAt };
   }
   if (typeof module === "object") module.exports = { pack, unpack };
   else root.TagWire = { pack, unpack };
