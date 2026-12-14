@@ -1,5 +1,7 @@
 // Same fixed-step rules for a local practice match and an authoritative class room.
 (function (root) {
+  const fleet =
+    typeof module === "object" ? require("./defense") : root.FleetRules;
   const stepMs = 50,
     speed = 300,
     radius = 17,
@@ -27,7 +29,13 @@
     });
   }
   class Match {
-    constructor(bank, lives = 4, minutes = 5, controls = "keyboard") {
+    constructor(
+      bank,
+      lives = 4,
+      minutes = 5,
+      controls = "keyboard",
+      mode = "tag",
+    ) {
       this.controls = controls === "mouse" ? "mouse" : "keyboard";
       this.bank = bank.filter(
         (q) =>
@@ -42,6 +50,11 @@
         throw Error("Choose a set with multiple-choice questions.");
       if (![3, 4, 5, 0].includes(lives) || ![3, 5, 8].includes(minutes))
         throw Error("Check lives and match length.");
+      if (mode === "defense") {
+        this.defense = new fleet.Defense();
+        minutes = fleet.minutes;
+        lives = 0;
+      }
       Object.assign(this, {
         lives,
         minutes,
@@ -101,6 +114,22 @@
       const n = this.players.length;
       if (n < 2) throw Error("Wait for two connected pilots.");
       this.expand(n);
+      if (this.defense) {
+        this.players.forEach((p, id) => {
+          const angle = (id * 2 * Math.PI) / n,
+            r = id % 2 && n > 12 ? 0.69 : 1;
+          Object.assign(p, {
+            id,
+            x: 1100 + r * 815 * Math.cos(angle),
+            y: 700 + r * 560 * Math.sin(angle),
+            shield: 3000,
+            input: null,
+          });
+        });
+        for (const p of this.players.slice(0, 5)) this.nearbyCrate(p);
+        this.phase = "play";
+        return;
+      }
       const cols = this.w / 950,
         rows = this.h / 800;
       this.players.forEach((p, i) => {
@@ -117,6 +146,11 @@
       this.phase = "play";
     }
     expand(n) {
+      if (this.defense) {
+        this.w = 2200;
+        this.h = 1400;
+        return;
+      }
       // Grow only at the edges. Never move existing pilots or crates on join.
       const cols = Math.max(3, Math.ceil(Math.sqrt(n * 1.4)));
       this.w = Math.max(this.w, cols * 950);
@@ -148,6 +182,7 @@
     steer(p, m) {
       if (
         this.phase !== "play" ||
+        this.defense?.remaining ||
         !p?.online ||
         !p.lives ||
         p.quiz ||
@@ -189,6 +224,7 @@
     answer(p, id, choice) {
       if (
         this.phase !== "play" ||
+        this.defense?.remaining ||
         !p?.quiz ||
         p.quiz.id !== id ||
         !Number.isInteger(choice) ||
@@ -213,12 +249,14 @@
     }
     tick() {
       if (this.phase !== "play") return;
+      if (this.defense?.hold(this)) return;
       this.time += stepMs;
       this.left -= stepMs;
       if (this.left <= 0) {
         this.phase = "ended";
         return;
       }
+      if (this.defense?.advance(this)) return;
       for (const p of this.players) {
         if (p.quiz && this.time >= p.quiz.until) {
           this.finishQuiz(p, false);
@@ -270,6 +308,7 @@
           b.y > this.h
         )
           return false;
+        if (this.defense && b.owner !== 255) return !this.defense.hit(this, b);
         for (const p of this.players) {
           if (
             !p.online ||
@@ -282,6 +321,10 @@
           const dx = p.x - b.x,
             dy = p.y - b.y;
           if (dx * dx + dy * dy > (radius + 10) ** 2) continue;
+          if (this.defense) {
+            this.ask(p, true);
+            return false;
+          }
           const scorer = this.players[b.owner];
           scorer.score += 10;
           scorer.streak++;

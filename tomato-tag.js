@@ -63,7 +63,13 @@ function register({
           !classes.some((r) => r.id === b.rosterId)
         )
           throw Error("Choose an assigned class.");
-        const match = new Match(g.questions, b.lives, b.minutes, b.controls);
+        const match = new Match(
+          g.questions,
+          b.lives,
+          b.minutes,
+          b.controls,
+          b.mode,
+        );
         if (room) for (const ws of room.clients) ws.close(4001, "New game");
         room = {
           match,
@@ -109,6 +115,7 @@ function register({
       send(ws, {
         type: "room",
         phase: s.phase,
+        defense: s.defense?.status(),
         briefingMs: room.launchAt ? Math.max(1, room.launchAt - Date.now()) : 0,
         w: s.w,
         h: s.h,
@@ -279,8 +286,10 @@ function register({
       if ((s.phase === "play" || s.phase === "paused") && ticks % 60 === 0)
         checkDevices(r, now);
       if (s.phase !== "play") continue;
+      const held = !!s.defense?.remaining;
       s.tick();
-      if (s.phase === "ended") sync(r);
+      if (s.phase === "ended" || held !== !!s.defense?.remaining) sync(r);
+      if (s.phase === "ended" || s.defense?.remaining) continue;
       else if (ticks % 2 === 0) frame(r);
     }
   }, stepMs);

@@ -544,3 +544,57 @@ test("learner throw sound plays once per volley and respects mute", async ({
     .poll(() => page.evaluate(() => arena.audio.state))
     .toBe("running");
 });
+
+test("Earth Defenders stops the whole class, resumes on the same boss and admits a late pilot", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  test.skip(info.project.name !== "windows-100", "Shared room clock");
+  test.setTimeout(165000);
+  const id = await create(page);
+  await page.goto("/tomato/?game=" + id);
+  await page.getByRole("button", { name: "Earth Defenders" }).click();
+  await page.click("#open");
+  await page.uncheck("#story");
+  const pilots = [];
+  async function join(name) {
+    const p = await browser.newPage({ baseURL });
+    pilots.push(p);
+    const auth = await p.request.post("/api/game/" + id + "/enter", {
+      data: { studentId: "FLEET-" + name, name, pin: "1234" },
+    });
+    expect(auth.ok()).toBeTruthy();
+    await p.goto("/play/" + id);
+    return p;
+  }
+  try {
+    const one = await join("Pip"),
+      two = await join("Nova");
+    await page.click("#start");
+    await expect(one.locator("#missionBar")).toContainText("First boss");
+    await expect(page.locator("#bossName")).toHaveText("Swarm Queen", {
+      timeout: 75000,
+    });
+    for (const p of [page, one, two])
+      await expect(p.locator("#arrival")).toBeVisible();
+    await page.click("#pause");
+    await expect(one.locator("#paused")).toBeVisible();
+    const late = await join("Sol");
+    await expect(late.locator("#bossName")).toHaveText("Swarm Queen");
+    const time = await one.evaluate(() => arena.frame.time);
+    await one.waitForTimeout(600);
+    expect(await one.evaluate(() => arena.frame.time)).toEqual(time);
+    await page.click("#pause");
+    for (const p of [page, one, two, late]) {
+      await expect(p.locator("#arrival")).toBeHidden({ timeout: 15000 });
+      await expect(p.locator("#missionBar")).toContainText("Swarm Queen 100%");
+      expect(await p.evaluate(() => arena.frame.defense.enemies[0].id)).toBe(0);
+    }
+    page.once("dialog", (d) => d.accept());
+    await page.click("[data-action=end]:visible");
+    await expect(page.locator("#winner")).toContainText("Mission ended");
+  } finally {
+    for (const p of pilots) await p.close();
+  }
+});

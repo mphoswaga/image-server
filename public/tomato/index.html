@@ -9,11 +9,14 @@
     <link rel="icon" href="tomato.svg" />
     <title>Tomato Tag · LessonScope</title>
     <link rel="stylesheet" href="game.css" />
+    <script defer src="defense.js"></script>
     <script defer src="engine.js"></script>
     <script defer src="wire.js"></script>
     <script defer src="arena.js"></script>
     <link rel="stylesheet" href="projector.css" />
     <script defer src="projector.js"></script>
+    <link rel="stylesheet" href="mission.css" />
+    <script defer src="mission.js"></script>
     <script defer src="client.js"></script>
   </head>
   <body>
@@ -40,6 +43,10 @@
         <form class="panel" id="settings">
           <small id="kind">LESSONSCOPE　 /　 LIVE GAME</small>
           <h2>Set up your match</h2>
+          <fieldset>
+            <legend>Game mode</legend>
+            <div id="modeSelect"></div>
+          </fieldset>
           <label>Question set</label>
           <div id="topic"></div>
           <p class="rule" id="pastCutoff" hidden>
@@ -61,11 +68,17 @@
             <legend>Match length</legend>
             <div id="minutes"></div>
           </fieldset>
-          <p class="rule">
+          <p class="rule" id="tagRules">
             <strong>⚡ Super tomato · 10 seconds</strong>A correct answer gives
             triple throws at double speed. When tagged, answer correctly to keep
             your life. A wrong answer or timeout costs one life unless lives are
             unlimited.
+          </p>
+          <p id="campaign" class="rule" hidden>
+            <strong>Earth Defenders · 16 minutes of play</strong>One fleet,
+            unlimited lives. The first boss arrives after one minute. Four more
+            arrive three minutes apart. The game freezes for each 10-second
+            entrance.
           </p>
           <button class="gold wide" id="open">Open lobby →</button>
         </form>
@@ -81,12 +94,13 @@
               <button id="copy">Copy student link</button>
             </div>
             <div id="welcome"></div>
-            <p>
+            <p id="goal">
               Earn 10 points per tag. The highest score wins when time runs out
               or one pilot remains.
             </p>
             <p class="rule">
-              <span id="flight"></span> Answer a tag question to save your life.
+              <span id="flight"></span>
+              <span id="protect">Answer a tag question to save your life.</span>
               Gold crates and timed questions give extra chances to power up. On
               a tablet, drag on the left and hold 🍅.
             </p>
@@ -131,6 +145,16 @@
       </section>
       <section hidden id="game">
         <canvas id="arena" aria-label="Tomato Tag arena"></canvas>
+        <div id="missionBar" hidden></div>
+        <div id="arrival" class="veil" hidden>
+          <div id="bossPlace"></div>
+          <div class="gate"><img id="bossArt" alt="" /></div>
+          <h1 id="bossName"></h1>
+          <p id="bossLine"></p>
+          <p id="bossStory"></p>
+          <div id="returnTime"></div>
+          <button id="hear" hidden>Play voice</button>
+        </div>
         <div id="hud">
           <div id="identity"></div>
           <b id="timer"></b>
@@ -155,7 +179,9 @@
         </div>
         <aside hidden id="standings">
           <div class="broadcast">
-            <img src="tomato.svg" alt="" /> TOMATO TAG
+            <img src="tomato.svg" alt="" /><span id="broadcastName"
+              >TOMATO TAG</span
+            >
           </div>
           <div class="strip">TOP PILOTS <span>PTS</span></div>
           <ol id="leaders"></ol>

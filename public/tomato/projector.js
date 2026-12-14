@@ -255,11 +255,12 @@ class Projector {
           ),
         );
     };
-    add(
-      "Tag accuracy",
-      (p) => (p.thrown ? p.score / (10 * p.thrown) : 0),
-      (v) => Math.round(v * 100) + "%",
-    );
+    if (!this.arena.room?.defense)
+      add(
+        "Tag accuracy",
+        (p) => (p.thrown ? p.score / (10 * p.thrown) : 0),
+        (v) => Math.round(v * 100) + "%",
+      );
     add("Most correct answers", (p) => p.correct, String);
     const ctx = this.audio;
     if (ctx?.state !== "running" || !ranked[0]?.score) return;

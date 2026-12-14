@@ -50,6 +50,7 @@
     const boxes = s.crates.filter((c) => !(c.ready > s.time));
     const buffer = new ArrayBuffer(
       8 +
+        (s.defense ? 3 + 7 * s.defense.enemies.length : 0) +
         10 * s.players.length +
         4 * boxes.length +
         9 * shots.length +
@@ -64,9 +65,21 @@
       };
     word(s.time / 50);
     word(s.left / 50);
-    byte(s.players.length);
+    byte(s.players.length | (s.defense ? 128 : 0));
     byte(boxes.length);
     word(shots.length);
+    if (s.defense) {
+      byte(s.defense.stage);
+      byte(s.defense.earth);
+      byte(s.defense.enemies.length);
+      for (const e of s.defense.enemies) {
+        byte(e.id);
+        word(e.x);
+        word(e.y);
+        byte(Math.ceil((100 * e.hp) / e.max));
+        byte((e.flash > s.time ? 1 : 0) | (e.phantom ? 2 : 0));
+      }
+    }
     for (const p of s.players) {
       word(p.x);
       word(p.y);
@@ -106,9 +119,24 @@
       };
     const time = word() * 50,
       left = word() * 50,
-      n = byte(),
+      header = byte(),
+      n = header & 127,
       m = byte(),
       k = word();
+    const defense =
+      header & 128
+        ? {
+            stage: byte(),
+            earth: byte(),
+            enemies: Array.from({ length: byte() }, () => ({
+              id: byte(),
+              x: word(),
+              y: word(),
+              health: byte(),
+              flags: byte(),
+            })),
+          }
+        : null;
     const players = Array.from({ length: n }, (_, id) => {
       const x = word(),
         y = word(),
@@ -141,7 +169,7 @@
     }));
     const ack = at + 4 <= buffer.byteLength ? word() : 0;
     const ackAt = ack ? word() * 50 : 0;
-    return { time, left, players, crates, shots, ack, ackAt };
+    return { time, left, defense, players, crates, shots, ack, ackAt };
   }
   if (typeof module === "object") module.exports = { pack, unpack, prepare };
   else root.TagWire = { pack, unpack };

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 460"><defs>
+<linearGradient id="wing" x2="0" y2="1"><stop stop-color="#cbfcff"/><stop offset=".5" stop-color="#9281ff"/><stop offset="1" stop-color="#50229f"/></linearGradient>
+<radialGradient id="body" cx=".48" cy=".2" r=".82"><stop stop-color="#ffb0e2"/><stop offset=".47" stop-color="#d455d8"/><stop offset=".88" stop-color="#6b20ad"/><stop offset="1" stop-color="#341059"/></radialGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fffac0"/><stop offset=".6" stop-color="#ffc235"/><stop offset="1" stop-color="#ef5a51"/></linearGradient></defs><path d="M265 239 Q133 90 16 114 Q32 261 209 288 Q41 295 82 396 Q207 405 265 302Z" fill="url(#wing)" stroke="#cb96ff" stroke-width="7"/>
+<path d="M192 228 Q112 152 44 146 Q109 231 192 228 M175 307 Q103 322 104 366 Q155 358 175 307" fill="#d699ff"/>
+<path d="M229 316 Q158 326 164 424 L202 376 L250 360 M219 288 Q135 257 94 293 L130 236 L224 231" stroke="#341157" stroke-width="9" fill="url(#body)"/>
+<path d="M227 162 Q198 89 134 78" stroke="#f696fa" stroke-width="12" fill="none"/><circle cx="134" cy="78" r="19" fill="#ffe08e"/><g transform="translate(600 0) scale(-1 1)"><path d="M265 239 Q133 90 16 114 Q32 261 209 288 Q41 295 82 396 Q207 405 265 302Z" fill="url(#wing)" stroke="#cb96ff" stroke-width="7"/>
+<path d="M192 228 Q112 152 44 146 Q109 231 192 228 M175 307 Q103 322 104 366 Q155 358 175 307" fill="#d699ff"/>
+<path d="M229 316 Q158 326 164 424 L202 376 L250 360 M219 288 Q135 257 94 293 L130 236 L224 231" stroke="#341157" stroke-width="9" fill="url(#body)"/>
+<path d="M227 162 Q198 89 134 78" stroke="#f696fa" stroke-width="12" fill="none"/><circle cx="134" cy="78" r="19" fill="#ffe08e"/></g><path d="M300 100 C110 100 81 362 300 381 C519 362 490 100 300 100" fill="url(#body)" stroke="#401569" stroke-width="9"/>
+<path d="M165 222 Q180 175 300 211 Q420 175 435 222 Q450 327 300 332 Q150 327 165 222" fill="#190d48" stroke="#f393fe" stroke-width="6"/>
+<path d="M202 226 L279 255 Q250 308 213 274 Q197 259 202 226 M398 226 L321 255 Q350 308 387 274 Q403 259 398 226" fill="#74ffeb"/>
+<path d="M276 300 Q300 283 324 300" fill="none" stroke="#e083fa" stroke-width="8" stroke-linecap="round"/>
+<path d="M224 142 L197 44 L259 82 L300 12 L341 82 L403 44 L376 142 Q300 115 224 142" fill="url(#sun)" stroke="#ffe9a0" stroke-width="7"/><path d="M300 65 l24 30 -24 28 -24 -28Z" fill="#ff558e" stroke="#fff2b9" stroke-width="4"/></svg>

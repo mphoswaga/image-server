@@ -80,6 +80,20 @@ class Arena {
     this.mouseDown = false;
     this.tap = this.autoTap = false;
   }
+  loadFleet() {
+    if (this.assets.fleet0) return;
+    for (let i = 0; i <= 5; i++) {
+      const image = (this.assets["fleet" + i] = new Image());
+      image.src = "fleet/" + i + ".svg";
+      image.onload = () => {
+        const tile = document.createElement("canvas");
+        tile.width = i === 5 ? 112 : 360;
+        tile.height = Math.round(tile.width * 0.77);
+        tile.getContext("2d").drawImage(image, 0, 0, tile.width, tile.height);
+        this.assets["fleet" + i] = tile;
+      };
+    }
+  }
   unlockThrows() {
     if (this.muted || this.room?.you < 0 || this.audio?.state === "running")
       return;
@@ -118,6 +132,7 @@ class Arena {
       fire = document.querySelector("#throw");
     const active = () =>
       this.room?.phase === "play" &&
+      !this.room.defense?.remaining &&
       this.room.you >= 0 &&
       !this.frame?.players[this.room.you]?.quiz;
     const effects = document.querySelector("#effects");
@@ -222,6 +237,7 @@ class Arena {
       me = f.players[this.room.you];
     this.received = performance.now();
     this.director?.update(f, old);
+    if (f.defense) Mission.update(f);
     f.players.forEach((p, j) => {
       const last = old?.players[j];
       p.from = last ? { x: last.drawX ?? last.x, y: last.drawY ?? last.y } : p;
@@ -383,7 +399,16 @@ class Arena {
         : 0;
     if (auto) {
       let best = Infinity;
-      for (const q of this.frame.players) {
+      for (const q of this.frame.defense?.enemies || this.frame.players) {
+        if (this.frame.defense) {
+          const range = Math.hypot(q.x - p.x, q.y - p.y);
+          const priority = !q.id && range < 1060 ? -1 : range;
+          if (priority < best) {
+            best = priority;
+            angle = Math.atan2(q.y - p.y, q.x - p.x);
+          }
+          continue;
+        }
         if (q.id === p.id || !q.lives || !q.online || q.quiz || q.shield)
           continue;
         const d = Math.hypot(q.x - p.x, q.y - p.y);
@@ -463,6 +488,7 @@ class Arena {
     requestAnimationFrame(this.nextPaint);
     // Network bursts can deliver several complete snapshots between paints.
     // Drop superseded snapshots, never the separate quiz or room messages.
+    if (this.room?.defense?.remaining) return;
     if (this.pendingFrame && this.room?.phase === "play") {
       this.update(this.pendingFrame);
       this.pendingFrame = null;
@@ -624,6 +650,23 @@ class Arena {
       img("crate", b.x, b.y, 54 + 3 * Math.sin(t * 0.005), -0.12);
       arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004), "#ffde7590");
     }
+    if (f.defense)
+      for (const e of f.defense.enemies) {
+        const sprite = this.assets["fleet" + (e.id ? 5 : f.defense.stage - 1)];
+        if (!sprite?.width) continue;
+        const size = e.id ? 94 : 302;
+        c.globalAlpha = e.flags & 2 ? 0.32 : 1;
+        c.drawImage(
+          sprite,
+          e.x - size / 2,
+          e.y - size * 0.385,
+          size,
+          size * 0.77,
+        );
+        c.globalAlpha = 1;
+        if (e.flags & 1) arc(e.x, e.y, size * 0.41, "#ffdf92");
+        if (!e.id) text(e.health + "%", e.x, e.y - size * 0.4, "#ffedaa", 25);
+      }
     const ageMs = Math.max(0, t - this.received);
     const fraction = Math.min(1, ageMs / 70);
     const lead = Math.min(105, ageMs);
@@ -727,8 +770,9 @@ class Arena {
       const age = b.at != null ? t - b.at : Math.min(110, t - this.received);
       const dx = (b.dx ??= Math.cos(b.angle)),
         dy = (b.dy ??= Math.sin(b.angle));
-      const x = b.x + dx * age * 0.66,
-        y = b.y + dy * age * 0.66;
+      const travel = age * (b.owner === 255 ? 0.32 : 0.66);
+      const x = b.x + dx * travel,
+        y = b.y + dy * travel;
       if (
         x < 0 ||
         y < 0 ||
@@ -738,6 +782,14 @@ class Arena {
         Math.abs(y - cy) > H / scale / 2 + 50
       )
         continue;
+      if (b.owner === 255) {
+        c.fillStyle = "#af45ff";
+        c.beginPath();
+        c.arc(x, y, 13, 0, Math.PI * 2);
+        c.fill();
+        arc(x, y, 13, "#ffdeff");
+        continue;
+      }
       if (trails || b.owner === you) {
         c.strokeStyle = b.owner === you ? "#71ffe9bb" : "#ff947665";
         c.lineWidth = 4;
@@ -757,8 +809,17 @@ class Arena {
       // Single edge marker for the closest offscreen pilot within throwing range.
       let nearest = 1040,
         bearing = null;
-      for (const q of f.players) {
-        if (!q.online || !q.lives || q.quiz || q.id === you || q === focus)
+      for (const q of f.defense?.enemies || f.players) {
+        if (f.defense) {
+          if (q.id) continue;
+          nearest = Infinity;
+        } else if (
+          !q.online ||
+          !q.lives ||
+          q.quiz ||
+          q.id === you ||
+          q === focus
+        )
           continue;
         const x = (q.x - cx) * scale,
           y = (q.y - cy) * scale;
@@ -804,6 +865,11 @@ class Arena {
         (Math.min(w, cx + W / 2 / scale) - l) * unit,
         (Math.min(h, cy + H / 2 / scale) - top) * unit,
       );
+      for (const e of f.defense?.enemies || []) {
+        c.fillStyle = e.id ? "#ca8bff" : "#ff5789";
+        const r = e.id ? 2 : 6;
+        c.fillRect(e.x * unit - r, e.y * unit - r, r * 2, r * 2);
+      }
       for (const q of [...f.crates, ...f.players]) {
         if (q.id != null && (!q.lives || !q.online)) continue;
         c.fillStyle =
