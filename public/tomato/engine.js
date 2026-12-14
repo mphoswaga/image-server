@@ -69,6 +69,8 @@
           y: 0,
           lives: this.lives || -1,
           score: 0,
+          thrown: 0,
+          streak: 0,
           shield: 0,
           boost: 0,
           cool: 0,
@@ -193,6 +195,7 @@
           if (input.fire && p.cool <= this.time) {
             const boost = p.boost > this.time;
             p.cool = this.time + (boost ? 250 : 500);
+            p.thrown += boost ? 3 : 1;
             for (const b of volley(p, input.angle, boost))
               this.shots.push({
                 ...b,
@@ -233,7 +236,11 @@
           const dx = p.x - b.x,
             dy = p.y - b.y;
           if (dx * dx + dy * dy > (radius + 13) ** 2) continue;
-          this.players[b.owner].score += 10;
+          const scorer = this.players[b.owner];
+          scorer.score += 10;
+          scorer.streak++;
+          p.streak = 0;
+          this.onTag?.({ from: b.owner, to: p.id, streak: scorer.streak });
           if (p.lives > 0) p.lives--;
           p.shield = this.time + 3000;
           if (!p.lives) p.input = null;

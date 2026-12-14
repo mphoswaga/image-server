@@ -45,6 +45,7 @@ class Arena {
     requestAnimationFrame((t) => this.paint(t));
   }
   reset() {
+    this.camera = null;
     this.frame = null;
     this.predicted = null;
     this.lookX = this.lookY = this.dx = this.dy = 0;
@@ -136,6 +137,7 @@ class Arena {
       old = this.frame,
       me = f.players[this.room.you];
     this.received = performance.now();
+    this.director?.update(f, old);
     f.players.forEach((p, j) => {
       const last = old?.players[j];
       p.from = last ? { x: last.drawX ?? last.x, y: last.drawY ?? last.y } : p;
@@ -253,7 +255,7 @@ class Arena {
     const { w, h, you, players } = this.room,
       f = this.frame,
       c = this.ctx,
-      W = innerWidth,
+      W = this.director ? this.canvas.clientWidth : innerWidth,
       H = innerHeight;
     if (this.canvas.width !== W || this.canvas.height !== H) {
       this.canvas.width = W;
@@ -262,7 +264,9 @@ class Arena {
     const me = f.players[you];
     const focus = me?.lives ? this.predicted : f.players[this.follow];
     const scale = focus
-      ? Math.min(1.05, Math.max(W / 1780, H / 1430, 0.54))
+      ? this.director
+        ? Math.min(1.35, Math.max(0.55, W / 1150, H / 930))
+        : Math.min(1.05, Math.max(W / 1780, H / 1430, 0.54))
       : Math.min((W - 12) / w, (H - 160) / h);
     const cam = (n, size, span) =>
       size <= span
@@ -280,12 +284,17 @@ class Arena {
       ease *
       ((this.quiet ? 0 : this.dy * Math.min(145, (H * 0.1) / scale)) -
         this.lookY);
-    const cx = cam((focus?.x ?? w / 2) + this.lookX, w, W / scale);
-    const cy = cam(
+    let cx = cam((focus?.x ?? w / 2) + this.lookX, w, W / scale);
+    let cy = cam(
       (focus?.y ?? h / 2) + this.lookY,
       h,
       Math.max(100, H - 160) / scale,
     );
+    if (this.director && focus && this.camera?.scale === scale && !this.quiet) {
+      const blend = 1 - Math.exp(-dt * 7);
+      cx = this.camera.cx + (cx - this.camera.cx) * blend;
+      cy = this.camera.cy + (cy - this.camera.cy) * blend;
+    }
     this.camera = { cx, cy, scale };
 
     this.sx = W / 2 + ((focus?.x || cx) - cx) * scale;
@@ -370,7 +379,7 @@ class Arena {
         c.lineTo(x - this.dx * 64, y - this.dy * 64);
         c.stroke();
       }
-      if (mine || p.boost)
+      if (mine || p.boost || (this.director && p === focus))
         img(
           p.boost ? "boost" : "glow",
           x,
@@ -378,7 +387,7 @@ class Arena {
           rich ? 142 + 7 * Math.sin(t * 0.005) : 142,
         );
       if (p.shield || p.quiz) arc(x, y, 46, p.quiz ? "#ffea80" : "#8cf1ff");
-      if (mine || p.boost) {
+      if (mine || p.boost || (this.director && p === focus)) {
         c.setLineDash([8, 5]);
         arc(x, y, 39, p.boost ? "#ffd351" : "#68ffce");
         c.setLineDash([]);
@@ -387,7 +396,11 @@ class Arena {
         "pilot" + (p.id % 6),
         x,
         y,
-        focus ? 70 : 94,
+        focus
+          ? 70
+          : this.director
+            ? Math.min(170, Math.max(94, 32 / scale))
+            : 94,
         0.07 * Math.sin(t * 0.004 + p.id),
       );
       const name = players[p.id]?.name || "";
@@ -395,10 +408,22 @@ class Arena {
         (p.quiz ? "?  " : "") +
           (mine ? "▼ YOU" : name.length > 16 ? name.slice(-16) : name),
         x,
-        y - (focus ? 54 : 64),
+        y - (focus ? 54 : this.director ? Math.max(64, 19 / scale) : 64),
         mine ? "#8dffdc" : "#fff",
-        focus ? Math.max(17, 13 / scale) : Math.min(32, 11 / scale),
+        focus
+          ? Math.max(17, 13 / scale)
+          : this.director
+            ? Math.min(110, 13 / scale)
+            : Math.min(32, 11 / scale),
       );
+      if (this.director && focus)
+        text(
+          p.score + " pts   " + (p.lives < 0 ? "∞" : "♥".repeat(p.lives)),
+          x,
+          y + 57,
+          "#ffdb99",
+          Math.max(15, 12 / scale),
+        );
     }
     this.ghosts = this.ghosts.filter((b) => t - b.at < 185);
     for (const b of [...f.shots, ...this.ghosts]) {

@@ -12,6 +12,8 @@
     <script defer src="engine.js"></script>
     <script defer src="wire.js"></script>
     <script defer src="arena.js"></script>
+    <link rel="stylesheet" href="projector.css" />
+    <script defer src="projector.js"></script>
     <script defer src="client.js"></script>
   </head>
   <body>
@@ -132,11 +134,28 @@
             <img src="tomato.svg" alt="" />
           </button>
         </div>
+        <aside hidden id="standings">
+          <div class="broadcast">
+            <img src="tomato.svg" alt="" /> TOMATO TAG
+          </div>
+          <div class="strip">TOP PILOTS <span>PTS</span></div>
+          <ol id="leaders"></ol>
+          <div class="strip">FLIGHT LOG</div>
+          <div id="events" aria-live="polite"></div>
+        </aside>
         <div id="admin" hidden>
+          <button id="present" hidden>⛶ Present to class</button>
           <select id="follow" aria-label="Watch a pilot"></select
           ><button data-action="pause" id="pause">Pause</button
           ><button data-action="end">Finish</button>
         </div>
+        <dialog id="finishDialog" class="panel">
+          <form method="dialog">
+            <h2>Finish for everyone?</h2>
+            <button value="continue" autofocus>Keep playing</button>
+            <button class="gold" value="finish">Show results</button>
+          </form>
+        </dialog>
         <div id="question" class="veil" hidden>
           <div class="panel">
             <img class="crate" src="crate.svg" alt="" /><small
@@ -152,9 +171,12 @@
       </section>
       <section id="results" hidden>
         <small>FINAL SCORES</small>
+        <div id="countIn" aria-hidden="true"><b>3</b><b>2</b><b>1</b></div>
         <h1 id="winner"></h1>
         <div id="podium"></div>
+        <div id="awards" hidden></div>
         <div id="finishActions" hidden>
+          <button id="leave" hidden>Exit presentation</button>
           <button id="again" class="gold">Play again</button>
           <a href="/">My lessons</a>
         </div>

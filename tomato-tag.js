@@ -76,6 +76,11 @@ function register({
           deadline: Date.parse(g.cutoffAt),
           next: 0,
         };
+        match.onTag = (event) => {
+          for (const ws of room.clients)
+            if (!ws.p && ws.bufferedAmount < 8192)
+              send(ws, { type: "tag", ...event });
+        };
         rooms.set(g.id, room);
       }
       if (!room || (b.action === "setup" && room.match.phase === "ended"))
@@ -98,6 +103,7 @@ function register({
       score: p.score,
       asked: p.asked,
       correct: p.correct,
+      thrown: p.thrown,
       lives: p.lives,
     }));
     for (const ws of room.clients) {

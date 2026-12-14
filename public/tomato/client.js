@@ -11,6 +11,9 @@ let socket,
   toastTimer,
   closed = false;
 const arena = new Arena(send);
+const watch = demo && params.get("watch") === "1";
+const director = new Projector(arena);
+
 const settings = { lives: 4, minutes: 5 };
 function el(tag, text) {
   let n = document.createElement(tag);
@@ -59,8 +62,10 @@ function setup(m) {
     ...m.classes.map((c) => new Option(c.name, c.id)),
   );
   if (demo) {
-    $("stage").textContent = "Solo practice";
-    $("kind").textContent = "PRACTICE WITH FIVE COMPUTER PILOTS";
+    $("stage").textContent = watch ? "Teacher preview" : "Solo practice";
+    $("kind").textContent = watch
+      ? "WATCH SIX COMPUTER PILOTS"
+      : "PRACTICE WITH FIVE COMPUTER PILOTS";
   }
   $("open").disabled = false;
 }
@@ -135,6 +140,7 @@ $("skip").onclick = () => send({ type: "start" });
 for (const b of document.querySelectorAll("[data-action]"))
   b.onclick = () => {
     const type = b.dataset.action;
+    if (type === "start" && (!demo || watch)) director.unlock();
     if (type === "start" && $("story").checked) {
       score.currentTime = 0;
       playAudio();
@@ -142,11 +148,25 @@ for (const b of document.querySelectorAll("[data-action]"))
       else send({ type: "brief" });
       return;
     }
+    if (type === "end" && director.presenting) {
+      const dialog = $("finishDialog");
+      dialog.returnValue = "";
+      dialog.onclose = () => {
+        if (
+          dialog.returnValue === "finish" &&
+          ["play", "paused"].includes(arena.room?.phase)
+        )
+          send({ type });
+      };
+      dialog.showModal();
+      return;
+    }
     if (type !== "end" || confirm("End this session for everyone?"))
       send({ type });
   };
-$("follow").onchange = () => (arena.follow = Number($("follow").value));
+
 $("again").onclick = () => {
+  if (director.presenting) director.toggle();
   clearInterval(loop);
   socket?.close();
   socket = null;
@@ -187,7 +207,7 @@ function room(m) {
       " · " +
       m.minutes +
       " minutes";
-    $("share").hidden = !host;
+    $("share").hidden = !host || demo;
     $("code").textContent = m.code || "Join by link";
     $("welcome").replaceChildren(
       ...(host
@@ -211,6 +231,11 @@ function room(m) {
     return;
   }
   show("game");
+  $("game").classList.toggle("projector", host);
+  $("standings").hidden = $("present").hidden = !host;
+  arena.director = host ? director : null;
+  if (host) director.setup(m, fresh);
+
   $("admin").hidden = !host && !demo;
   $("follow").hidden = !host;
   $("paused").hidden = m.phase !== "paused";
@@ -225,19 +250,18 @@ function room(m) {
     $("identity").textContent = "Class view";
     $("points").textContent =
       m.players.filter((p) => p.online && p.lives).length + " flying";
-    $("follow").replaceChildren(
-      new Option("Whole arena", "-1"),
-      ...m.players.map((p, i) => new Option(p.name, i)),
-    );
-    $("follow").value = String(arena.follow);
   }
 }
 function results(m) {
+  $("finishDialog").close();
   show("results");
   const ranked = m.players
     .map((p, i) => ({ ...p, i }))
     .sort((a, b) => b.score - a.score);
   const best = ranked[0]?.score;
+  $("results").classList.toggle("ceremony", m.you < 0 && !!best);
+  $("awards").hidden = true;
+  if (m.you < 0 && m.w) director.celebrate(ranked);
   $("winner").textContent =
     !m.w || !best
       ? "Flight complete"
@@ -259,18 +283,25 @@ function results(m) {
   if (m.w && best)
     for (const i of [1, 0, 2]) {
       const p = ranked[i];
-      if (!p) continue;
+      if (!p || ranked[i - 1]?.score === p.score) continue;
+      const group = ranked.filter((r) => r.score === p.score);
       const d = el("article", ""),
         base = el("div", "");
+      d.dataset.rank = i + 1;
+      if (group.length > 1) d.className = "shared";
+      const fleet = el("span", "");
+      fleet.className = "fleet";
+      fleet.append(...group.map((r) => pilot(r.i)));
       base.append(
-        el("h3", p.name),
-        `#${1 + ranked.findIndex((r) => r.score === p.score)} · ${p.score} pts`,
+        el("h3", group.map((r) => r.name).join(" · ")),
+        "#" + (i + 1) + " · " + p.score + " pts",
       );
-      d.append(pilot(p.i), base);
+      d.append(fleet, base);
       $("podium").append(d);
     }
 }
 function message(m) {
+  if (m.type === "tag") return director.tag(m);
   if (m.type === "room") {
     attempt = 0;
     status();
@@ -408,7 +439,7 @@ const bank = [
 });
 function practiceRoom() {
   const { w, h, players, lives, minutes, phase } = local;
-  room({ w, h, players, lives, minutes, phase, you: 0 });
+  room({ w, h, players, lives, minutes, phase, you: watch ? -1 : 0 });
 }
 function practice(m) {
   const p = local.players[0];
@@ -426,7 +457,7 @@ function practice(m) {
 }
 function simulate() {
   if (local.phase !== "play") return;
-  for (const p of local.players.slice(1)) {
+  for (const p of local.players.slice(watch ? 0 : 1)) {
     if (!p.lives) continue;
     if (p.quiz) {
       if (p.quiz.until - local.time < 22000) local.answer(p, p.quiz.id, 0);
@@ -454,7 +485,7 @@ function simulate() {
     clearInterval(loop);
     return practiceRoom();
   }
-  const q = local.players[0].quiz;
+  const q = watch ? null : local.players[0].quiz;
   if (lastQuiz !== q) {
     lastQuiz = q;
     message({ type: "quiz", id: q?.id, until: q?.until, ...q?.q });
@@ -466,9 +497,10 @@ function startPractice(action) {
   if (action === "setup")
     return setup({ title: "ICT practice", count: bank.length, classes: [] });
   local = new Tomato.Match(bank, settings.lives, settings.minutes);
-  ["You", "Kiwi", "Nova", "Pip", "Mango", "Bean"].forEach((name, i) =>
-    local.join(i, name),
+  [watch ? "Luna" : "You", "Kiwi", "Nova", "Pip", "Mango", "Bean"].forEach(
+    (name, i) => local.join(i, name),
   );
+  if (watch) local.onTag = (event) => director.tag(event);
   lastQuiz = null;
   practiceRoom();
 }

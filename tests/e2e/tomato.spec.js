@@ -76,7 +76,14 @@ test("class lobby, pilot controls, pause, reconnect and finish", async ({
     await expect(page.locator("#caption")).toContainText("Captain Sol");
     await page.click("#skip");
     await expect(p.locator("#identity")).toContainText("Mia");
+    await expect(p.locator("#present")).toBeHidden();
+    await expect(page.locator("#leaders li")).toHaveCount(2);
     await page.selectOption("#follow", "0");
+    await expect.poll(() => page.evaluate(() => arena.follow)).toBe(0);
+    await p.keyboard.down("Space");
+    await expect(page.locator("#events")).toContainText("Mia tagged Sam");
+    await p.keyboard.up("Space");
+    await expect(p.locator("#events")).toBeEmpty();
     await page.click("#pause");
     await expect(p.locator("#paused")).toBeVisible();
     await p.reload();
@@ -222,4 +229,33 @@ test("only the selected class joins from shared content", async ({
       await p.close();
     }
   }
+});
+test("projector switches views, wakes and stays in presentation for results", async ({
+  page,
+}, info) => {
+  await page.goto("/tomato/?demo=1&watch=1");
+  await page.click("#open");
+  await page.uncheck("#story");
+  await page.click("#start");
+  await page.click("#present");
+  if (info.project.name === "windows-100")
+    await expect
+      .poll(() => page.evaluate(() => !!document.fullscreenElement))
+      .toBe(true);
+  await expect(page.locator("#identity")).toHaveText("Cinematic Auto");
+  await expect(page.locator("#leaders li")).toHaveCount(5);
+  await expect(page.locator("#game")).toHaveClass(/idle/);
+  await page.mouse.move(18, 30);
+  await expect(page.locator("#game")).not.toHaveClass(/idle/);
+  await page.selectOption("#follow", "-1");
+  await expect(page.locator("#identity")).toHaveText("Galaxy View");
+  await page.selectOption("#follow", "1");
+  await expect(page.locator("#identity")).toHaveText("Kiwi");
+  await expect(page.locator("#events")).toContainText("tagged");
+  await page.click("[data-action=end]:visible");
+  await page.click("#finishDialog .gold");
+  await expect(page.locator("#awards")).toContainText("Tag accuracy");
+  await expect(page.locator("#leave")).toBeVisible();
+  await page.click("#leave");
+  await expect(page.locator("#leave")).toBeHidden();
 });
