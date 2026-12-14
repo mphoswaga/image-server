@@ -1,7 +1,7 @@
 const { WebSocketServer } = require("ws");
 const { randomUUID } = require("node:crypto");
 const { Match, stepMs } = require("./public/tomato/engine");
-const { pack } = require("./public/tomato/wire");
+const { prepare } = require("./public/tomato/wire");
 function register({
   app,
   games,
@@ -121,12 +121,32 @@ function register({
       });
     }
   }
+  // Only the teacher receives these short-lived readings. Never store them on a game.
+  function checkDevices(room, now) {
+    const rows = room.match.players.map(() => null);
+    for (const ws of room.clients) {
+      if (!ws.p || ws.readyState !== 1) continue;
+      if (ws.sample && now - ws.sample.at < 7500) rows[ws.p.id] = ws.sample;
+      else if (ws.firstProbe && now - ws.firstProbe > 7500)
+        rows[ws.p.id] = { stale: true };
+      if (ws.bufferedAmount > 2048) continue;
+      ws.firstProbe ||= now;
+      ws.probe = now;
+      send(ws, { type: "probe", stamp: now });
+    }
+    for (const ws of room.clients)
+      if (!ws.p && ws.bufferedAmount < 4096)
+        send(ws, { type: "devices", rows });
+  }
   function frame(room) {
     const s = room.match;
-    let full;
+    const snapshot = prepare(s);
     for (const ws of room.clients) {
       if (ws.readyState !== 1 || ws.bufferedAmount > 8192) continue;
       const quiz = ws.p?.quiz;
+      // A covered arena only needs the countdown and a slower background.
+      // Always send question changes and answers immediately.
+      if (quiz && ws.quiz === quiz.id && ticks % 4 !== 0) continue;
       if (ws.quiz !== quiz?.id) {
         ws.quiz = quiz?.id;
         send(
@@ -143,7 +163,7 @@ function register({
             : { type: "quiz" },
         );
       }
-      ws.send(ws.p?.lives ? pack(s, ws.p) : (full ??= pack(s)));
+      ws.send(snapshot(ws.p));
     }
   }
   function connect(ws, { room, student, teacher }) {
@@ -189,6 +209,20 @@ function register({
       try {
         const m = JSON.parse(raw);
         if (!teacher) {
+          if (m.type === "reading" && ws.probe && m.stamp === ws.probe) {
+            ws.sample = {
+              at: now,
+              ms: Math.max(0, now - ws.probe),
+              fps:
+                Number.isInteger(m.fps) && m.fps >= 0 && m.fps <= 500
+                  ? m.fps
+                  : null,
+              reduced: m.reduced === true,
+              hidden: m.hidden === true,
+            };
+            ws.probe = 0;
+            return;
+          }
           if (m.type === "move") s.steer(ws.p, m);
           if (m.type === "answer") {
             const ok = s.answer(ws.p, m.id, m.choice);
@@ -242,6 +276,8 @@ function register({
         if (s.players.filter((p) => p.online).length >= 2) s.start();
         sync(r);
       }
+      if ((s.phase === "play" || s.phase === "paused") && ticks % 60 === 0)
+        checkDevices(r, now);
       if (s.phase !== "play") continue;
       s.tick();
       if (s.phase === "ended") sync(r);

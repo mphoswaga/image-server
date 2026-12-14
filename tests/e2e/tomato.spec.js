@@ -141,7 +141,7 @@ test("local practice and protected crate quiz", async ({ page }) => {
     .click();
   await expect(page.locator("#power")).toBeVisible();
 });
-test("25 simultaneous student connections receive live frames", async ({
+test("30 simultaneous student connections receive live frames", async ({
   page,
   baseURL,
   playwright,
@@ -159,7 +159,7 @@ test("25 simultaneous student connections receive live frames", async ({
   await expect(page.locator("#lobby")).toBeVisible();
   const peers = [];
   try {
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 30; i++) {
       const ctx = await playwright.request.newContext({ baseURL });
       const auth = await ctx.post("/api/game/" + id + "/enter", {
         data: { studentId: "TAG-CLASS-" + i, name: "Pilot " + i, pin: "1234" },
@@ -181,28 +181,45 @@ test("25 simultaneous student connections receive live frames", async ({
         if (!binary) {
           const message = JSON.parse(data);
           if (message.type === "room") peer.controls = message.controls;
+          if (message.type === "probe")
+            ws.send(
+              JSON.stringify({
+                type: "reading",
+                stamp: message.stamp,
+                fps: 60,
+              }),
+            );
           return;
         }
         const snap = unpack(
           data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
         );
-        if (snap.players.length === 25) peer.frames++;
+        if (snap.players.length === 30) peer.frames++;
         ws.send(
           JSON.stringify({ type: "move", x: 1, y: 0, angle: i, fire: true }),
         );
       });
     }
-    await expect(page.locator("#ready")).toContainText("25 ready");
+    await expect(page.locator("#ready")).toContainText("30 ready");
     await page.uncheck("#story");
     await page.click("#start");
     await expect
       .poll(() => Math.min(...peers.map((p) => p.frames)))
       .toBeGreaterThanOrEqual(20);
     expect(peers.every((p) => p.controls === "mouse")).toBe(true);
-    await expect(page.locator("#points")).toContainText("25 answering");
+    await expect(page.locator("#points")).toContainText("30 answering");
+    await page.click("#devices");
+    await expect(page.locator("#deviceRows tr")).toHaveCount(30);
+    await expect(
+      page.locator("#deviceRows tr").filter({ hasText: "Answering" }),
+    ).toHaveCount(30);
+    await expect(
+      page.locator("#deviceRows tr").first().locator("td").nth(2),
+    ).toContainText("ms");
+    await page.locator("#health button").click();
     page.once("dialog", (d) => d.accept());
     await page.click("[data-action=end]:visible");
-    await expect(page.locator("#scores li")).toHaveCount(25);
+    await expect(page.locator("#scores li")).toHaveCount(30);
   } finally {
     for (const peer of peers) peer.ws.close();
   }
@@ -390,6 +407,34 @@ test("late joins, immediate flight and taps with 320 ms round trip, timed questi
       .click();
     await expect(first.locator("#power")).toBeVisible();
     await expect(late.locator("#question")).toBeVisible({ timeout: 12000 });
+    await expect(late.locator("#devices")).toBeHidden();
+    await page.click("#devices");
+    const row = page.locator("#deviceRows tr").filter({ hasText: "Amber" });
+    await expect(row).toContainText("High delay");
+    await expect(row).toContainText("Answering");
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    const previous = await late.evaluate(() => [
+      arena.room.you,
+      arena.until,
+      document.querySelector("#prompt").textContent,
+    ]);
+    await late.evaluate(() => {
+      window.disconnected = socket;
+      socket.close();
+    });
+    await late.waitForFunction(
+      () =>
+        socket !== window.disconnected &&
+        arena.frame &&
+        !document.querySelector("#question").hidden,
+    );
+    expect(
+      await late.evaluate(() => [
+        arena.room.you,
+        arena.until,
+        document.querySelector("#prompt").textContent,
+      ]),
+    ).toEqual(previous);
   } finally {
     for (const p of clients) await p.close();
   }
@@ -422,4 +467,35 @@ test("mouse only flies without keys, throws and stops at the ship", async ({
   const now = await page.evaluate(() => ({ x: arena.sx, y: arena.sy }));
   await page.mouse.move(now.x, now.y);
   await page.waitForFunction(() => !arena.dx && !arena.dy);
+});
+
+test("automatic Lite mode and recovery keep input active", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "windows-100", "Simulated slow frames");
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (fn) => setTimeout(() => raf(fn), 55);
+  });
+  await page.goto("/tomato/?demo=1");
+  await page.click("#open");
+  await page.uncheck("#story");
+  await page.click("#start");
+  await page.waitForFunction(
+    () => arena.reduced && arena.canvas.width < innerWidth,
+  );
+  await page.keyboard.down("Space");
+  await page.waitForFunction(() => local.players[0].thrown > 0);
+  await page.keyboard.up("Space");
+  expect(
+    await page.evaluate(() => {
+      const timer = Object.create(Arena.prototype);
+      Object.assign(timer, { reduced: true, smoothSamples: 0 });
+      for (let t = 16; t < 16000; t += 16) {
+        timer.sample(t);
+        timer.lastPaint = t;
+      }
+      return timer.reduced;
+    }),
+  ).toBe(false);
 });

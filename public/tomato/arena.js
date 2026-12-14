@@ -4,6 +4,8 @@ class Arena {
     this.canvas = document.querySelector("canvas");
     this.ctx = this.canvas.getContext("2d");
     this.assets = {};
+    this.labels = new Map();
+    this.nextPaint = (t) => this.paint(t);
     this.quiet = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Bake the glow once rather than applying a blur to each ship every frame.
     for (const [name, color] of [
@@ -42,11 +44,15 @@ class Arena {
     }
     this.reset();
     this.bind();
-    requestAnimationFrame((t) => this.paint(t));
+    requestAnimationFrame(this.nextPaint);
   }
   reset() {
     this.camera = null;
-    this.frame = null;
+    this.labels.clear();
+    this.sampleStart = this.lastPaint = this.sampleFrames = this.sampleSlow = 0;
+    this.fps = null;
+    this.smoothSamples = 0;
+    this.frame = this.pendingFrame = null;
     this.predicted = null;
     this.lookX = this.lookY = this.dx = this.dy = 0;
     this.cost = 16;
@@ -59,7 +65,7 @@ class Arena {
     this.bursts = [];
     this.wasMoving = false;
     this.delay = 0;
-    this.slowFrames = 0;
+
     this.reduced = false;
     this.lastSend = 0;
     this.fireAt = 0;
@@ -247,11 +253,14 @@ class Arena {
     if (sec !== Math.ceil(old?.left / 1000))
       document.querySelector("#timer").textContent =
         Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
-    if (me?.quiz)
-      document.querySelector("#shield").textContent =
+    if (me?.quiz) {
+      const label =
         "Shield on · " +
         Math.ceil(Math.max(0, (this.until || 0) - f.time) / 1000) +
         "s";
+      const shield = document.querySelector("#shield");
+      if (shield.textContent !== label) shield.textContent = label;
+    }
     this.frame = f;
   }
   reconcile(p, f) {
@@ -369,9 +378,46 @@ class Arena {
     this.correctY *= 1 - blend;
     Tomato.move(me, x, y, dt, this.room.w, this.room.h);
   }
+  sample(t) {
+    const gap = t - this.lastPaint;
+    if (!this.sampleStart || gap > 1000) {
+      this.sampleStart = t;
+      this.sampleFrames = this.sampleSlow = 0;
+      this.fps = null;
+      return;
+    }
+    this.sampleFrames++;
+    if (gap > 48) this.sampleSlow++;
+    const elapsed = t - this.sampleStart;
+    if (elapsed < 1200) return;
+    this.fps = Math.round((this.sampleFrames * 1000) / elapsed);
+    // React to repeated stalls, then wait for sustained recovery before upgrading.
+    if (this.fps < 35 || this.sampleSlow * 8 > this.sampleFrames) {
+      this.reduced = true;
+      this.smoothSamples = 0;
+    } else if (this.reduced) {
+      this.smoothSamples = this.fps >= 54 ? this.smoothSamples + 1 : 0;
+      if (this.smoothSamples >= 12) this.reduced = false;
+    }
+    this.sampleStart = t;
+    this.sampleFrames = this.sampleSlow = 0;
+  }
   paint(t) {
-    requestAnimationFrame((n) => this.paint(n));
+    requestAnimationFrame(this.nextPaint);
+    // Network bursts can deliver several complete snapshots between paints.
+    // Drop superseded snapshots, never the separate quiz or room messages.
+    if (this.pendingFrame && this.room?.phase === "play") {
+      this.update(this.pendingFrame);
+      this.pendingFrame = null;
+    }
     if (!this.frame || this.room?.phase !== "play") return;
+    const answering = this.frame.players[this.room.you]?.quiz;
+    if (answering) {
+      // The quiz and shield countdown are DOM elements. Slow only the covered canvas.
+      this.fps = null;
+      this.sampleStart = 0;
+      if (t - this.lastPaint < 125) return;
+    } else this.sample(t);
     const dt = Math.min(0.05, (t - (this.lastPaint || t)) / 1000);
     this.lastPaint = t;
     const { w, h, you, players } = this.room,
@@ -381,11 +427,10 @@ class Arena {
       H = innerHeight;
     // Keep CSS positions and input coordinates intact on high resolution boards.
     // Reduce the backing canvas only after sustained slow rendering.
-    this.slowFrames = this.cost > 28 ? this.slowFrames + 1 : 0;
-    if (this.slowFrames > 45) this.reduced = true;
+
     const density = Math.min(
       1,
-      Math.sqrt((this.reduced ? 950000 : 2100000) / Math.max(1, W * H)),
+      Math.sqrt((this.reduced ? 620000 : 2100000) / Math.max(1, W * H)),
     );
     const width = Math.ceil(W * density),
       height = Math.ceil(H * density);
@@ -408,7 +453,7 @@ class Arena {
         ? size / 2
         : Math.max(span / 2, Math.min(size - span / 2, n));
     this.cost += 0.04 * (dt * 1000 - this.cost);
-    const rich = !this.quiet && this.cost < 32 && !!focus;
+    const rich = !this.reduced && !this.quiet && this.cost < 32 && !!focus;
     if (!me?.lives || me.quiz || t - this.received > 900) this.dx = this.dy = 0;
     const ease = 1 - Math.exp(-dt * 5);
     const centered = this.quiet || (me && this.room.controls === "mouse");
@@ -448,6 +493,10 @@ class Arena {
         return;
       const im = this.assets[key];
       if (!im.width) return;
+      if (!angle || this.reduced || this.quiet) {
+        c.drawImage(im, x - size / 2, y - size / 2, size, size);
+        return;
+      }
       c.save();
       c.translate(x, y);
       c.rotate(angle);
@@ -466,9 +515,10 @@ class Arena {
     c.lineWidth = 6;
     c.strokeRect(3, 3, w - 6, h - 6);
     c.globalAlpha = 0.25;
-    for (let x = 340; x < w; x += 720)
-      for (let y = 330; y < h; y += 650)
-        img("planet", x, y, 190, Math.sin(x * y));
+    if (!this.reduced)
+      for (let x = 340; x < w; x += 720)
+        for (let y = 330; y < h; y += 650)
+          img("planet", x, y, 190, Math.sin(x * y));
     c.globalAlpha = 1;
     const arc = (x, y, r, color) => {
       c.strokeStyle = color;
@@ -478,13 +528,35 @@ class Arena {
       c.stroke();
     };
     const text = (s, x, y, color, size = 17) => {
-      c.font = "bold " + size + "px system-ui";
-      c.lineWidth = 5;
-      c.strokeStyle = "#16153f";
-      c.textAlign = "center";
-      c.strokeText(s, x, y);
-      c.fillStyle = color;
-      c.fillText(s, x, y);
+      // Rasterise each distinct name once. Bound the cache for changing scores.
+      const px = Math.max(9, Math.round(size * scale * density));
+      const key = px + color + s;
+      let tile = this.labels.get(key);
+      if (!tile) {
+        if (this.labels.size >= 192)
+          this.labels.delete(this.labels.keys().next().value);
+        tile = document.createElement("canvas");
+        const ctx = tile.getContext("2d"),
+          font = "bold " + px + "px system-ui";
+        ctx.font = font;
+        tile.width = Math.ceil(ctx.measureText(s).width) + 12;
+        tile.height = px * 2 + 10;
+        ctx.font = font;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#16153f";
+        ctx.fillStyle = color;
+        ctx.strokeText(s, 6, px + 5);
+        ctx.fillText(s, 6, px + 5);
+        this.labels.set(key, tile);
+      }
+      const unit = 1 / (scale * density);
+      c.drawImage(
+        tile,
+        x - (tile.width * unit) / 2,
+        y - (tile.height * unit) / 2,
+        tile.width * unit,
+        tile.height * unit,
+      );
     };
     for (const b of f.crates) {
       if (
@@ -575,14 +647,18 @@ class Arena {
         );
     }
     // Retain IDs past visual expiry so a late snapshot cannot resurrect a throw.
-    this.ghosts = this.ghosts.filter((b) => t - b.at < 3000);
+    if (this.ghosts.length)
+      this.ghosts = this.ghosts.filter((b) => t - b.at < 3000);
+    const trails = !this.reduced && f.shots.length <= (focus ? 120 : 60);
     for (let i = 0; i < f.shots.length + this.ghosts.length; i++) {
       const b =
         i < f.shots.length ? f.shots[i] : this.ghosts[i - f.shots.length];
       if (b.local || (b.at != null && t - b.at >= 1500)) continue;
       const age = b.at != null ? t - b.at : Math.min(110, t - this.received);
-      const x = b.x + Math.cos(b.angle) * age * 0.66,
-        y = b.y + Math.sin(b.angle) * age * 0.66;
+      const dx = (b.dx ??= Math.cos(b.angle)),
+        dy = (b.dy ??= Math.sin(b.angle));
+      const x = b.x + dx * age * 0.66,
+        y = b.y + dy * age * 0.66;
       if (
         x < 0 ||
         y < 0 ||
@@ -592,15 +668,18 @@ class Arena {
         Math.abs(y - cy) > H / scale / 2 + 50
       )
         continue;
-      c.strokeStyle = b.owner === you ? "#71ffe9bb" : "#ff947665";
-      c.lineWidth = 4;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x - 24 * Math.cos(b.angle), y - 24 * Math.sin(b.angle));
-      c.stroke();
-      img("tomato", x, y, 26, b.angle + t * 0.007);
+      if (trails || b.owner === you) {
+        c.strokeStyle = b.owner === you ? "#71ffe9bb" : "#ff947665";
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x - 24 * dx, y - 24 * dy);
+        c.stroke();
+      }
+      img("tomato", x, y, 26, rich && trails ? b.angle + t * 0.007 : 0);
     }
-    this.bursts = this.bursts.filter((b) => t - b.at < 700);
+    if (this.bursts.length)
+      this.bursts = this.bursts.filter((b) => t - b.at < 700);
     for (const b of this.bursts)
       text(b.text, b.x, b.y - 85 - (t - b.at) / 14, "#ffee75", 30);
     c.restore();

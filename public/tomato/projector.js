@@ -5,6 +5,10 @@ class Projector {
     const wake = () => this.wake();
     for (const e of ["pointerdown", "pointermove", "keydown", "focusin"])
       document.addEventListener(e, wake);
+    $("devices").onclick = () => {
+      this.devices(this.readings || []);
+      $("health").showModal();
+    };
     $("present").onclick = () => this.toggle();
     $("leave").onclick = () => this.toggle();
     document.addEventListener("fullscreenchange", () =>
@@ -19,6 +23,63 @@ class Projector {
       this.next = 0;
       this.wake();
     };
+  }
+  devices(rows) {
+    const room = this.arena.room;
+    if (room?.you !== -1) return;
+    this.readings = rows;
+    const entries = room.players.map((p, i) => {
+      const r = rows[i],
+        active = this.arena.frame?.players[i];
+      const state = !p.online
+        ? "Disconnected"
+        : r?.stale
+          ? "No signal"
+          : !r
+            ? "Checking…"
+            : r.hidden
+              ? "Tab hidden"
+              : room.phase === "paused"
+                ? "Paused"
+                : active?.quiz
+                  ? "Answering"
+                  : "";
+      const fps = state ? null : r.fps;
+      const ms = p.online ? r?.ms : null;
+      const problems = [];
+      if (fps != null && fps < 30) problems.push("Low FPS");
+      if (ms >= 250) problems.push("High delay");
+      const warn = !p.online || r?.stale || problems.length > 0;
+      const status =
+        [state, ...problems].filter(Boolean).join(" · ") ||
+        (fps == null ? "Checking…" : "Smooth");
+      return {
+        name: p.name,
+        fps: fps ?? "—",
+        delay: ms == null ? "—" : ms + " ms",
+        status: status + (p.online && r?.reduced ? " · Lite" : ""),
+        warn,
+      };
+    });
+    const count = entries.filter((e) => e.warn).length;
+    $("devices").textContent = count ? "Devices · " + count : "Devices";
+    $("devices").classList.toggle("warning", count > 0);
+    $("healthSummary").textContent =
+      entries.length + " pilots · " + count + " flagged";
+    $("deviceRows").replaceChildren(
+      ...entries
+        .sort((a, b) => Number(b.warn) - Number(a.warn))
+        .map((e) => {
+          const row = document.createElement("tr");
+          if (e.warn) row.className = "warning";
+          row.append(
+            ...[e.name, e.fps, e.delay, e.status].map((text) =>
+              el("td", String(text)),
+            ),
+          );
+          return row;
+        }),
+    );
   }
   wake() {
     if (!this.presenting || this.arena.room?.you !== -1) return;

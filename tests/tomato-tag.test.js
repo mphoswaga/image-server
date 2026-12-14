@@ -1,7 +1,7 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const { Match, stepMs } = require("../public/tomato/engine");
-const { pack, unpack } = require("../public/tomato/wire");
+const { pack, unpack, prepare } = require("../public/tomato/wire");
 const bank = [
   { question: "Copy?", options: ["Ctrl+C", "Ctrl+V"], correctIndex: 0 },
 ];
@@ -115,8 +115,10 @@ for (const n of [25, 48])
         });
       }
       s.tick();
-      if (i % 2 === 0)
-        for (const p of s.players) bytes += pack(s, p).byteLength / n;
+      if (i % 2 === 0) {
+        const snapshot = prepare(s);
+        for (const p of s.players) bytes += snapshot(p).byteLength / n;
+      }
     }
     const ms = (performance.now() - start) / 1200;
     console.log(
@@ -200,4 +202,19 @@ test("a tag protects the pilot through a volley, a correct save and a timeout", 
   advance(s, 505);
   assert.equal(b.lives, 3);
   assert.equal(b.quiz, null);
+});
+
+test("shared classroom encoding keeps each acknowledgement and filters quiz traffic", () => {
+  const s = match(0, 30);
+  for (const p of s.players)
+    s.steer(p, { x: 1, y: 0, angle: p.id, fire: true, seq: p.id + 1 });
+  advance(s, 3);
+  s.ask(s.players[1]);
+  const snapshot = prepare(s);
+  assert.deepEqual(snapshot(), pack(s));
+  assert.equal(unpack(snapshot(s.players[1])).shots.length, 0);
+  for (const p of s.players) {
+    assert.deepEqual(snapshot(p), pack(s, p));
+    assert.equal(unpack(snapshot(p)).ack, p.id + 1);
+  }
 });

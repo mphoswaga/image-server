@@ -352,3 +352,69 @@
     animation-delay: 0s, 0.8s;
   }
 }
+#health {
+  width: min(650px, 94vw);
+  max-height: 90dvh;
+  background: #111b40;
+  color: white;
+  border: 1px solid #55709f;
+  border-radius: 22px;
+  padding: clamp(12px, 3vw, 25px);
+}
+#health::backdrop {
+  background: #05081bb8;
+}
+#health form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#health h2 {
+  font-size: clamp(20px, 4vw, 30px);
+  margin: 0;
+}
+#health p {
+  font: 500 14px/1.45 system-ui;
+  color: #c6d6fb;
+  margin: 12px 0;
+}
+#healthSummary {
+  color: #74f3ca !important;
+}
+.deviceScroll {
+  max-height: 50dvh;
+  overflow: auto;
+}
+#health table {
+  width: 100%;
+  font: 600 clamp(12px, 2vw, 15px) system-ui;
+  text-align: left;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+#health :is(td, th) {
+  padding: 10px 5px;
+  border-bottom: 1px solid #354570;
+}
+#health th {
+  position: sticky;
+  top: 0;
+  background: #233361;
+}
+#health td:first-child {
+  max-width: 30vw;
+  overflow-wrap: anywhere;
+}
+#health td:nth-child(3) {
+  white-space: nowrap;
+}
+#health .warning,
+#devices.warning {
+  color: #ffcf76;
+}
+.projector #admin {
+  flex-wrap: wrap;
+  width: max-content;
+  justify-content: center;
+}

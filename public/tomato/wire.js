@@ -1,16 +1,51 @@
 // One little-endian frame for the whole room. Names and questions travel separately.
 // A complete frame can replace a dropped one without retransmitting the backlog.
 (function (root) {
+  // Reuse one encoded snapshot across the classroom. Never share a pilot's
+  // input acknowledgement or reuse the snapshot after this tick.
+  function prepare(s) {
+    const full = pack(s);
+    const offset = full.byteLength - 9 * s.shots.length;
+    const prefix = new Uint8Array(full, 0, offset);
+    const source = new DataView(full);
+    return (viewer) => {
+      if (!viewer?.lives) return full;
+      const selected = visible(s, viewer);
+      const buffer = new ArrayBuffer(offset + 9 * selected.length + 4);
+      new Uint8Array(buffer).set(prefix);
+      const out = new DataView(buffer);
+      out.setUint16(6, selected.length, true);
+      let at = offset;
+      for (const i of selected) {
+        const pos = offset + 9 * i;
+        out.setUint32(at, source.getUint32(pos));
+        out.setUint32(at + 4, source.getUint32(pos + 4));
+        out.setUint8(at + 8, source.getUint8(pos + 8));
+        at += 9;
+      }
+      out.setUint16(at, viewer.ack || 0, true);
+      out.setUint16(at + 2, Math.round((viewer.ackAt || 0) / 50), true);
+      return buffer;
+    };
+  }
+  function visible(s, viewer) {
+    const selected = [];
+    if (viewer.quiz) return selected;
+    for (let i = 0; i < s.shots.length; i++) {
+      const b = s.shots[i];
+      if (
+        b.owner === viewer.id ||
+        (Math.abs(b.x - viewer.x) < 1750 && Math.abs(b.y - viewer.y) < 1450)
+      )
+        selected.push(i);
+    }
+    return selected;
+  }
   function pack(s, viewer) {
     // Keep the full map and scores. Only the teacher and spectators need
     // distant tomatoes. Leave room for network travel beyond the viewport.
     const shots = viewer?.lives
-      ? s.shots.filter(
-          (b) =>
-            b.owner === viewer.id ||
-            (Math.abs(b.x - viewer.x) < 1750 &&
-              Math.abs(b.y - viewer.y) < 1450),
-        )
+      ? visible(s, viewer).map((i) => s.shots[i])
       : s.shots;
     const boxes = s.crates.filter((c) => !(c.ready > s.time));
     const buffer = new ArrayBuffer(
@@ -105,6 +140,6 @@
     const ackAt = ack ? word() * 50 : 0;
     return { time, left, players, crates, shots, ack, ackAt };
   }
-  if (typeof module === "object") module.exports = { pack, unpack };
+  if (typeof module === "object") module.exports = { pack, unpack, prepare };
   else root.TagWire = { pack, unpack };
 })(globalThis);

@@ -193,6 +193,13 @@ function room(m) {
     arena.room.phase === "ended" ||
     arena.room.you !== m.you;
   arena.room = m;
+  $("devices").hidden = !host || demo;
+  if (!active || !host || fresh) {
+    $("health").close();
+    director.readings = [];
+    $("devices").textContent = "Devices";
+    $("devices").classList.remove("warning");
+  }
   const mouse = m.controls === "mouse";
   $("hint").textContent = mouse
     ? "Move to fly · Point at your ship to stop · Hold click to throw"
@@ -316,6 +323,17 @@ function results(m) {
     }
 }
 function message(m) {
+  if (m.type === "probe") {
+    send({
+      type: "reading",
+      stamp: m.stamp,
+      hidden: document.hidden,
+      reduced: arena.reduced,
+      fps: document.hidden || arena.room?.phase !== "play" ? null : arena.fps,
+    });
+    return;
+  }
+  if (m.type === "devices") return director.devices(m.rows);
   if (m.type === "tag") return director.tag(m);
   if (m.type === "room") {
     attempt = 0;
@@ -401,9 +419,15 @@ async function connect(action) {
     ws.lastUpdate = performance.now();
     ws.onmessage = (e) => {
       if (socket !== ws) return;
-      ws.lastUpdate = performance.now();
-      if (typeof e.data === "string") message(JSON.parse(e.data));
-      else arena.update(e.data);
+      if (typeof e.data === "string") {
+        const m = JSON.parse(e.data);
+        if (m.type === "room" || arena.room?.phase === "paused")
+          ws.lastUpdate = performance.now();
+        message(m);
+      } else {
+        ws.lastUpdate = performance.now();
+        arena.pendingFrame = e.data;
+      }
     };
     ws.onclose = (e) => {
       if (socket !== ws || closed) return;
@@ -427,18 +451,32 @@ if (!demo)
     if (
       closed ||
       !socket ||
-      socket.readyState !== 1 ||
-      arena.room?.phase !== "play"
+      socket.readyState > 1 ||
+      (socket.readyState === 1 &&
+        arena.room &&
+        !["play", "paused"].includes(arena.room.phase))
     )
       return;
-    if (performance.now() - socket.lastUpdate > 5000) {
+    if (
+      performance.now() - socket.lastUpdate >
+      (socket.readyState === 0 || arena.room?.phase === "paused" ? 10000 : 5000)
+    ) {
       socket.close();
       socket = null;
+      $("question").hidden = true;
       arena.room = null;
       arena.reset();
       reconnect();
     }
   }, 1000);
+addEventListener("pageshow", (e) => {
+  if (e.persisted && !demo && game) {
+    closed = false;
+    arena.room = null;
+    arena.reset();
+    connect("setup");
+  }
+});
 addEventListener("pagehide", () => {
   closed = true;
   clearTimeout(retry);

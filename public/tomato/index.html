@@ -155,11 +155,37 @@
           <div id="events" aria-live="polite"></div>
         </aside>
         <div id="admin" hidden>
+          <button id="devices" hidden>Devices</button>
           <button id="present" hidden>⛶ Present to class</button>
           <select id="follow" aria-label="Watch a pilot"></select
           ><button data-action="pause" id="pause">Pause</button
           ><button data-action="end">Finish</button>
         </div>
+        <dialog id="health" aria-labelledby="healthTitle">
+          <form method="dialog">
+            <h2 id="healthTitle">Class devices</h2>
+            <button autofocus>Close</button>
+          </form>
+          <p id="healthSummary"></p>
+          <div class="deviceScroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pilot</th>
+                  <th>FPS</th>
+                  <th>Delay</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="deviceRows"></tbody>
+            </table>
+          </div>
+          <p>
+            Updates every 3 seconds. Under 30 FPS means slow drawing. Delay is
+            the round trip to the server. Lite mode reduces effects
+            automatically.
+          </p>
+        </dialog>
         <dialog id="finishDialog" class="panel">
           <form method="dialog">
             <h2>Finish for everyone?</h2>
