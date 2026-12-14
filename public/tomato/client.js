@@ -81,9 +81,67 @@ $("copy").onclick = async () => {
     prompt("Student link", url.href);
   }
 };
+const score = new Audio();
+const lines = [
+  [0, "Attention, pilots. Captain Sol here, aboard the Aurora."],
+  [5.6, "A solar storm has scattered our space garden across the galaxy."],
+  [9.5, "And those red dots on the scanner? They’re tomatoes!"],
+  [13, "Our drones can follow their glow."],
+  [15.3, "Tag each other’s ships with tomatoes to light the way home."],
+  [18.8, "Fly into a crate and answer correctly for a triple boost."],
+  [22.1, "Ready, crew? Let’s light up the stars!"],
+  [25.4, "Prepare for launch…"],
+];
+let captionTimer, deadline;
+function briefing(ms, host) {
+  show("briefing");
+  $("bridge").hidden = !host;
+  deadline = performance.now() + ms;
+  if (captionTimer) return;
+  function update() {
+    const remaining = Math.max(0, deadline - performance.now());
+    const text =
+      lines.filter(([start]) => start <= 28 - remaining / 1000).at(-1)?.[1] ||
+      lines[0][1];
+    if ($("caption").textContent !== text) $("caption").textContent = text;
+    $("launch").textContent = "LAUNCH IN " + Math.ceil(remaining / 1000) + "s";
+    if (!remaining && demo) send({ type: "start" });
+  }
+  captionTimer = setInterval(update, 100);
+  update();
+}
+function stopBriefing() {
+  clearInterval(captionTimer);
+  captionTimer = null;
+  score.pause();
+}
+function playAudio() {
+  score.muted = false;
+  $("sound").textContent = "Mute";
+  score.play().catch(() => {
+    $("sound").textContent = "Play audio";
+  });
+}
+$("sound").onclick = () => {
+  if (score.paused) {
+    score.currentTime = Math.max(0, 28 - (deadline - performance.now()) / 1000);
+    playAudio();
+    return;
+  }
+  score.muted = !score.muted;
+  $("sound").textContent = score.muted ? "Unmute" : "Mute";
+};
+$("skip").onclick = () => send({ type: "start" });
 for (const b of document.querySelectorAll("[data-action]"))
   b.onclick = () => {
     const type = b.dataset.action;
+    if (type === "start" && $("story").checked) {
+      score.currentTime = 0;
+      playAudio();
+      if (demo) briefing(28000, true);
+      else send({ type: "brief" });
+      return;
+    }
     if (type !== "end" || confirm("End this session for everyone?"))
       send({ type });
   };
@@ -113,6 +171,14 @@ function room(m) {
     $("identity").dataset.label = "";
     $("question").hidden = $("toast").hidden = $("power").hidden = true;
   }
+  if (m.phase === "lobby" && (host || demo) && !score.src)
+    score.src = "aurora.mp3";
+  if (m.phase === "lobby" && m.briefingMs) {
+    if (host && !captionTimer && score.paused)
+      $("sound").textContent = "Play audio";
+    return briefing(m.briefingMs, host);
+  }
+  stopBriefing();
   if (m.phase === "ended") return results(m);
   if (m.phase === "lobby") {
     show("lobby");

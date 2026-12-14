@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-330 -155 660 310">
+<defs>
+<linearGradient id="hull" x2=".2" y2="1"><stop stop-color="#fcffff"/><stop offset=".3" stop-color="#b8d9ef"/><stop offset=".64" stop-color="#5f7aa1"/><stop offset="1" stop-color="#152039"/></linearGradient>
+<linearGradient id="burn"><stop stop-color="#648cff" stop-opacity="0"/><stop offset=".83" stop-color="#35ccff"/><stop offset="1" stop-color="white"/></linearGradient>
+<g id="wing">
+<path fill="#10223e" d="M-125 8L-170 -98L-98 -106L124 0Z"/>
+<path fill="url(#hull)" d="M-132 0L-170 -97L-103 -104L144 0Z"/>
+<path fill="#23385a" d="M-104 -82L25 -19L-74 -20Z"/>
+<path fill="#f0a859" d="M-161 -72L-149 -68L-123 -13L-135 -13Z"/>
+<path fill="url(#burn)" d="M-325 -107L-164 -118V-92Z"/>
+<path fill="url(#hull)" d="M-170 -120Q-92 -140 38 -99L-135 -84L-170 -94Z"/>
+<path fill="#183455" d="M-156 -105L21 -99L-138 -91L-156 -96Z"/>
+<path stroke="#84fbff" stroke-width="4" d="M-152 -100L-38 -99"/>
+<path stroke="#ff9472" stroke-width="7" d="M-170 -116V-96"/>
+</g>
+</defs>
+<use href="#wing"/><use href="#wing" transform="scale(1 -1)"/>
+<path fill="url(#burn)" d="M-320 0L-128 -20V20Z"/>
+<path fill="#091d39" stroke="#5be6ff" stroke-width="3" d="M-140 -27Q160 -104 308 0Q160 104 -140 27Z"/>
+<path fill="url(#hull)" d="M-140 -27Q160 -104 308 0Q100 77 -140 20Z"/>
+<path fill="#ddecf8" d="M-85 -5L125 -40L275 0L125 22Z"/>
+<path fill="#22375a" d="M-50 -7Q70 -64 146 -10Q80 34 -50 -7Z"/>
+<path fill="#87edff" d="M10 -16Q72 -53 130 -16Q72 0 10 -16Z"/>
+<path stroke="#fff9ac" stroke-width="5" stroke-dasharray="6 6" d="M-118 15L62 32L163 32L251 12"/>
+<path stroke="#ff9e68" stroke-width="6" d="M161 -25L233 -9"/>
+</svg>

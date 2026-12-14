@@ -71,6 +71,10 @@ test("class lobby, pilot controls, pause, reconnect and finish", async ({
     }
     await page.click("#start");
     const p = students[0];
+    await expect(p.locator("#briefing")).toBeVisible();
+    await expect(p.locator("#skip")).toBeHidden();
+    await expect(page.locator("#caption")).toContainText("Captain Sol");
+    await page.click("#skip");
     await expect(p.locator("#identity")).toContainText("Mia");
     await page.selectOption("#follow", "0");
     await page.click("#pause");
@@ -80,7 +84,7 @@ test("class lobby, pilot controls, pause, reconnect and finish", async ({
     await page.click("#pause");
     await expect(p.locator("#identity")).toContainText("Mia");
     await p.keyboard.down("ArrowRight");
-    await p.waitForFunction(() => arena.frame.players[0].x > 400);
+    await p.waitForFunction(() => arena.frame.players[0].x > 510);
     await p.keyboard.up("ArrowRight");
     page.once("dialog", (d) => d.accept());
     await page.click("[data-action=end]:visible");
@@ -95,6 +99,10 @@ test("local practice and protected crate quiz", async ({ page }) => {
   await page.goto("/tomato/?demo=1");
   await page.click("#open");
   await page.click("#start");
+  await page.waitForFunction(() => score.currentTime > 0.15 && !score.paused);
+  await page.click("#sound");
+  expect(await page.evaluate(() => score.muted)).toBeTruthy();
+  await page.click("#skip");
   await expect(page.locator("#identity")).toContainText("You");
   await page.keyboard.down("ArrowRight");
   await expect(page.locator("#question")).toBeVisible();
@@ -152,6 +160,7 @@ test("25 simultaneous student connections receive live frames", async ({
       });
     }
     await expect(page.locator("#ready")).toContainText("25 ready");
+    await page.uncheck("#story");
     await page.click("#start");
     await expect
       .poll(() => Math.min(...peers.map((p) => p.frames)))

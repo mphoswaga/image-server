@@ -48,11 +48,9 @@ function register({
       if (!teacher) {
         const student = req.gameSession;
         if (!room || !allowed(g, student, room))
-          return res
-            .status(403)
-            .json({
-              error: "Ask your teacher to open Tomato Tag for your class.",
-            });
+          return res.status(403).json({
+            error: "Ask your teacher to open Tomato Tag for your class.",
+          });
         return issue(res, { room, student });
       }
       const classes = rosterInfo(g);
@@ -106,6 +104,7 @@ function register({
       send(ws, {
         type: "room",
         phase: s.phase,
+        briefingMs: room.launchAt ? Math.max(1, room.launchAt - Date.now()) : 0,
         w: s.w,
         h: s.h,
         players,
@@ -190,8 +189,17 @@ function register({
           }
           return;
         }
-        if (m.type === "start" && s.phase === "lobby") s.start();
-        else if (m.type === "pause" && s.phase === "play") s.phase = "paused";
+        if (
+          m.type === "brief" &&
+          s.phase === "lobby" &&
+          !room.launchAt &&
+          s.players.filter((p) => p.online).length >= 2
+        )
+          room.launchAt = Date.now() + 28000;
+        else if (m.type === "start" && s.phase === "lobby") {
+          room.launchAt = 0;
+          if (s.players.filter((p) => p.online).length >= 2) s.start();
+        } else if (m.type === "pause" && s.phase === "play") s.phase = "paused";
         else if (m.type === "resume" && s.phase === "paused") s.phase = "play";
         else if (m.type === "end") s.phase = "ended";
         else return;
@@ -223,6 +231,11 @@ function register({
         }
       if (s.phase !== "ended" && now >= r.deadline) {
         s.phase = "ended";
+        sync(r);
+      }
+      if (s.phase === "lobby" && r.launchAt && now >= r.launchAt) {
+        r.launchAt = 0;
+        if (s.players.filter((p) => p.online).length >= 2) s.start();
         sync(r);
       }
       if (s.phase !== "play") continue;

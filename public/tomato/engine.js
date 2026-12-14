@@ -2,7 +2,7 @@
 (function (root) {
   const stepMs = 50,
     speed = 300,
-    radius = 34,
+    radius = 24,
     shotSpeed = 660,
     maxPilots = 48;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -89,17 +89,17 @@
       this.players = this.players.filter((p) => p.online);
       const n = this.players.length;
       if (n < 2) throw Error("Wait for two connected pilots.");
-      // At least one 760 × 640 flight zone per pilot, with a 3 × 2 minimum.
+      // At least one 950 × 800 flight zone per pilot, with a 3 × 2 minimum.
       const cols = Math.max(3, Math.ceil(Math.sqrt(n * 1.4))),
         rows = Math.max(2, Math.ceil(n / cols));
-      this.w = cols * 760;
-      this.h = rows * 640;
+      this.w = cols * 950;
+      this.h = rows * 800;
       this.players.forEach((p, i) => {
         const cell = Math.floor((i * cols * rows) / n);
         Object.assign(p, {
           id: i,
-          x: 380 + (cell % cols) * 760,
-          y: 320 + Math.floor(cell / cols) * 640,
+          x: 475 + (cell % cols) * 950,
+          y: 400 + Math.floor(cell / cols) * 800,
           shield: 3000,
           input: null,
         });

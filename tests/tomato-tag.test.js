@@ -83,7 +83,7 @@ for (const n of [25, 48])
     const s = match(0, n);
     for (const p of s.players)
       for (const q of s.players)
-        if (q !== p) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 640);
+        if (q !== p) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 800);
     const start = performance.now();
     let bytes = 0;
     for (let i = 0; i < 1200; i++) {

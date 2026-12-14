@@ -614,3 +614,140 @@ canvas {
   text-overflow: ellipsis;
   overflow: hidden;
 }
+section#briefing:not(#game) {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  max-width: none;
+  padding: 0;
+  background: #070e22 url(space.svg) center/cover;
+  overflow: auto;
+}
+.viewport {
+  min-height: max(100svh, 465px);
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 70% 41%, #4aa9f38c, transparent 49%),
+    linear-gradient(165deg, #081028b3, transparent 48%, #040c1c 90%);
+}
+.sunrise {
+  position: absolute;
+  top: 46%;
+  left: -25%;
+  width: 150%;
+  height: 85%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 43% -10%,
+    #61dfff,
+    #235593 13%,
+    #101f45 34%,
+    #03091a 65%
+  );
+  box-shadow:
+    0 -2px 5px white,
+    0 -8px 26px #52ceff,
+    0 -16px 88px #2884d2;
+  transform: rotate(-6deg);
+}
+.flagship {
+  position: absolute;
+  left: 24%;
+  top: 12%;
+  width: 52%;
+  height: 34%;
+  animation: flyby 28s ease-in-out forwards;
+  transform: rotate(-12deg);
+}
+@keyframes flyby {
+  0% {
+    transform: translate(-68%, 35%) rotate(-14deg) scale(0.36);
+  }
+  65% {
+    transform: translate(0, 0) rotate(-10deg) scale(1.24);
+  }
+  91% {
+    transform: translate(22%, -3%) rotate(-12deg);
+  }
+  100% {
+    transform: translate(170%, -50%) rotate(-10deg) scale(0.3);
+  }
+}
+.telemetry {
+  position: absolute;
+  top: 4%;
+  left: 4%;
+  width: 92%;
+  display: flex;
+  justify-content: space-between;
+  border-left: 18px solid #ffb867;
+  border-bottom: 2px solid #ffb867;
+  border-radius: 0 0 0 18px;
+  padding: 5px 14px;
+  font: bold clamp(10px, 1.3vw, 18px) monospace;
+  letter-spacing: 0.1em;
+  color: #ffddac;
+}
+#launch {
+  color: #95edff;
+}
+.transmission {
+  position: absolute;
+  top: 52%;
+  left: 5%;
+  width: 90%;
+  text-shadow: 0 2px 8px #040b1f;
+}
+.transmission h2 {
+  font: 600 clamp(22px, 4vw, 52px) system-ui;
+  letter-spacing: 0.04em;
+  margin: 5px auto;
+}
+#caption {
+  font: 500 clamp(16px, 2vw, 28px) / 1.4 system-ui;
+  max-width: 760px;
+  margin: 12px auto;
+  min-height: 3em;
+}
+#bridge button {
+  font: 700 16px system-ui;
+}
+#host label {
+  color: #c3edff;
+}
+#host input {
+  accent-color: #57ffd1;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+#hud > * {
+  border-radius: 5px 22px;
+  border-color: #4997bd;
+  background: #07182ee8;
+}
+#timer {
+  border-color: #ffc375;
+  color: #ffd395;
+  font: 700 24px monospace;
+}
+@media (max-height: 620px) {
+  .transmission {
+    top: 43%;
+  }
+  .flagship {
+    height: 28%;
+  }
+  #caption {
+    margin: 6px auto;
+  }
+  .transmission h2 {
+    font-size: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flagship {
+    animation: none;
+  }
+}

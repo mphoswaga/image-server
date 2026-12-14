@@ -84,10 +84,36 @@
           </div>
         </div>
         <div id="host" hidden>
+          <label
+            ><input type="checkbox" id="story" checked /> Play mission briefing
+            · 28s · AI voice and music</label
+          >
           <button data-action="end">Close lobby</button>
           <button data-action="start" id="start" class="gold">
             Start match →
           </button>
+        </div>
+      </section>
+      <section hidden id="briefing">
+        <div class="viewport">
+          <div class="sunrise"></div>
+          <img
+            class="flagship"
+            src="aurora.svg"
+            alt="The Aurora above a blue planet"
+          />
+          <div class="telemetry">
+            AURORA　 /　 FLIGHT DECK <span id="launch"></span>
+          </div>
+          <div class="transmission">
+            <small>CAPTAIN SOL　 /　 MISSION 01</small>
+            <h2>Operation Starlight</h2>
+            <p id="caption" aria-live="polite"></p>
+            <div id="bridge">
+              <button id="sound">Mute</button>
+              <button id="skip" class="gold">Skip to launch →</button>
+            </div>
+          </div>
         </div>
       </section>
       <section hidden id="game">

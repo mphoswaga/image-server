@@ -4,6 +4,24 @@ class Arena {
     this.canvas = document.querySelector("canvas");
     this.ctx = this.canvas.getContext("2d");
     this.assets = {};
+    this.quiet = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Bake the glow once rather than applying a blur to each ship every frame.
+    for (const [name, color] of [
+      ["glow", "#27ffcf"],
+      ["boost", "#ffb537"],
+    ]) {
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = 150;
+      const ctx = tile.getContext("2d"),
+        light = ctx.createRadialGradient(75, 75, 0, 75, 75, 75);
+      light.addColorStop(0, color + "ed");
+      light.addColorStop(0.48, color + "99");
+      light.addColorStop(1, color + "00");
+      ctx.fillStyle = light;
+      ctx.fillRect(0, 0, 150, 150);
+      this.assets[name] = tile;
+    }
+
     for (const key of [
       "tomato",
       "crate",
@@ -29,6 +47,8 @@ class Arena {
   reset() {
     this.frame = null;
     this.predicted = null;
+    this.lookX = this.lookY = this.dx = this.dy = 0;
+    this.cost = 16;
     this.ghosts = [];
     this.bursts = [];
     this.lastInput = "";
@@ -176,6 +196,8 @@ class Arena {
     const mag = Math.max(1, Math.hypot(x, y));
     x = Math.round((x / mag) * 100) / 100;
     y = Math.round((y / mag) * 100) / 100;
+    this.dx = x;
+    this.dy = y;
     const auto = this.hold || this.keys.has("Space");
     let angle = this.cursor
       ? Math.atan2(this.cursor.y - this.sy, this.cursor.x - this.sx)
@@ -240,14 +262,32 @@ class Arena {
     const me = f.players[you];
     const focus = me?.lives ? this.predicted : f.players[this.follow];
     const scale = focus
-      ? Math.min(1.15, Math.max(W / 1480, H / 1150, 0.53))
+      ? Math.min(1.05, Math.max(W / 1780, H / 1430, 0.54))
       : Math.min((W - 12) / w, (H - 160) / h);
     const cam = (n, size, span) =>
       size <= span
         ? size / 2
         : Math.max(span / 2, Math.min(size - span / 2, n));
-    const cx = cam(focus?.x || w / 2, w, W / scale),
-      cy = cam(focus?.y || h / 2, h, (H - 160) / scale);
+    this.cost += 0.04 * (dt * 1000 - this.cost);
+    const rich = !this.quiet && this.cost < 32 && !!focus;
+    if (!me?.lives || me.quiz || t - this.received > 500) this.dx = this.dy = 0;
+    const ease = 1 - Math.exp(-dt * 5);
+    this.lookX +=
+      ease *
+      ((this.quiet ? 0 : this.dx * Math.min(165, (W * 0.12) / scale)) -
+        this.lookX);
+    this.lookY +=
+      ease *
+      ((this.quiet ? 0 : this.dy * Math.min(145, (H * 0.1) / scale)) -
+        this.lookY);
+    const cx = cam((focus?.x ?? w / 2) + this.lookX, w, W / scale);
+    const cy = cam(
+      (focus?.y ?? h / 2) + this.lookY,
+      h,
+      Math.max(100, H - 160) / scale,
+    );
+    this.camera = { cx, cy, scale };
+
     this.sx = W / 2 + ((focus?.x || cx) - cx) * scale;
     this.sy = H / 2 + ((focus?.y || cy) - cy) * scale;
     if (me?.lives && !me.quiz && t - this.received < 500)
@@ -271,6 +311,14 @@ class Arena {
       c.drawImage(im, -size / 2, -size / 2, size, size);
       c.restore();
     };
+    if (rich) {
+      c.fillStyle = "#daefff99";
+      for (let j = 0; j < 64; j++) {
+        const u = (j * 337 - cx * 0.18 + W * 4) % W,
+          v = (j * j * 137 - cy * 0.18 + H * 5) % H;
+        c.fillRect(cx + (u - W / 2) / scale, cy + (v - H / 2) / scale, 2, 2);
+      }
+    }
     c.strokeStyle = "#7c97ec";
     c.lineWidth = 6;
     c.strokeRect(3, 3, w - 6, h - 6);
@@ -314,21 +362,42 @@ class Arena {
         Math.abs(y - cy) > H / scale / 2 + 100
       )
         continue;
-      if (p.shield || p.quiz) arc(x, y, 61, p.quiz ? "#ffea80" : "#8cf1ff");
+      if (mine && rich && (this.dx || this.dy)) {
+        c.strokeStyle = p.boost ? "#ffdd76" : "#67ffdf";
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x - this.dx * 64, y - this.dy * 64);
+        c.stroke();
+      }
+      if (mine || p.boost)
+        img(
+          p.boost ? "boost" : "glow",
+          x,
+          y,
+          rich ? 142 + 7 * Math.sin(t * 0.005) : 142,
+        );
+      if (p.shield || p.quiz) arc(x, y, 46, p.quiz ? "#ffea80" : "#8cf1ff");
       if (mine || p.boost) {
         c.setLineDash([8, 5]);
-        arc(x, y, 55, p.boost ? "#ffd351" : "#68ffce");
+        arc(x, y, 39, p.boost ? "#ffd351" : "#68ffce");
         c.setLineDash([]);
       }
-      img("pilot" + (p.id % 6), x, y, 100, 0.07 * Math.sin(t * 0.004 + p.id));
+      img(
+        "pilot" + (p.id % 6),
+        x,
+        y,
+        focus ? 70 : 94,
+        0.07 * Math.sin(t * 0.004 + p.id),
+      );
       const name = players[p.id]?.name || "";
       text(
         (p.quiz ? "?  " : "") +
           (mine ? "▼ YOU" : name.length > 16 ? name.slice(-16) : name),
         x,
-        y - 65,
+        y - (focus ? 54 : 64),
         mine ? "#8dffdc" : "#fff",
-        focus ? 18 : Math.min(32, 11 / scale),
+        focus ? Math.max(17, 13 / scale) : Math.min(32, 11 / scale),
       );
     }
     this.ghosts = this.ghosts.filter((b) => t - b.at < 185);
@@ -349,6 +418,39 @@ class Arena {
       text(b.text, b.x, b.y - 85 - (t - b.at) / 14, "#ffee75", 30);
     c.restore();
     if (focus) {
+      // Single edge marker for the closest offscreen pilot within throwing range.
+      let nearest = 1040,
+        bearing = null;
+      for (const q of f.players) {
+        if (!q.online || !q.lives || q.quiz || q.id === you || q === focus)
+          continue;
+        const x = (q.x - cx) * scale,
+          y = (q.y - cy) * scale;
+        if (Math.abs(x) < W / 2 && Math.abs(y) < H / 2) continue;
+        const distance = Math.hypot(q.x - focus.x, q.y - focus.y);
+        if (distance < nearest) {
+          nearest = distance;
+          bearing = { x, y };
+        }
+      }
+      if (bearing) {
+        const { x, y } = bearing;
+        const factor = Math.min(
+          (W / 2 - 20) / Math.abs(x),
+          Math.max(20, H / 2 - 95) / Math.abs(y),
+        );
+        c.save();
+        c.translate(W / 2 + x * factor, H / 2 + y * factor);
+        c.rotate(Math.atan2(y, x));
+        c.fillStyle = "#ffb877";
+        c.beginPath();
+        c.moveTo(10, 0);
+        c.lineTo(-7, -7);
+        c.lineTo(-3, 0);
+        c.lineTo(-7, 7);
+        c.fill();
+        c.restore();
+      }
       const unit = Math.min(160, W * 0.23) / w;
       c.save();
       c.translate(W - w * unit - 12, 83);
@@ -357,12 +459,31 @@ class Arena {
       c.lineWidth = 1;
       c.strokeStyle = "#828de0";
       c.strokeRect(0, 0, w * unit, h * unit);
+      c.strokeStyle = "#80ffe6";
+      const l = Math.max(0, cx - W / 2 / scale),
+        top = Math.max(0, cy - H / 2 / scale);
+      c.strokeRect(
+        l * unit,
+        top * unit,
+        (Math.min(w, cx + W / 2 / scale) - l) * unit,
+        (Math.min(h, cy + H / 2 / scale) - top) * unit,
+      );
       for (const q of [...f.crates, ...f.players]) {
         if (q.id != null && (!q.lives || !q.online)) continue;
         c.fillStyle =
           q.id == null ? "#ffcc56" : q.id === you ? "#65ffcc" : "#f5eeff";
         const r = q.id === you ? 4 : 2;
-        c.fillRect(q.x * unit - r, q.y * unit - r, 2 * r, 2 * r);
+        if (q.id === you && (this.dx || this.dy)) {
+          c.save();
+          c.translate(q.x * unit, q.y * unit);
+          c.rotate(Math.atan2(this.dy, this.dx));
+          c.beginPath();
+          c.moveTo(7, 0);
+          c.lineTo(-4, 4);
+          c.lineTo(-4, -4);
+          c.fill();
+          c.restore();
+        } else c.fillRect(q.x * unit - r, q.y * unit - r, 2 * r, 2 * r);
       }
       c.restore();
     }
