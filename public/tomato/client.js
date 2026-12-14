@@ -1,0 +1,409 @@
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search),
+  game = params.get("game"),
+  demo = params.get("demo") === "1";
+let socket,
+  attempt = 0,
+  retry,
+  local,
+  loop,
+  lastQuiz,
+  toastTimer,
+  closed = false;
+const arena = new Arena(send);
+const settings = { lives: 4, minutes: 5 };
+function el(tag, text) {
+  let n = document.createElement(tag);
+  n.textContent = text;
+  return n;
+}
+function pilot(i) {
+  const im = new Image();
+  im.alt = "";
+  im.src = `pilot${i % 6}.svg`;
+  return im;
+}
+function status(text) {
+  $("status").hidden = !text;
+  $("status").textContent = text || "";
+}
+function show(id) {
+  for (const section of document.querySelectorAll("main>section"))
+    section.hidden = section.id !== id;
+  document.querySelector("header").hidden = id === "game";
+  if (id !== "game") scrollTo(0, 0);
+}
+function choose(id, list) {
+  for (const n of list) {
+    const b = el(
+      "button",
+      n ? String(n) + (id === "minutes" ? " min" : "") : "∞ Unlimited",
+    );
+    b.type = "button";
+    b.setAttribute("aria-pressed", settings[id] === n);
+    b.onclick = () => {
+      settings[id] = n;
+      for (const other of $(id).children)
+        other.setAttribute("aria-pressed", other === b);
+    };
+    $(id).append(b);
+  }
+}
+choose("lives", [3, 4, 5, 0]);
+choose("minutes", [3, 5, 8]);
+function setup(m) {
+  show("setup");
+  $("topic").textContent = `${m.title || "Quiz"} · ${m.count} questions`;
+  $("classField").hidden = !m.classes.length;
+  $("rosters").replaceChildren(
+    ...m.classes.map((c) => new Option(c.name, c.id)),
+  );
+  if (demo) {
+    $("stage").textContent = "Solo practice";
+    $("kind").textContent = "PRACTICE WITH FIVE COMPUTER PILOTS";
+  }
+  $("open").disabled = false;
+}
+$("settings").onsubmit = (e) => {
+  e.preventDefault();
+  $("open").disabled = true;
+  connect("open");
+};
+$("copy").onclick = async () => {
+  const url = new URL(
+    `/play/${encodeURIComponent(game)}?activity=tomato`,
+    location.origin,
+  );
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $("copy").textContent = "Copied!";
+  } catch {
+    prompt("Student link", url.href);
+  }
+};
+for (const b of document.querySelectorAll("[data-action]"))
+  b.onclick = () => {
+    const type = b.dataset.action;
+    if (type !== "end" || confirm("End this session for everyone?"))
+      send({ type });
+  };
+$("follow").onchange = () => (arena.follow = Number($("follow").value));
+$("again").onclick = () => {
+  clearInterval(loop);
+  socket?.close();
+  socket = null;
+  connect("setup");
+};
+function send(m) {
+  if (demo) return practice(m);
+  if (socket?.readyState === 1) socket.send(JSON.stringify(m));
+}
+function room(m) {
+  const host = m.you < 0,
+    active = m.phase === "play" || m.phase === "paused";
+  const fresh =
+    !arena.room ||
+    arena.room.phase === "lobby" ||
+    arena.room.phase === "ended" ||
+    arena.room.you !== m.you;
+  arena.room = m;
+  if (!active || fresh) {
+    arena.reset();
+    arena.follow = -1;
+    $("identity").dataset.label = "";
+    $("question").hidden = $("toast").hidden = $("power").hidden = true;
+  }
+  if (m.phase === "ended") return results(m);
+  if (m.phase === "lobby") {
+    show("lobby");
+    $("mode").textContent =
+      (m.lives ? m.lives + " lives" : "Unlimited lives") +
+      " · " +
+      m.minutes +
+      " minutes";
+    $("share").hidden = !host;
+    $("code").textContent = m.code || "Join by link";
+    $("welcome").replaceChildren(
+      ...(host
+        ? []
+        : [
+            pilot(m.you),
+            el("h3", m.players[m.you].name),
+            demo ? "Ready to practise" : "Waiting for your teacher to start…",
+          ]),
+    );
+    const pilots = m.players.flatMap((p, i) => {
+      if (!p.online) return [];
+      const d = el("div", p.name);
+      d.prepend(pilot(i));
+      return [d];
+    });
+    $("pilots").replaceChildren(...pilots);
+    $("ready").textContent = pilots.length + " ready · 48 seats";
+    $("host").hidden = !host && !demo;
+    $("start").disabled = pilots.length < 2;
+    return;
+  }
+  show("game");
+  $("admin").hidden = !host && !demo;
+  $("follow").hidden = !host;
+  $("paused").hidden = m.phase !== "paused";
+  if (m.phase === "paused") {
+    arena.release();
+    $("question").inert = true;
+  } else $("question").inert = false;
+  $("pause").textContent = m.phase === "paused" ? "Resume" : "Pause";
+  $("pause").dataset.action = m.phase === "paused" ? "resume" : "pause";
+  if (host) {
+    $("hint").hidden = $("touch").hidden = true;
+    $("identity").textContent = "Class view";
+    $("points").textContent =
+      m.players.filter((p) => p.online && p.lives).length + " flying";
+    $("follow").replaceChildren(
+      new Option("Whole arena", "-1"),
+      ...m.players.map((p, i) => new Option(p.name, i)),
+    );
+    $("follow").value = String(arena.follow);
+  }
+}
+function results(m) {
+  show("results");
+  const ranked = m.players
+    .map((p, i) => ({ ...p, i }))
+    .sort((a, b) => b.score - a.score);
+  const best = ranked[0]?.score;
+  $("winner").textContent =
+    !m.w || !best
+      ? "Flight complete"
+      : ranked[1]?.score === best
+        ? "Joint winners!"
+        : ranked[0].name + " wins!";
+  $("finishActions").hidden = m.you >= 0 && !demo;
+  $("podium").replaceChildren();
+  $("scores").replaceChildren(
+    ...ranked.map((p, i) => {
+      const rank = 1 + ranked.findIndex((r) => r.score === p.score);
+      const row = el("li", `#${rank}  ${p.name}`);
+      row.append(
+        el("strong", `${p.score} pts · ${p.correct}/${p.asked} correct`),
+      );
+      return row;
+    }),
+  );
+  if (m.w && best)
+    for (const i of [1, 0, 2]) {
+      const p = ranked[i];
+      if (!p) continue;
+      const d = el("article", ""),
+        base = el("div", "");
+      base.append(
+        el("h3", p.name),
+        `#${1 + ranked.findIndex((r) => r.score === p.score)} · ${p.score} pts`,
+      );
+      d.append(pilot(p.i), base);
+      $("podium").append(d);
+    }
+}
+function message(m) {
+  if (m.type === "room") {
+    attempt = 0;
+    status();
+    room(m);
+  } else if (m.type === "quiz") {
+    $("question").hidden = !m.id;
+    arena.until = m.until;
+    arena.release();
+    if (!m.id) return;
+    $("prompt").textContent = m.question;
+    $("answers").replaceChildren(
+      ...m.options.map((a, i) => {
+        const b = el("button", String.fromCharCode(65 + i) + ". " + a);
+        b.onclick = () => {
+          for (const x of $("answers").children) x.disabled = true;
+          send({ type: "answer", id: m.id, choice: i });
+        };
+        return b;
+      }),
+    );
+  } else if (m.type === "answer") {
+    $("question").hidden = true;
+    $("toast").hidden = false;
+    $("toast").textContent = m.ok
+      ? "Correct! Super tomatoes!"
+      : "Try again at the next crate";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ($("toast").hidden = true), 1800);
+  } else status(m.error);
+}
+function reconnect() {
+  if (closed) return;
+  arena.release();
+  status("Reconnecting…");
+  clearTimeout(retry);
+  retry = setTimeout(
+    () => connect("join"),
+    Math.min(8000, 500 * 2 ** attempt++),
+  );
+}
+async function connect(action) {
+  if (demo) return startPractice(action);
+  if (!game)
+    return status("Open Tomato Tag from My games or use your teacher’s link.");
+  try {
+    const res = await fetch(`/api/game/${encodeURIComponent(game)}/tomato`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action,
+        ...settings,
+        rosterId: $("rosters").value,
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (res.status >= 500) return reconnect();
+    const data = await res.json();
+    if (!res.ok) {
+      $("open").disabled = false;
+      return status(data.error || "Sign in again to join.");
+    }
+    status();
+    if (data.setup) return setup(data);
+    const ws = (socket = new WebSocket(
+      (location.protocol === "https:" ? "wss:" : "ws:") +
+        "//" +
+        location.host +
+        "/ws/tomato",
+      data.key,
+    ));
+    ws.binaryType = "arraybuffer";
+    ws.lastUpdate = performance.now();
+    ws.onmessage = (e) => {
+      if (socket !== ws) return;
+      ws.lastUpdate = performance.now();
+      if (typeof e.data === "string") message(JSON.parse(e.data));
+      else arena.update(e.data);
+    };
+    ws.onclose = (e) => {
+      if (socket !== ws || closed) return;
+      if (e.code === 4002) {
+        arena.reset();
+        return status("Playing in another tab.");
+      }
+      if (e.code === 4003) return;
+      arena.room = null;
+      arena.reset();
+      $("question").hidden = true;
+      reconnect();
+    };
+  } catch {
+    reconnect();
+  }
+}
+// A sleeping tablet can keep a stale connection open after Wi-Fi changes.
+if (!demo)
+  setInterval(() => {
+    if (
+      closed ||
+      !socket ||
+      socket.readyState !== 1 ||
+      arena.room?.phase !== "play"
+    )
+      return;
+    if (performance.now() - socket.lastUpdate > 5000) {
+      socket.close();
+      socket = null;
+      arena.room = null;
+      arena.reset();
+      reconnect();
+    }
+  }, 1000);
+addEventListener("pagehide", () => {
+  closed = true;
+  clearTimeout(retry);
+  socket?.close();
+});
+addEventListener("pageshow", (e) => {
+  if (e.persisted) location.reload();
+});
+const bank = [
+  ["Which device types letters?", "Keyboard", "Monitor", "Speaker"],
+  ["Which shortcut copies text?", "Ctrl + C", "Ctrl + V", "Ctrl + Z"],
+  ["Which device plays sound?", "Speaker", "Mouse", "Keyboard"],
+  [
+    "What does Undo do?",
+    "Reverses the last change",
+    "Saves a file",
+    "Pastes text",
+  ],
+  ["Which shortcut pastes text?", "Ctrl + V", "Ctrl + C", "Ctrl + Z"],
+].map(([question, ...options], i) => {
+  options.splice(i % 3, 0, options.shift());
+  return { question, options, correctIndex: i % 3 };
+});
+function practiceRoom() {
+  const { w, h, players, lives, minutes, phase } = local;
+  room({ w, h, players, lives, minutes, phase, you: 0 });
+}
+function practice(m) {
+  const p = local.players[0];
+  if (m.type === "move") return local.steer(p, m);
+  if (m.type === "answer")
+    return message({ type: "answer", ok: local.answer(p, m.id, m.choice) });
+  if (m.type === "start") {
+    local.start();
+    local.crates[0] = { x: p.x + 215, y: p.y };
+    loop = setInterval(simulate, Tomato.stepMs);
+  } else
+    local.phase = { pause: "paused", resume: "play", end: "ended" }[m.type];
+  if (local.phase === "ended") clearInterval(loop);
+  practiceRoom();
+}
+function simulate() {
+  if (local.phase !== "play") return;
+  for (const p of local.players.slice(1)) {
+    if (!p.lives) continue;
+    if (p.quiz) {
+      if (p.quiz.until - local.time < 22000) local.answer(p, p.quiz.id, 0);
+      continue;
+    }
+    const distance = (q) => Math.hypot(q.x - p.x, q.y - p.y);
+    const target = local.players
+      .filter((q) => q !== p && q.lives && !q.quiz)
+      .sort((a, b) => distance(a) - distance(b))[0];
+    if (!target) continue;
+    const angle = Math.atan2(target.y - p.y, target.x - p.x),
+      dir =
+        angle +
+        Math.sin(local.time / 950 + p.id) * 0.6 +
+        (distance(target) < 300 ? 1.5 : 0);
+    local.steer(p, {
+      x: 0.55 * Math.cos(dir),
+      y: 0.55 * Math.sin(dir),
+      angle: angle + Math.sin(local.time / 500 + p.id) * 0.22,
+      fire: distance(target) < 880 && local.time % 1200 < 200,
+    });
+  }
+  local.tick();
+  if (local.phase === "ended") {
+    clearInterval(loop);
+    return practiceRoom();
+  }
+  const q = local.players[0].quiz;
+  if (lastQuiz !== q) {
+    lastQuiz = q;
+    message({ type: "quiz", id: q?.id, until: q?.until, ...q?.q });
+  }
+  arena.update(TagWire.pack(local));
+}
+function startPractice(action) {
+  status();
+  if (action === "setup")
+    return setup({ title: "ICT practice", count: bank.length, classes: [] });
+  local = new Tomato.Match(bank, settings.lives, settings.minutes);
+  ["You", "Kiwi", "Nova", "Pip", "Mango", "Bean"].forEach((name, i) =>
+    local.join(i, name),
+  );
+  lastQuiz = null;
+  practiceRoom();
+}
+connect("setup");

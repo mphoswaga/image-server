@@ -93,7 +93,8 @@ test('a published game can add and remove several classes from My games', async 
   const catalog=page.getByRole('dialog');
   await expect(catalog.getByRole('heading',{name:'MoonQuest',exact:true})).toBeVisible();
   await expect(catalog).toContainText('Needs a diagram mission');
-  await expect(catalog.locator('.games-option')).toHaveCount(6);
+  await expect(catalog.locator('.games-option')).toHaveCount(7);
+  await expect(catalog.getByRole('heading',{name:'Tomato Tag',exact:true})).toBeVisible();
   await page.screenshot({path:'/tmp/games-hub-'+testInfo.project.name+'.png',fullPage:true});
   await catalog.locator('.games-option').filter({has:page.getByRole('heading',{name:'Arcade games',exact:true})}).locator('summary').click();
   await catalog.locator('.games-option').filter({has:page.getByRole('heading',{name:'Arcade games',exact:true})}).getByRole('link',{name:'Try without saving scores'}).click();

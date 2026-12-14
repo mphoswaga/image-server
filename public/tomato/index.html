@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <link rel="icon" href="tomato.svg" />
+    <title>Tomato Tag · LessonScope</title>
+    <link rel="stylesheet" href="game.css" />
+    <script defer src="engine.js"></script>
+    <script defer src="wire.js"></script>
+    <script defer src="arena.js"></script>
+    <script defer src="client.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand"
+        ><img src="tomato.svg" alt="" />TOMATO <span>TAG</span></a
+      ><span id="stage">LessonScope</span>
+    </header>
+    <main>
+      <section hidden id="setup">
+        <div class="hero">
+          <div class="orbit">
+            <img src="planet.svg" alt="" /><img src="pilot1.svg" alt="" /><img
+              src="pilot2.svg"
+              alt=""
+            /><img src="pilot0.svg" alt="" /><img src="tomato.svg" alt="" />
+          </div>
+          <h1>Tomato Tag</h1>
+          <p>
+            Dodge flying tomatoes, tag your friends<br />and answer questions
+            for a super boost!
+          </p>
+        </div>
+        <form class="panel" id="settings">
+          <small id="kind">LESSONSCOPE　 /　 LIVE GAME</small>
+          <h2>Set up your match</h2>
+          <label>Question set</label>
+          <div id="topic"></div>
+          <label id="classField" hidden
+            >Class<select id="rosters"></select
+          ></label>
+          <fieldset>
+            <legend>Lives per pilot</legend>
+            <div id="lives"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Match length</legend>
+            <div id="minutes"></div>
+          </fieldset>
+          <p class="rule">
+            <strong>⚡ Super tomato · 10 seconds</strong>Fly into a crate and
+            answer correctly to throw three tomatoes at once, twice as fast.
+          </p>
+          <button class="gold wide" id="open">Open lobby →</button>
+        </form>
+      </section>
+      <section hidden id="lobby">
+        <small id="mode"></small>
+        <h1 id="lobbyTitle">Ready for take-off?</h1>
+        <div class="split">
+          <div class="panel">
+            <div id="share" hidden>
+              <small>ROOM CODE</small>
+              <h2 id="code"></h2>
+              <button id="copy">Copy student link</button>
+            </div>
+            <div id="welcome"></div>
+            <p>
+              Earn 10 points per tag. The highest score wins when time runs out
+              or one pilot remains.
+            </p>
+            <p class="rule">
+              Use arrows or WASD to fly. Aim and hold click to throw, or hold
+              Space for auto-aim. On a tablet, drag on the left and hold 🍅.
+            </p>
+          </div>
+          <div class="panel">
+            <h3 id="ready"></h3>
+            <div id="pilots"></div>
+          </div>
+        </div>
+        <div id="host" hidden>
+          <button data-action="end">Close lobby</button>
+          <button data-action="start" id="start" class="gold">
+            Start match →
+          </button>
+        </div>
+      </section>
+      <section hidden id="game">
+        <canvas id="arena" aria-label="Tomato Tag arena"></canvas>
+        <div id="hud">
+          <div id="identity"></div>
+          <b id="timer"></b>
+          <div id="points"></div>
+        </div>
+        <div id="power" hidden></div>
+        <div id="toast" role="status" hidden></div>
+        <div id="hint">WASD / arrows · Click to throw · Space to auto-aim</div>
+        <div id="touch">
+          <div id="pad">✥</div>
+          <button id="throw" aria-label="Throw tomato">
+            <img src="tomato.svg" alt="" />
+          </button>
+        </div>
+        <div id="admin" hidden>
+          <select id="follow" aria-label="Watch a pilot"></select
+          ><button data-action="pause" id="pause">Pause</button
+          ><button data-action="end">Finish</button>
+        </div>
+        <div id="question" class="veil" hidden>
+          <div class="panel">
+            <img class="crate" src="crate.svg" alt="" /><small
+              >POWER-UP QUESTION</small
+            >
+            <h2 id="prompt"></h2>
+            <div id="answers"></div>
+            <p id="shield"></p>
+            <p>Correct answer = 10 seconds of super tomatoes!</p>
+          </div>
+        </div>
+        <div id="paused" class="veil" hidden><h1>Match paused</h1></div>
+      </section>
+      <section id="results" hidden>
+        <small>FINAL SCORES</small>
+        <h1 id="winner"></h1>
+        <div id="podium"></div>
+        <div id="finishActions" hidden>
+          <button id="again" class="gold">Play again</button>
+          <a href="/">My lessons</a>
+        </div>
+        <div class="panel">
+          <h3>Class scores</h3>
+          <p>Game points only. These do not change assessment marks.</p>
+          <ol id="scores"></ol>
+        </div>
+      </section>
+    </main>
+    <div id="status" role="alert">Connecting to the arena…</div>
+  </body>
+</html>

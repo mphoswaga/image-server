@@ -241,7 +241,7 @@ function createFishQuestLive({ app, games, roster, requireAuth, requireGameAcces
     wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
     server.on('upgrade', (req, socket, head) => {
       const url = new URL(req.url, 'http://localhost');
-      if (url.pathname === '/ws/colonyquest-live') return;
+      if (url.pathname === '/ws/colonyquest-live' || url.pathname === '/ws/tomato') return;
       if (url.pathname !== '/ws/fishquest') { socket.destroy(); return; }
       try {
         const origin = req.headers.origin && new URL(req.headers.origin);

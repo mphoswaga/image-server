@@ -1,0 +1,270 @@
+const { WebSocketServer } = require("ws");
+const { randomUUID } = require("node:crypto");
+const { Match, stepMs } = require("./public/tomato/engine");
+const { pack } = require("./public/tomato/wire");
+function register({
+  app,
+  games,
+  roster,
+  requireGameAccess,
+  gameSessionCanAccess,
+}) {
+  const rooms = new Map(),
+    passes = new Map();
+  const send = (ws, data) => {
+    if (ws.readyState === 1) ws.send(JSON.stringify(data));
+  };
+  function allowed(g, session, room) {
+    return (
+      session &&
+      session.gameId === g.id &&
+      !games.isStudentRemoved(g, session.studentId) &&
+      gameSessionCanAccess(g, session) &&
+      (!room.rosterId || room.rosterId === session.rosterId) &&
+      (!g.cutoffAt || Date.parse(g.cutoffAt) > Date.now())
+    );
+  }
+  function rosterInfo(g) {
+    return games
+      .getRosterIds(g)
+      .map((id) => roster.getRoster(g.teacherId, id))
+      .filter(Boolean)
+      .map((r) => ({ id: r.id, name: r.name }));
+  }
+  function issue(res, pass) {
+    const key = randomUUID();
+    passes.set(key, { ...pass, expires: Date.now() + 20000 });
+    res.json({ key });
+  }
+  app.post("/api/game/:id/tomato", requireGameAccess, (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const g = games.getGame(req.params.id);
+      if (!g)
+        return res.status(404).json({ error: "Question set unavailable." });
+      const teacher = !!req.userId && req.userId === g.teacherId;
+      const b = req.body || {};
+      let room = rooms.get(g.id);
+      if (!teacher) {
+        const student = req.gameSession;
+        if (!room || !allowed(g, student, room))
+          return res
+            .status(403)
+            .json({
+              error: "Ask your teacher to open Tomato Tag for your class.",
+            });
+        return issue(res, { room, student });
+      }
+      const classes = rosterInfo(g);
+      if (b.action === "open") {
+        if (room && room.match.phase !== "ended")
+          throw Error("A match is already open. Reconnect to it first.");
+        if (g.cutoffAt && Date.parse(g.cutoffAt) <= Date.now())
+          throw Error("Reopen this question set before starting.");
+        if (
+          games.getRosterIds(g).length &&
+          !classes.some((r) => r.id === b.rosterId)
+        )
+          throw Error("Choose an assigned class.");
+        const match = new Match(g.questions, b.lives, b.minutes);
+        if (room) for (const ws of room.clients) ws.close(4001, "New game");
+        room = {
+          match,
+          clients: new Set(),
+          rosterId: classes.length ? b.rosterId : null,
+          gameId: g.id,
+          code: g.roomCode,
+          updated: Date.now(),
+          deadline: Date.parse(g.cutoffAt),
+          next: 0,
+        };
+        rooms.set(g.id, room);
+      }
+      if (!room || (b.action === "setup" && room.match.phase === "ended"))
+        return res.json({
+          setup: true,
+          title: g.lessonTitle,
+          classes,
+          count: g.questions.length,
+        });
+      issue(res, { teacher: true, room });
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  function sync(room) {
+    const s = room.match;
+    const players = s.players.map((p) => ({
+      name: p.name,
+      online: p.online,
+      score: p.score,
+      asked: p.asked,
+      correct: p.correct,
+      lives: p.lives,
+    }));
+    for (const ws of room.clients) {
+      send(ws, {
+        type: "room",
+        phase: s.phase,
+        w: s.w,
+        h: s.h,
+        players,
+        code: room.code,
+        lives: s.lives,
+        minutes: s.minutes,
+        you: ws.p?.id ?? -1,
+      });
+    }
+  }
+  function frame(room) {
+    const s = room.match,
+      bytes = pack(s);
+    for (const ws of room.clients) {
+      if (ws.readyState !== 1 || ws.bufferedAmount > 8192) continue;
+      const quiz = ws.p?.quiz;
+      if (ws.quiz !== quiz?.id) {
+        ws.quiz = quiz?.id;
+        send(
+          ws,
+          quiz
+            ? {
+                type: "quiz",
+                id: quiz.id,
+                question: quiz.q.question,
+                options: quiz.q.options,
+                until: quiz.until,
+              }
+            : { type: "quiz" },
+        );
+      }
+      ws.send(bytes);
+    }
+  }
+  function connect(ws, { room, student, teacher }) {
+    const s = room.match;
+    ws.alive = true;
+    ws.on("pong", () => (ws.alive = true));
+    ws.on("error", () => ws.terminate());
+    if (!teacher) {
+      try {
+        ws.p = s.join(student.studentId, student.name || "Pilot");
+        for (const old of room.clients)
+          if (old.p === ws.p) {
+            room.clients.delete(old);
+            old.close(4002, "Another tab");
+          }
+      } catch (e) {
+        send(ws, { type: "deny", error: e.message });
+        ws.close(4003);
+        return;
+      }
+    }
+    room.clients.add(ws);
+    room.updated = Date.now();
+    sync(room);
+    ws.on("close", () => {
+      if (!room.clients.delete(ws)) return;
+      if (ws.p) {
+        ws.p.online = false;
+        ws.p.input = null;
+      }
+      room.updated = Date.now();
+      sync(room);
+    });
+    let windowStart = 0,
+      count = 0;
+    ws.on("message", (raw) => {
+      const now = Date.now();
+      if (now - windowStart > 1000) {
+        windowStart = now;
+        count = 0;
+      }
+      if (++count > 40 || !room.clients.has(ws)) return;
+      try {
+        const m = JSON.parse(raw);
+        if (!teacher) {
+          if (m.type === "move") s.steer(ws.p, m);
+          if (m.type === "answer") {
+            const ok = s.answer(ws.p, m.id, m.choice);
+            if (ok !== undefined) send(ws, { type: "answer", ok });
+          }
+          return;
+        }
+        if (m.type === "start" && s.phase === "lobby") s.start();
+        else if (m.type === "pause" && s.phase === "play") s.phase = "paused";
+        else if (m.type === "resume" && s.phase === "paused") s.phase = "play";
+        else if (m.type === "end") s.phase = "ended";
+        else return;
+        sync(room);
+      } catch (e) {
+        send(ws, { type: "error", error: e.message });
+      }
+    });
+  }
+  let ticks = 0;
+  const clock = setInterval(() => {
+    const now = Date.now();
+    ticks++;
+    if (ticks % 100 === 0)
+      for (const [id, p] of passes) if (now >= p.expires) passes.delete(id);
+    for (const [id, r] of rooms) {
+      const s = r.match;
+      if (!r.clients.size && now - r.updated > 120000) {
+        rooms.delete(id);
+        continue;
+      }
+      if (ticks % 200 === 0)
+        for (const ws of r.clients) {
+          if (!ws.alive) ws.terminate();
+          else {
+            ws.alive = false;
+            ws.ping();
+          }
+        }
+      if (s.phase !== "ended" && now >= r.deadline) {
+        s.phase = "ended";
+        sync(r);
+      }
+      if (s.phase !== "play") continue;
+      s.tick();
+      if (s.phase === "ended") sync(r);
+      else if (ticks % 2 === 0) frame(r);
+    }
+  }, stepMs);
+  clock.unref();
+  return {
+    active(g, session) {
+      const room = rooms.get(g.id);
+      return (
+        !!room && room.match.phase !== "ended" && !!allowed(g, session, room)
+      );
+    },
+    attach(server) {
+      const wss = new WebSocketServer({
+        noServer: true,
+        maxPayload: 512,
+        perMessageDeflate: false,
+      });
+      server.on("upgrade", (req, socket, head) => {
+        if (req.url !== "/ws/tomato") return;
+        try {
+          if (new URL(req.headers.origin).host !== req.headers.host)
+            return socket.destroy();
+          const key = req.headers["sec-websocket-protocol"],
+            p = passes.get(key);
+          if (
+            !p ||
+            p.expires <= Date.now() ||
+            rooms.get(p.room.gameId) !== p.room
+          )
+            return socket.destroy();
+          passes.delete(key);
+          wss.handleUpgrade(req, socket, head, (ws) => connect(ws, p));
+        } catch {
+          socket.destroy();
+        }
+      });
+    },
+  };
+}
+module.exports = { register };

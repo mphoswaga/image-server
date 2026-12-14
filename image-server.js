@@ -5890,6 +5890,7 @@ app.post('/api/google-slides/export/:id', requireAuth, async (req, res) => {
 });
 
 // ── Student game: create from a deck, play, store results ──────────────────
+const tomatoTag = require('./tomato-tag').register({app,games,roster,requireGameAccess,gameSessionCanAccess});
 const fishQuestLive = createFishQuestLive({ app, games, roster, requireAuth, requireGameAccess, gameSessionCanAccess, jwtSecret: JWT_SECRET, canEditQuestions: id => !colonyQuestMultiplayer.getMatch(id) || colonyQuestMultiplayer.getMatch(id).state.phase === 'ended' });
 const colonyQuestMultiplayer = createColonyQuestMultiplayer({ app, games, roster, requireAuth, requireGameAccess, gameSessionCanAccess, jwtSecret: JWT_SECRET });
 
@@ -6224,7 +6225,7 @@ app.get('/api/game/:id', requireGameAccess, (req, res) => {
   if (req.gameSession && req.gameSession.gameId !== g.id) return res.status(403).json({ error: 'Session is for a different game.' });
   if (!gameSessionCanAccess(g, req.gameSession)) return res.status(403).json({ error: 'This game is no longer assigned to your class.' });
   const hasRoster = games.getRosterIds(g).length > 0;
-  res.json({ id: g.id, lessonTitle: g.lessonTitle, subject: g.subject, topic: g.topic, grade: g.grade, mode: g.mode || 'arcade', summary: g.summary, questionCount: (g.questions || []).length, teacherName: g.teacherName, hasRoster, students: hasRoster ? classListForGame(g) : [], highScores: games.getHighScores(g.id), canManageColonyQuest: !!req.userId && g.teacherId === req.userId });
+  res.json({ id: g.id, lessonTitle: g.lessonTitle, subject: g.subject, topic: g.topic, grade: g.grade, mode: g.mode || 'arcade', summary: g.summary, questionCount: (g.questions || []).length, teacherName: g.teacherName, hasRoster, students: hasRoster ? classListForGame(g) : [], highScores: games.getHighScores(g.id), tomatoActive: tomatoTag.active(g,req.gameSession), canManageColonyQuest: !!req.userId && g.teacherId === req.userId });
 });
 
 // Student: the questions, WITHOUT the correct answers.
@@ -7593,5 +7594,6 @@ app.use((err, req, res, next) => {
 });
 
 const httpServer = app.listen(PORT, () => console.log(`LessonCope running at http://localhost:${PORT}`));
+tomatoTag.attach(httpServer);
 fishQuestLive.attach(httpServer);
 colonyQuestMultiplayer.attach(httpServer);

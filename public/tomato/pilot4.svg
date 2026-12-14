@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 180"><defs><linearGradient id="s5" x2="0" y2="1"><stop stop-color="white"/><stop offset=".34" stop-color="#79daff"/><stop offset="1" stop-color="#327cdb"/></linearGradient><linearGradient id="g5" x2=".6" y2="1"><stop stop-color="#bcfaff"/><stop offset=".5" stop-color="#4675ac"/><stop offset="1" stop-color="#182456"/></linearGradient></defs>
+<g stroke="#0b1034" stroke-width="5" stroke-linejoin="round">
+<ellipse cx="100" cy="136" rx="57" ry="29" fill="#37376c"/><ellipse cx="100" cy="149" rx="36" ry="12" fill="#79daff"/>
+<path d="M15 116Q22 79 100 79T185 116Q185 146 100 148T15 116" fill="#327cdb"/>
+<ellipse cx="100" cy="112" rx="86" ry="28" fill="url(#s5)"/>
+<path d="M38 105C29-9 171-9 162 105Q102 142 38 105" fill="url(#g5)"/>
+</g>
+<path d="M45 94C47 2 155 8 155 93" fill="none" stroke="#bffbff" stroke-width="3"/>
+<path d="M60 53Q68 41 84 37" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/>
+<path fill="#79daff" d="M57 93L59 51L96 72L137 50L144 91"/>
+<rect x="56" y="59" rx="36" width="88" height="61" fill="#79daff"/>
+<rect x="51" y="79" rx="7" width="10" height="22" fill="#327cdb"/><rect x="139" y="79" rx="7" width="10" height="22" fill="#327cdb"/>
+<g fill="#172048"><ellipse cx="81" cy="85" rx="6" ry="9"/><circle cx="82" cy="82" r="2.6" fill="white"/><ellipse cx="119" cy="85" rx="6" ry="9"/><circle cx="120" cy="82" r="2.6" fill="white"/><path d="M92 94Q100 107 108 94Z"/></g>
+<g fill="#ff6a70" opacity=".66"><ellipse cx="71" cy="97" rx="7" ry="4"/><ellipse cx="129" cy="97" rx="7" ry="4"/></g>
+<path d="M40 104Q100 129 160 104Q142 126 100 126T40 104" fill="#27386a"/>
+<ellipse cx="33" cy="113" rx="7.5" ry="4.6" fill="#fffacf" stroke="#283354" stroke-width="3"/><ellipse cx="66.5" cy="125" rx="7.5" ry="4.6" fill="#fffacf" stroke="#283354" stroke-width="3"/><ellipse cx="100" cy="129" rx="7.5" ry="4.6" fill="#fffacf" stroke="#283354" stroke-width="3"/><ellipse cx="133.5" cy="125" rx="7.5" ry="4.6" fill="#fffacf" stroke="#283354" stroke-width="3"/><ellipse cx="167" cy="113" rx="7.5" ry="4.6" fill="#fffacf" stroke="#283354" stroke-width="3"/>
+<ellipse cx="100" cy="148" rx="22" ry="5" fill="white"/></svg>

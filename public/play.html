@@ -391,6 +391,10 @@
       }
       if(!r.ok){ const d=await r.json().catch(()=>({})); $('loading').innerHTML='<p class="center">'+esc(d.error||'Game not found.')+'</p>'; show('loading'); return; }
       game=await r.json();
+      const activity=new URLSearchParams(location.search).get('activity');
+      if(activity==='tomato'||(!activity&&game.tomatoActive)){
+        location.replace('/tomato/?game='+encodeURIComponent(GAME_ID));return;
+      }
       if(new URLSearchParams(location.search).get('activity')==='codequest'){location.replace('/codequest.html?game='+encodeURIComponent(GAME_ID));return;}
       if(new URLSearchParams(location.search).get('activity')==='colonyquest-solo'){location.replace('/colonyquest-live-play/'+GAME_ID+'?solo=1');return;}
       if(new URLSearchParams(location.search).get('activity')==='colonyquest-live'){location.replace('/colonyquest-live-play/'+GAME_ID);return;}

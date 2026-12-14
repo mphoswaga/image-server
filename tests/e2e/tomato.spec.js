@@ -1,0 +1,216 @@
+const { test, expect } = require("@playwright/test"),
+  pptxgen = require("pptxgenjs");
+const { signInDisposableTeacher, expectNoPageOverflow } = require("./helpers");
+async function create(page, rosterIds = []) {
+  if (!rosterIds.length) await signInDisposableTeacher(page, "-tomato");
+  const pptx = new pptxgen();
+  pptx
+    .addSlide()
+    .addText("Computers have screens.", { x: 1, y: 1, w: 5, h: 1 });
+  const r = await page.request.post("/api/game/from-pptx", {
+    multipart: {
+      file: {
+        name: "devices.pptx",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        buffer: await pptx.write({ outputType: "nodebuffer" }),
+      },
+      subject: "ICT",
+      topic: "Devices",
+      grade: "Grade 2",
+      questionCount: "4",
+      mode: "arcade",
+      rosterIds: JSON.stringify(rosterIds),
+    },
+  });
+  expect(r.ok(), await r.text()).toBeTruthy();
+  const { gameId } = await r.json();
+  expect(
+    (
+      await page.request.patch(`/api/game/${gameId}/questions`, {
+        data: {
+          questions: [
+            {
+              question: "Which device shows pictures?",
+              options: ["Monitor", "Keyboard"],
+              correctIndex: 0,
+              explanation: "A monitor shows pictures.",
+            },
+            {
+              question: "Which device types letters?",
+              options: ["Mouse", "Keyboard"],
+              correctIndex: 1,
+            },
+          ],
+        },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  return gameId;
+}
+test("class lobby, pilot controls, pause, reconnect and finish", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const id = await create(page);
+  await page.goto("/tomato/?game=" + id);
+  await page.click("#open");
+  await expect(page.locator("#start")).toBeDisabled();
+  const students = [];
+  try {
+    for (const name of ["Mia", "Sam"]) {
+      const p = await browser.newPage({ baseURL });
+      students.push(p);
+      const res = await p.request.post("/api/game/" + id + "/enter", {
+        data: { studentId: "TAG-" + name, name, pin: "1234" },
+      });
+      expect(res.ok(), await res.text()).toBeTruthy();
+      await p.goto("/play/" + id);
+      await expect(p.locator("#lobby")).toBeVisible();
+    }
+    await page.click("#start");
+    const p = students[0];
+    await expect(p.locator("#identity")).toContainText("Mia");
+    await page.selectOption("#follow", "0");
+    await page.click("#pause");
+    await expect(p.locator("#paused")).toBeVisible();
+    await p.reload();
+    await expect(p.locator("#paused")).toBeVisible();
+    await page.click("#pause");
+    await expect(p.locator("#identity")).toContainText("Mia");
+    await p.keyboard.down("ArrowRight");
+    await p.waitForFunction(() => arena.frame.players[0].x > 400);
+    await p.keyboard.up("ArrowRight");
+    page.once("dialog", (d) => d.accept());
+    await page.click("[data-action=end]:visible");
+    await expect(p.locator("#scores li")).toHaveCount(2);
+    await page.click("#again");
+    await expect(page.locator("#setup")).toBeVisible();
+  } finally {
+    for (const p of students) await p.close();
+  }
+});
+test("local practice and protected crate quiz", async ({ page }) => {
+  await page.goto("/tomato/?demo=1");
+  await page.click("#open");
+  await page.click("#start");
+  await expect(page.locator("#identity")).toContainText("You");
+  await page.keyboard.down("ArrowRight");
+  await expect(page.locator("#question")).toBeVisible();
+  await page.keyboard.up("ArrowRight");
+  await page
+    .locator("#answers button")
+    .nth(await page.evaluate(() => local.players[0].quiz.q.correctIndex))
+    .click();
+  await expect(page.locator("#power")).toBeVisible();
+});
+test("25 simultaneous student connections receive live frames", async ({
+  page,
+  baseURL,
+  playwright,
+}, info) => {
+  test.skip(
+    info.project.name !== "windows-100",
+    "One local load test per suite",
+  );
+  const WebSocket = require("ws");
+  const { unpack } = require("../../public/tomato/wire");
+  const id = await create(page);
+  await page.goto("/tomato/?game=" + id);
+  await page.click("#open");
+  await expect(page.locator("#lobby")).toBeVisible();
+  const peers = [];
+  try {
+    for (let i = 0; i < 25; i++) {
+      const ctx = await playwright.request.newContext({ baseURL });
+      const auth = await ctx.post("/api/game/" + id + "/enter", {
+        data: { studentId: "TAG-CLASS-" + i, name: "Pilot " + i, pin: "1234" },
+      });
+      expect(auth.ok(), await auth.text()).toBeTruthy();
+      const r = await ctx.post("/api/game/" + id + "/tomato", {
+        data: { action: "setup" },
+      });
+      const { key } = await r.json();
+      await ctx.dispose();
+      const ws = new WebSocket(
+        baseURL.replace("http", "ws") + "/ws/tomato",
+        key,
+        { origin: baseURL },
+      );
+      const peer = { ws, frames: 0 };
+      peers.push(peer);
+      ws.on("message", (data, binary) => {
+        if (!binary) return;
+        const snap = unpack(
+          data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
+        );
+        if (snap.players.length === 25) peer.frames++;
+        ws.send(
+          JSON.stringify({ type: "move", x: 1, y: 0, angle: i, fire: true }),
+        );
+      });
+    }
+    await expect(page.locator("#ready")).toContainText("25 ready");
+    await page.click("#start");
+    await expect
+      .poll(() => Math.min(...peers.map((p) => p.frames)))
+      .toBeGreaterThanOrEqual(20);
+    await expect(page.locator("#points")).toContainText("25 flying");
+    page.once("dialog", (d) => d.accept());
+    await page.click("[data-action=end]:visible");
+    await expect(page.locator("#scores li")).toHaveCount(25);
+  } finally {
+    for (const peer of peers) peer.ws.close();
+  }
+});
+test("only the selected class joins from shared content", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  await signInDisposableTeacher(page, "-tomato-roster");
+  const classes = [];
+  for (const name of ["Green", "Gold"]) {
+    const studentId =
+      "TAG" + name + info.project.name.replace(/[^a-z0-9]/g, "");
+    const response = await page.request.post("/api/roster", {
+      data: {
+        name,
+        rows: [{ ID: studentId, Name: name }],
+        idCol: "ID",
+        nameCol: "Name",
+      },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    classes.push({ id: (await response.json()).id, studentId, name });
+  }
+  const id = await create(
+    page,
+    classes.map((c) => c.id),
+  );
+  await page.goto("/tomato/?game=" + id);
+  await page.selectOption("#rosters", classes[1].id);
+  await page.click("#open");
+  await expect(page.locator("#lobby")).toBeVisible();
+  for (const c of classes) {
+    const p = await browser.newPage({ baseURL });
+    try {
+      const r = await p.request.post("/api/game/" + id + "/enter", {
+        data: { studentId: c.studentId, pin: "1234" },
+      });
+      expect(r.ok(), await r.text()).toBeTruthy();
+      const response = await p.request.post("/api/game/" + id + "/tomato", {
+        data: { action: "open" },
+      });
+      expect(response.status()).toBe(c === classes[1] ? 200 : 403);
+      if (c === classes[1]) {
+        await p.goto("/play/" + id);
+        await expect(page.locator("#pilots")).toContainText("Gold");
+        await expect(p.locator("#host")).toBeHidden();
+      }
+    } finally {
+      await p.close();
+    }
+  }
+});
