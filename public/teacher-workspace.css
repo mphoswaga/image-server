@@ -412,3 +412,56 @@ body:has(#gamesPanel[style*="display: block"]) .wrap>.hero{display:none}
 .game-library-row .library-lesson h3,.game-library-row .library-lesson p{overflow-wrap:anywhere}
 
 #gamesPanel .library-heading h2>span[data-ui-i18n]{font:inherit;letter-spacing:inherit;background:none;color:inherit;padding:0;margin:0;border-radius:0}
+
+/* EducScope teaching desk */
+.games-only #reportingLink {display:none}
+#mainNavMenu {background:#103b35;border:0}
+#mainNavMenu .nav-link {color:#eff8ed!important;background:transparent;border-radius:8px;box-shadow:none}
+#mainNavMenu .nav-link:is(:hover,:focus-visible) {background:#27564c}
+#mainNavMenu .nav-link.nav-active {background:#d5eed4;color:#103b35!important}
+#mainNavMenu :is(.nav-group-label,.app-version) {color:#b4d3c7}
+#mainNavMenu .nav-link .ic {color:inherit}
+#app:has(#modeSelect:not([style*="none"])) :is(.hero .tagline,.steps) {display:none!important}
+#app #modeSelect {border:0;gap:14px}
+.today-banner {grid-column:1/-1;background:#e0eddf url('/school-day.svg') right bottom / auto 100% no-repeat;border-radius:16px;padding:24px 45% 24px 26px;overflow-wrap:anywhere}
+#todayDate {text-transform:uppercase;letter-spacing:.1em;color:#385d51;font-size:11px;font-weight:800}
+.today-banner h2 {font:500 28px/1.2 Fraunces,Georgia,serif;margin:9px 0;color:#153d36}
+.today-banner p {margin:0 0 16px;font-size:13px;color:#36594d}
+#app #modeSelect .mode-card {display:flex;flex-direction:column;align-items:start;gap:9px;padding:20px;background:white;border:1px solid #d5ded6;border-radius:14px;box-shadow:none;min-width:0}
+#app #modeSelect .mode-card:hover {background:#edf5eb;border-color:#599277}
+#app #modeSelect .mode-card::before,#app #modeSelect .mode-card::after {content:none}
+#app #modeSelect .mc-sub {text-align:left}
+#app .lesson-desk-actions {padding:0;border:0}
+@media(min-width:901px){
+  #app #modeSelect {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .today-banner {padding:18px;background-image:none}
+  #app #modeSelect .mode-card {min-height:0}
+}
+@media(min-width:1101px){
+  #mainNavMenu {padding:12px 15px}
+  #mainNavMenu .nav-link {min-height:39px;padding:9px 13px}
+  #app:has(#marksPanel[style*="block"]) {padding-top:15px}
+}
+#marksPanel>.page-hd {padding:0;margin-bottom:12px;border:0}
+#marksPanel>.page-hd h2 {font:500 30px Fraunces,Georgia,serif}
+#marksPanel>.page-hd .page-sub {display:none}
+#marksPanel #marksClassBar {margin-bottom:10px!important}
+#marksBody .gb-summary {margin-bottom:12px}
+#marksBody .gb-stat,#marksBody .gb-stat:first-child {padding:8px 12px}
+#marksBody .gb-stat .v {font-size:21px}
+#marksBody .marks-sheet-tools {margin-bottom:5px;flex-wrap:wrap;font-size:12px}
+#marksBody .marks-sheet-tools summary {cursor:pointer}
+#marksBody table.gb th {padding:8px}
+#marksBody table.gb tbody td {padding-block:5px}
+#marksBody .marks-search {min-width:0}
+#marksBody .marks-search :is(input,select) {min-width:0;flex:1}
+#marksBody .marks-search {white-space:nowrap}
+#marksBody .marks-sheet-tools>div {max-width:100%}
+#marksViewNote {color:#47645a}
+@media(max-width:700px){
+  #marksBody .marks-sheet-tools>div {width:100%;display:grid!important;grid-template-columns:minmax(0,1fr)}
+  #marksBody .marks-search {display:grid;grid-template-columns:95px minmax(0,1fr)}
+  #marksBody .marks-search :is(input,select) {width:100%!important;box-sizing:border-box}
+}

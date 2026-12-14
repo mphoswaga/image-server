@@ -2671,7 +2671,7 @@
 </style>
   <link rel="stylesheet" href="/byte-feedback.css" />
 <link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=3"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
-  <link rel="stylesheet" href="/teacher-workspace.css?v=6">
+  <link rel="stylesheet" href="/teacher-workspace.css?v=7">
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -2863,7 +2863,7 @@
       <span>Menu</span>
     </div>
     <div class="nav-group-label" data-ui-i18n>Teaching</div>
-    <button id="homeBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg><span class="app-menu-label">Plan</span></button>
+    <button id="homeBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg><span class="app-menu-label">Today</span></button>
     <button id="lessonsBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span class="app-menu-label">My lessons</span></button>
     <button id="gamesBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span class="app-menu-label" data-ui-i18n>My games</span></button>
     <a id="practiceBtn" class="nav-link" href="/practice" style="display:none;text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span class="app-menu-label">Practice</span></a>
@@ -2871,6 +2871,7 @@
     <button id="marksBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-results"/></svg><span class="app-menu-label">Marks</span></button>
     <div class="nav-group-label" data-ui-i18n>Classes & families</div>
     <button id="rostersBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="app-menu-label" data-ui-i18n>Rosters</span></button>
+    <a id="reportingLink" class="nav-link" target="_blank" rel="noopener" href="https://teacher.educscope.com/" title="Open TeacherScope in a new tab"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg><span class="app-menu-label">Reporting ↗</span></a>
     <a class="nav-link" href="/newsletters.html"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span class="app-menu-label" data-ui-i18n>Newsletters</span></a>
     <div class="nav-group-label" data-ui-i18n>Tools & support</div>
     <button id="creditsBtn" class="nav-link" type="button" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-meter"/></svg><span id="creditsNavLabel" class="app-menu-label">Usage</span><span id="creditsNavBadge" class="credits-badge" style="display:none"></span></button>
@@ -2959,10 +2960,16 @@
 
     <!-- Entry mode: start fresh, or bring your own plan / slides -->
     <div class="mode-select" id="modeSelect" aria-label="Choose your starting point">
+      <div class="today-banner">
+        <div id="todayDate"></div>
+        <h2 id="recentLesson">Your teaching desk</h2>
+        <p id="recentDetail">Open your lesson library or start a new lesson below.</p>
+        <button type="button" class="btn primary" id="todayLibrary">Open library</button>
+      </div>
       <nav class="lesson-desk-actions" aria-label="Your teaching desk">
         <button type="button" id="deskContinue"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg>Continue planning</button>
         <button type="button" id="deskClass"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Open a class</button>
-        <button type="button" id="deskMark"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Mark submitted work</button>
+        <button type="button" id="deskMark"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Mark submitted work<span id="todayCount"></span></button>
       </nav>
       <button type="button" class="mode-card active" data-mode="plan">
         <svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg>
@@ -7674,7 +7681,10 @@
     // ---- App switcher ----
     async function loadAppConfig(){
       try{ const d=await fetch('/api/config/apps').then(r=>r.json());
-        if(d.teacherScopeUrl) $('teacherScopeLink').href=d.teacherScopeUrl;
+        if(d.teacherScopeUrl) {
+          $('teacherScopeLink').href=d.teacherScopeUrl;
+          $('reportingLink').href=d.teacherScopeUrl;
+        }
         gifsAvailable=!!d.gifs;
         if($('pickerGifBtn')) $('pickerGifBtn').style.display=gifsAvailable?'':'none';
       }catch{}
@@ -8081,7 +8091,7 @@
       }catch(err){ setRollbackStatus(`Rollback failed: ${err.message}`,'err'); }
       finally{ button.innerHTML=original; button.disabled=!(releaseManagerState&&releaseManagerState.configured&&target.options.length); }
     });
-    function setActiveNav(id){ document.querySelectorAll('.nav-link').forEach(el=>el.classList.toggle('nav-active',el.id===id)); }
+    function setActiveNav(id){ if(id==='homeBtn' && $('modeSelect').style.display!=='none') void refreshTeachingDesk(); document.querySelectorAll('.nav-link').forEach(el=>el.classList.toggle('nav-active',el.id===id)); }
     async function goHome(){ await saveWorkspaceNow(); clearWorkspaceState(); hideAllPanels(); stepsEl.style.display='flex'; setStartMode('plan'); setActiveNav('homeBtn'); history.pushState({lessonFlowPage:0},'','#plan'); window.scrollTo({top:0,behavior:'smooth'}); }
     function closeMainNavMenu(){ $('nav')?.classList.remove('menu-open'); $('navMenuBtn')?.setAttribute('aria-expanded','false'); }
     function toggleMainNavMenu(e){
@@ -8098,12 +8108,44 @@
       await saveWorkspaceNow();
       hideAllPanels(); stepsEl.style.display='flex'; show('plan'); setActiveNav('homeBtn');
     };
+    $('todayLibrary').onclick=openLessons;
+    let deskVersion=0;
+    async function refreshTeachingDesk(){
+      const request=++deskVersion;
+      $('todayDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+      $('todayCount').textContent='';
+      $('recentLesson').textContent='Your teaching desk';
+      $('recentDetail').textContent='Open your lesson library or start a new lesson below.';
+      async function load(path,render){
+        try {
+          const response=await fetch(path);
+          if(!response.ok)return;
+          const data=await response.json();
+          if(request===deskVersion)render(data);
+        } catch { /* Existing library and marking actions remain usable offline. */ }
+      }
+      await Promise.all([
+        load('/api/lesson-workspaces',({lessons=[]})=>{
+          const last=latestLesson(lessons);
+          if(!last)return;
+          $('recentLesson').textContent=last.topic||last.title||'Untitled lesson';
+          $('recentDetail').textContent=['Last edited',last.subject,last.grade,last.hasPlan?'Lesson plan':'',last.deckCount?'Slides':''].filter(Boolean).join(' · ');
+        }),
+        load('/api/assignments',({assignments=[]})=>{
+          const pending=assignments.filter(a=>!a.teacherMarked&&!a.schoolSystemCaptured).length;
+          if(pending)$('todayCount').textContent=' · '+pending+' pending';
+        })
+      ]);
+    }
+    function latestLesson(lessons){
+      return lessons.filter(lesson=>!lesson.archived).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt))[0];
+    }
     $('deskContinue').onclick=async()=>{
       try {
         const response=await fetch('/api/lesson-workspaces');
         if(!response.ok) throw Error('Could not open saved lessons.');
         const {lessons=[]}=await response.json();
-        const latest=lessons.filter(lesson=>!lesson.archived).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt))[0];
+        const latest=latestLesson(lessons);
         if(latest) await resumeLessonWorkspace(latest.id);
         else setStartMode('plan',true);
       } catch(error){toast(error.message);}
@@ -9188,6 +9230,7 @@
       score.focus();
     }
     const marksTaskViews = new Map();
+    const marksGroupViews = new Map();
     function renderGradebook(g){
       $('marksBody').classList.remove('show-weights');
       if(!g.assessments.length){ $('marksBody').innerHTML='<div class="empty-state"><p>No recorded assessments for this class yet</p><p style="font-size:13px;color:var(--muted)">Tick “Marked by teacher” on a completed test or project. Games appear here automatically.</p></div>'; return; }
@@ -9217,23 +9260,29 @@
         <td class="avg">${r.average!=null?`<span class="gb-cell ${pctClass(r.average)}">${pctTxt(r.average)}</span>`:'<span class="gb-none">—</span>'}</td>
       </tr>`).join('');
       const foot=`<tr><td class="sticky">Class average</td>${g.assessments.map(a=>`<td>${pctTxt(a.average)}</td>`).join('')}<td>${pctTxt(g.classAverage)}</td></tr>`;
-      $('marksBody').innerHTML=summary+`<div class="marks-sheet-tools"><div><h3>Class mark sheet</h3><p>Enter a classwork mark in an empty assessment cell. Select an existing mark to adjust it, or the title to review submitted work. * marks an adjusted total.</p></div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label class="marks-search">View task<select id="marksTaskSelect" style="width:min(260px,100%);min-width:0"><option value="">All tasks</option>${g.assessments.map((task,index)=>`<option value="${index}">${esc(task.title)}</option>`).join('')}</select></label><label class="marks-search">Find a student<input id="marksStudentSearch" type="search" placeholder="Search by name"></label></div></div><details class="marks-average-settings"><summary>Average settings</summary><p>Weight 1 counts normally, 0.5 counts half, and 0 excludes an assessment from the weighted average.</p></details><div class="gb-scroll" tabindex="0" role="region" aria-label="Class mark sheet"><table class="gb" style="--marks-sheet-width:${190+132*g.assessments.length+95}px"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div><p id="marksSearchEmpty" class="hint" hidden>No students match this name.</p><details class="marks-overview"><summary><span>Assessment overview</span><small>Compare results and identify areas to revisit</small></summary>${LearningReport.html(LearningReport.gradebook(g))}</details>`;
+      $('marksBody').innerHTML=summary+`<div class="marks-sheet-tools"><details><summary>Marking help</summary><p>Enter a classwork mark in an empty assessment cell. Select an existing mark to adjust it, or the title to review submitted work. * marks an adjusted total.</p></details><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label class="marks-search">View task<select id="marksTaskSelect" style="width:min(260px,100%);min-width:0"><option value="">All tasks</option>${g.assessments.some(a=>a.kind==='assignment')&&g.assessments.some(a=>a.kind!=='assignment')?'<option value="formal">Assessments only</option><option value="games">Games only</option>':''}${g.assessments.map((task,index)=>`<option value="${index}">${esc(task.title)}</option>`).join('')}</select></label><label class="marks-search">Find a student<input id="marksStudentSearch" type="search" placeholder="Search by name"></label></div></div><small id="marksViewNote" hidden>Averages and Excel export include the full mark sheet.</small><details class="marks-average-settings"><summary>Average settings</summary><p>Weight 1 counts normally, 0.5 counts half, and 0 excludes an assessment from the weighted average.</p></details><div class="gb-scroll" tabindex="0" role="region" aria-label="Class mark sheet"><table class="gb" style="--marks-sheet-width:${190+132*g.assessments.length+95}px"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div><p id="marksSearchEmpty" class="hint" hidden>No students match this name.</p><details class="marks-overview"><summary><span>Assessment overview</span><small>Compare results and identify areas to revisit</small></summary>${LearningReport.html(LearningReport.gradebook(g))}</details>`;
       const taskSelect = $('marksTaskSelect');
       const table = $('marksBody').querySelector('table.gb');
       const savedTask = marksTaskViews.get(g.rosterId);
       const savedIndex = g.assessments.findIndex(task => task.id === savedTask);
       if (savedIndex >= 0) taskSelect.value = String(savedIndex);
+      const group = marksGroupViews.get(g.rosterId);
+      if (group && [...taskSelect.options].some(o=>o.value===group)) taskSelect.value=group;
       function updateTaskColumns() {
-        const showAll = taskSelect.value === '';
-        const selectedIndex = Number(taskSelect.value);
-        if (showAll) marksTaskViews.delete(g.rosterId);
-        else marksTaskViews.set(g.rosterId, g.assessments[selectedIndex].id);
+        const value=taskSelect.value;
+        marksTaskViews.delete(g.rosterId);
+        marksGroupViews.delete(g.rosterId);
+        const grouped=value==='formal'||value==='games';
+        if(grouped) marksGroupViews.set(g.rosterId,value);
+        else if(value) marksTaskViews.set(g.rosterId,g.assessments[Number(value)].id);
+        const visible=g.assessments.map((task,index)=>grouped
+          ? (task.kind==='assignment')===(value==='formal')
+          : !value || index===Number(value));
         for (const row of table.rows) {
-          g.assessments.forEach((task,index) => {
-            row.cells[index+1].style.display = showAll || index === selectedIndex ? '' : 'none';
-          });
+          visible.forEach((show,index)=>row.cells[index+1].style.display=show?'':'none');
         }
-        const shown = showAll ? g.assessments.length : 1;
+        const shown=visible.filter(Boolean).length;
+        $('marksViewNote').hidden=!value;
         table.style.setProperty('--marks-sheet-width', `${190+132*shown+95}px`);
         table.parentElement.scrollLeft = 0;
       }

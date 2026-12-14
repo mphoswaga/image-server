@@ -1123,3 +1123,13 @@ input:focus,select:focus,textarea:focus { outline:2px solid #21654d; outline-off
 #newsletterNav button { border-radius:4px; color:#344c40; }
 #newsletterNav button:hover { background:#edf3ed; }
 #newsletterNav button[aria-current="page"] { background:#183e35; border-color:#183e35; }
+
+/* Family workspace */
+:root {background:#f8f8f3;color:#193a34}
+header,#newsletterNav {background:#103b35;color:#fff}
+header a {color:white}
+#newsletterNav {padding:12px;border-radius:14px}
+#newsletterNav button {color:#edf8f2}
+#newsletterNav button:is(:focus-visible,:hover) {background:#28574e;color:white}
+#newsletterNav button[aria-current="page"] {background:#d5eed4;color:#103b35}
+.hero h1 {font:500 clamp(26px,3vw,40px) Georgia,serif;color:#193a34}

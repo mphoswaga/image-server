@@ -2,6 +2,8 @@ const {test,expect}=require('@playwright/test');
 const {signInDisposableTeacher,expectNoPageOverflow}=require('./helpers');
 test('planning navigation and starting options',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ // The local test origin is not allowed to query the live account service.
+ await page.route('https://educscope.com/api/public-settings',r=>r.fulfill({json:{paymentPlansVisible:false}}));
  await signInDisposableTeacher(page,'ui');
  await expect(page.locator('.mode-card')).toHaveCount(3);
  await expect(page.locator('#guideHeroBtn')).toHaveCount(0);

@@ -16,7 +16,13 @@ test('Marks sheet supports search, weighting, class switching and export options
  await expect(page.getByRole('columnheader',{name:/Exploring Output Devices/})).toHaveCount(0);
  await expect(page.locator('.gb tbody tr').first().locator('td:visible')).toHaveCount(3);
  await expect(page.locator('.gb tfoot td:visible')).toHaveCount(3);
+ await taskPicker.selectOption({label:'Assessments only'});
+ await expect(page.locator('.gb tbody tr').first().locator('td:visible')).toHaveCount(5);
+ await expect(page.locator('#marksViewNote')).toBeVisible();
+ await taskPicker.selectOption({label:'Games only'});
+ await expect(page.locator('.gb tfoot td:visible')).toHaveCount(5);
  await taskPicker.selectOption({label:'All tasks'});
+ await expect(page.locator('#marksViewNote')).toBeHidden();
  await expect(page.getByRole('columnheader',{name:/Exploring Output Devices/})).toBeVisible();
  await page.route('**/api/assignment/project/results',route=>route.fulfill({json:{
   title:'ICT Project Assessment: Presenting Information on Screen',teacherMarked:true,
@@ -105,4 +111,19 @@ test('TeacherScope task selection keeps confirmed and hidden tasks when saving a
   await save.click();
   await expect(dialog).toBeHidden();
   expect(questionIds).toEqual(['q0', 'q1', 'q2']);
+});
+
+test('Teaching desk shows latest active lesson, pending tasks and library shortcut',async({page})=>{
+ await page.route('**/api/lesson-workspaces',r=>r.fulfill({json:{lessons:[
+   {id:'1',topic:'Old lesson',updatedAt:'2026-09-01'},{id:'2',topic:'File sizes',updatedAt:'2026-09-02'},
+   {id:'3',topic:'Removed lesson',updatedAt:'2026-09-03',archived:true}
+ ]}}));
+ await page.route('**/api/assignments',r=>r.fulfill({json:{assignments:[{teacherMarked:true},{schoolSystemCaptured:true},{}]}}));
+ await signInDisposableTeacher(page,'desk');
+ await expect(page.locator('#recentLesson')).toHaveText('File sizes');
+ await expect(page.locator('#todayCount')).toContainText('1 pending');
+ await expectNoPageOverflow(page);
+ await page.locator('#todayLibrary').click();
+ await expect(page.locator('#lessonsPanel')).toBeVisible();
+ await expect(page.locator('#recentLesson')).toBeHidden();
 });
