@@ -181,6 +181,7 @@ function register({
                 type: "quiz",
                 id: quiz.id,
                 tagged: quiz.tagged,
+                crate: quiz.crate,
                 question: quiz.q.question,
                 options: quiz.q.options,
                 until: quiz.until,

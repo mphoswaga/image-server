@@ -417,12 +417,70 @@ canvas {
 #question h2 {
   font-size: clamp(21px, 3vw, 35px);
 }
-.crate {
+#crateSlot {
+  position: relative;
   width: 84px;
-  margin-top: -70px;
+  margin: -70px auto 0;
+  pointer-events: none;
+}
+.crate {
   display: block;
-  margin-inline: auto;
+  width: 100%;
   transform: rotate(-9deg);
+}
+#question.collected .panel {
+  border-color: #ffcb65;
+}
+#question.collected #quizKind {
+  color: #ffdd80;
+}
+#question.collected .crate {
+  filter: drop-shadow(0 0 12px #ffb53670);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #question.collected {
+    animation: pickupReveal 180ms ease-out;
+  }
+  #question.collected .crate {
+    animation: pickupSpin 540ms cubic-bezier(0.25, 0.55, 0.38, 1);
+  }
+  #question.collected #crateSlot::before {
+    content: "";
+    position: absolute;
+    inset: -50%;
+    background: url(pickup.svg) center / contain no-repeat;
+    animation: pickupBurst 440ms 260ms ease-out both;
+  }
+}
+@keyframes pickupReveal {
+  from {
+    opacity: 0.3;
+  }
+}
+@keyframes pickupSpin {
+  from {
+    transform: translate(var(--start-x, 0px), var(--start-y, 0px))
+      rotate(-7deg) scale(var(--start-scale, 0.55));
+  }
+  72% {
+    transform: translate(0, -3px) rotate(363deg) scale(1.18);
+  }
+  to {
+    transform: translate(0, 0) rotate(351deg) scale(1);
+  }
+}
+@keyframes pickupBurst {
+  from {
+    opacity: 0;
+    transform: scale(0.36);
+  }
+  28% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.2);
+  }
 }
 #answers {
   display: grid;
@@ -768,7 +826,7 @@ section#briefing:not(#game) {
   border-color: #ffcc84;
 }
 #question .hitMark,
-#question.tagged .crate {
+#question.tagged #crateSlot {
   display: none;
 }
 #question.tagged .hitMark {

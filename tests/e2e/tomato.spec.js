@@ -126,6 +126,7 @@ test("expired question set supports a class lobby, pilot controls, pause, reconn
   }
 });
 test("local practice and protected crate quiz", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/tomato/?demo=1");
   await page.click("#open");
   await page.click("#start");
@@ -138,12 +139,37 @@ test("local practice and protected crate quiz", async ({ page }) => {
   await expect(page.locator("#question")).toBeVisible();
   await page.keyboard.up("ArrowRight");
   await expect(page.locator(".hitMark")).toBeHidden();
+  await expect(page.locator("#quizKind")).toHaveText("CRATE COLLECTED!");
+  await expect(page.locator("#crateSlot .crate")).toHaveCSS(
+    "animation-name",
+    "pickupSpin",
+  );
+  await expect(page.locator("#power")).toBeHidden();
   await page
     .locator("#answers button")
     .nth(await page.evaluate(() => local.players[0].quiz.q.correctIndex))
     .click();
   await expect(page.locator("#power")).toBeVisible();
 });
+test("reduced motion keeps the pickup confirmation without spinning", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/tomato/?demo=1");
+  await page.click("#open");
+  await page.uncheck("#story");
+  await page.click("#start");
+  await expect(page.locator("#identity")).toContainText("You");
+  await page.keyboard.down("ArrowRight");
+  await expect(page.locator("#quizKind")).toHaveText("CRATE COLLECTED!");
+  await page.keyboard.up("ArrowRight");
+  await expect(page.locator("#crateSlot .crate")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await expect(page.locator("#answers button").first()).toBeEnabled();
+});
+
 for (const grouped of [false, true])
   test(
     "30 simultaneous student connections receive live frames" +

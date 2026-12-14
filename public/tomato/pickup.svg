@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-84 -84 168 168">
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#fff7b2"/>
+      <stop offset=".5" stop-color="#ffbd39" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#ff9b22" stop-opacity="0"/>
+    </radialGradient>
+    <path id="star" d="M0-13Q2-2 10 0Q2 2 0 13Q-2 2-10 0Q-2-2 0-13Z"/>
+  </defs>
+  <circle r="79" fill="url(#halo)"/>
+  <circle r="53" fill="none" stroke="#ffe885" stroke-width="3"/>
+  <path stroke="#ffc64b" stroke-linecap="round" stroke-width="5"
+    d="M-54-21l-17-7M-30-49l-7-12M5-58l1-15M53-23l14-6M56 15l17 5M-56 14l-14 4"/>
+  <g fill="#fff7b2">
+    <use href="#star" x="-54" y="-47"/>
+    <use href="#star" x="41" y="-53"/>
+    <use href="#star" x="60" y="36"/>
+    <use href="#star" x="-66" y="-4"/>
+    <use href="#star" x="-53" y="38"/>
+  </g>
+  <g fill="#ffbc3b">
+    <circle cx="-18" cy="-70" r="4"/><circle cx="67" cy="-6" r="5"/>
+    <circle cx="-72" cy="30" r="3"/><circle cx="22" cy="-61" r="3"/>
+  </g>
+</svg>

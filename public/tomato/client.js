@@ -477,13 +477,18 @@ function message(m) {
     arena.release();
     if (!m.id) return;
     $("question").classList.toggle("tagged", !!m.tagged);
+    // A reconnect can restore a quiz before the first arena frame.
+    const pickup = !!m.crate && !!arena.camera;
+    $("question").classList.toggle("collected", pickup);
     $("quizKind").textContent = arena.frame?.defense?.barrier
       ? "BREAK THE BOSS SHIELD"
       : m.tagged
         ? arena.room.defense
           ? "ALIEN HIT!"
           : "YOU WERE TAGGED!"
-        : "POWER-UP QUESTION";
+        : m.crate
+          ? "CRATE COLLECTED!"
+          : "POWER-UP QUESTION";
     $("reward").textContent = arena.room.defense
       ? "Answer correctly for rapid fire. Three in a row unlock triple shots. Five unlock super tomatoes."
       : m.tagged && arena.room.lives
@@ -501,6 +506,20 @@ function message(m) {
         return b;
       }),
     );
+    // The quiz covers the canvas immediately. Carry its crate from the last
+    // painted position to the card without delaying answers or the shield.
+    if (pickup && !arena.quiet) {
+      const { cx, cy, scale } = arena.camera;
+      const slot = $("crateSlot");
+      const rect = slot.getBoundingClientRect();
+      const dx =
+        (m.crate.x - cx) * scale + (innerWidth - rect.width) / 2 - rect.left;
+      const dy =
+        (m.crate.y - cy) * scale + (innerHeight - rect.height) / 2 - rect.top;
+      slot.style.setProperty("--start-x", dx + "px");
+      slot.style.setProperty("--start-y", dy + "px");
+      slot.style.setProperty("--start-scale", (54 * scale) / rect.width);
+    }
   } else if (m.type === "answer") {
     $("question").hidden = true;
     $("toast").hidden = false;
@@ -753,6 +772,7 @@ function simulate() {
       tagged: q?.tagged,
       until: q?.until,
       ...q?.q,
+      crate: q?.crate,
     });
   }
   arena.update(TagWire.pack(local, watch ? null : local.players[0]));
