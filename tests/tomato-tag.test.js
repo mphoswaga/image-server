@@ -218,3 +218,24 @@ test("shared classroom encoding keeps each acknowledgement and filters quiz traf
     assert.equal(unpack(snapshot(p)).ack, p.id + 1);
   }
 });
+
+test("a hit flashes on every screen, ordinary questions never splat", () => {
+  const s = match(),
+    [a, b] = s.players;
+  s.crates = [];
+  b.x = a.x + 90;
+  b.y = a.y;
+  b.shield = 0;
+  s.steer(a, { x: 0, y: 0, angle: 0, fire: true });
+  advance(s, 2);
+  s.ask(a);
+  const snapshot = prepare(s);
+  for (const viewer of [a, b, undefined]) {
+    const frame = unpack(snapshot(viewer));
+    assert.ok(frame.players[1].splash > 0);
+    assert.equal(frame.players[0].splash, 0);
+  }
+  advance(s, 12);
+  assert.equal(unpack(pack(s)).players[1].splash, 0);
+  assert.ok(b.quiz);
+});

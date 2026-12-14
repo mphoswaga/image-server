@@ -287,6 +287,7 @@
           scorer.streak++;
           p.streak = 0;
           this.onTag?.({ from: b.owner, to: p.id, streak: scorer.streak });
+          p.splatUntil = this.time + 600;
           this.ask(p, true);
           return false;
         }

@@ -74,7 +74,9 @@
       byte(p.lives);
       byte(Math.ceil(Math.max(0, p.boost - s.time) / 50));
       byte(Math.ceil(Math.max(0, p.shield - s.time) / 50));
-      byte((p.online ? 1 : 0) | (p.quiz ? 2 : 0));
+      // Spare flag bits carry the remaining effect time across skipped frames.
+      const splash = Math.max(0, (p.splatUntil || 0) - s.time) / 50;
+      byte((p.online ? 1 : 0) | (p.quiz ? 2 : 0) | (splash << 2));
     }
     for (const c of boxes) {
       word(c.x);
@@ -125,6 +127,7 @@
         shield,
         online: !!(flags & 1),
         quiz: !!(flags & 2),
+        splash: (flags >> 2) * 50,
       };
     });
     const crates = Array.from({ length: m }, () => ({ x: word(), y: word() }));

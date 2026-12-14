@@ -136,6 +136,14 @@
           <b id="timer"></b>
           <div id="points"></div>
         </div>
+        <button
+          id="effects"
+          aria-label="Throw sounds"
+          aria-pressed="true"
+          hidden
+        >
+          Sound on
+        </button>
         <div id="power" hidden></div>
         <div id="toast" role="status" hidden></div>
         <div id="hint">WASD / arrows · Click to throw · Space to auto-aim</div>
@@ -195,9 +203,11 @@
         </dialog>
         <div id="question" class="veil" hidden>
           <div class="panel">
-            <img class="crate" src="crate.svg" alt="" /><small id="quizKind"
-              >POWER-UP QUESTION</small
-            >
+            <img class="crate" src="crate.svg" alt="" /><img
+              class="hitMark"
+              src="splat.svg"
+              alt=""
+            /><small id="quizKind">POWER-UP QUESTION</small>
             <h2 id="prompt"></h2>
             <div id="answers"></div>
             <p id="shield"></p>

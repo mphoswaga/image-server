@@ -100,6 +100,8 @@ test("expired question set supports a class lobby, pilot controls, pause, reconn
     await expect(students[1].locator("#quizKind")).toHaveText(
       "YOU WERE TAGGED!",
     );
+    await expect(students[1].locator(".hitMark")).toBeVisible();
+    await expect(page.locator("#effects")).toBeHidden();
     await expect(p.locator("#events")).toBeEmpty();
     await page.click("#pause");
     await expect(p.locator("#paused")).toBeVisible();
@@ -135,6 +137,7 @@ test("local practice and protected crate quiz", async ({ page }) => {
   await page.keyboard.down("ArrowRight");
   await expect(page.locator("#question")).toBeVisible();
   await page.keyboard.up("ArrowRight");
+  await expect(page.locator(".hitMark")).toBeHidden();
   await page
     .locator("#answers button")
     .nth(await page.evaluate(() => local.players[0].quiz.q.correctIndex))
@@ -498,4 +501,46 @@ test("automatic Lite mode and recovery keep input active", async ({
       return timer.reduced;
     }),
   ).toBe(false);
+});
+
+test("learner throw sound plays once per volley and respects mute", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    window.pops = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.pops++;
+      return start.apply(this, args);
+    };
+  });
+  await page.goto("/tomato/?demo=1");
+  await page.click("#open");
+  await page.uncheck("#story");
+  await page.click("#start");
+  await page.waitForFunction(() => arena.frame?.players.length);
+  await page.evaluate(() => {
+    local.players[0].boost = 10000;
+    local.players[0].shield = 10000;
+  });
+  await page.waitForFunction(() => arena.frame.players[0].boost);
+  const fire = async () =>
+    info.project.use.hasTouch
+      ? page.tap("#throw")
+      : page.keyboard.press("Space");
+  await fire();
+  await page.waitForFunction(() => local.players[0].thrown >= 3);
+  expect(await page.evaluate(() => window.pops)).toBe(1);
+  await page.click("#effects");
+  await page.waitForTimeout(250);
+  await fire();
+  await page.waitForFunction(() => local.players[0].thrown >= 6);
+  expect(await page.evaluate(() => window.pops)).toBe(1);
+  await page.click("#effects");
+  await page.waitForTimeout(250);
+  await page.mouse.click(255, 210);
+  await page.waitForFunction(() => window.pops === 2);
+  await expect
+    .poll(() => page.evaluate(() => arena.audio.state))
+    .toBe("running");
 });

@@ -26,6 +26,7 @@ class Arena {
 
     for (const key of [
       "tomato",
+      "splat",
       "crate",
       "planet",
       ...Array.from({ length: 6 }, (_, i) => "pilot" + i),
@@ -79,6 +80,38 @@ class Arena {
     this.mouseDown = false;
     this.tap = this.autoTap = false;
   }
+  unlockThrows() {
+    if (this.muted || this.room?.you < 0 || this.audio?.state === "running")
+      return;
+    try {
+      this.audio ??= new AudioContext({ latencyHint: "interactive" });
+      this.audio.resume().catch(() => {});
+    } catch {} // Gameplay remains available with browser audio disabled.
+  }
+  pop(boost) {
+    const ctx = this.audio;
+    if (this.muted || !ctx || ctx.state === "closed" || document.hidden) return;
+    // A locked context has a frozen clock. Leave at most one tap pending.
+    if (ctx.state !== "running" && this.waitingTone) return;
+    // One small, rounded pitch sweep per volley, including triple throws.
+    const tone = ctx.createOscillator(),
+      volume = ctx.createGain(),
+      at = ctx.currentTime;
+    tone.frequency.setValueAtTime(boost ? 850 : 660, at);
+    tone.frequency.exponentialRampToValueAtTime(135, at + 0.095);
+    volume.gain.setValueAtTime(0, at);
+    volume.gain.linearRampToValueAtTime(0.13, at + 0.005);
+    volume.gain.exponentialRampToValueAtTime(0.0001, at + 0.125);
+    tone.connect(volume).connect(ctx.destination);
+    if (ctx.state !== "running") {
+      this.waitingTone = tone;
+      tone.onended = () => {
+        this.waitingTone = null;
+      };
+    }
+    tone.start(at);
+    tone.stop(at + 0.13);
+  }
   bind() {
     const surface = this.canvas,
       pad = document.querySelector("#pad"),
@@ -87,15 +120,36 @@ class Arena {
       this.room?.phase === "play" &&
       this.room.you >= 0 &&
       !this.frame?.players[this.room.you]?.quiz;
+    const effects = document.querySelector("#effects");
+    effects.onclick = () => {
+      this.muted = !this.muted;
+      effects.setAttribute("aria-pressed", String(!this.muted));
+      effects.textContent = this.muted ? "Sound off" : "Sound on";
+      if (this.muted) this.waitingTone?.disconnect();
+      else this.unlockThrows();
+      effects.blur();
+    };
+    // Touch browsers may grant audio only on release.
+    addEventListener(
+      "touchend",
+      () => {
+        if (active()) this.unlockThrows();
+      },
+      { passive: true },
+    );
     addEventListener("keydown", (e) => {
       if (
         !active() ||
         this.room.controls === "mouse" ||
+        e.target === effects ||
         e.target.closest("#question")
       )
         return;
       if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
-      if (e.code === "Space" && !e.repeat) this.autoTap = true;
+      if (e.code === "Space" && !e.repeat) {
+        this.unlockThrows();
+        this.autoTap = true;
+      }
       this.keys.add(e.code);
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
@@ -115,6 +169,7 @@ class Arena {
       if (active() && (e.pointerType === "mouse" || this.mouseDown)) aim(e);
     };
     surface.onpointerdown = (e) => {
+      if (active()) this.unlockThrows();
       surface.setPointerCapture(e.pointerId);
       if (e.pointerType !== "mouse" && e.clientX < innerWidth * 0.5)
         this.stick = {
@@ -148,6 +203,7 @@ class Arena {
     };
     addEventListener("pointermove", drag);
     fire.onpointerdown = (e) => {
+      this.unlockThrows();
       fire.setPointerCapture(e.pointerId);
       this.hold = this.autoTap = true;
     };
@@ -359,6 +415,7 @@ class Arena {
       this.wasMoving = !!(x || y);
       if (fire) {
         this.tap = this.autoTap = false;
+        this.pop(p.boost);
         this.fireAt = t + Tomato.reloadMs / (p.boost ? 2 : 1);
         this.ghosts.push(
           ...Tomato.volley(this.predicted, angle, p.boost).map((b, i) => ({
@@ -616,6 +673,19 @@ class Arena {
             : 72,
         0.07 * Math.sin(t * 0.004 + p.id),
       );
+      if (p.splash > ageMs) {
+        const progress = 1 - (p.splash - ageMs) / 600;
+        const size = Math.max(80, Math.min(200, 48 / scale));
+        c.globalAlpha = this.quiet ? 0.85 : Math.min(1, (1 - progress) * 2.5);
+        img(
+          "splat",
+          x,
+          y,
+          size * (this.quiet ? 1 : 0.7 + 0.55 * Math.sin(progress * Math.PI)),
+          this.quiet ? 0 : progress * 0.42,
+        );
+        c.globalAlpha = 1;
+      }
       // Keep the pilot's own marker legible when the fleet bunches up.
       if (
         me?.lives &&

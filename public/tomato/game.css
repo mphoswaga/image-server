@@ -751,3 +751,50 @@ section#briefing:not(#game) {
     animation: none;
   }
 }
+#effects {
+  position: fixed;
+  left: 2%;
+  top: 82px;
+  z-index: 1;
+  padding: 8px 13px;
+  font-size: 14px;
+  background: #07182ee8;
+  border: 1px solid #4997bd;
+  box-shadow: none;
+  color: #8dffdc;
+}
+#effects[aria-pressed="false"] {
+  color: #ffcc84;
+  border-color: #ffcc84;
+}
+#question .hitMark,
+#question.tagged .crate {
+  display: none;
+}
+#question.tagged .hitMark {
+  display: block;
+  width: 92px;
+  margin: -64px auto 3px;
+}
+#question.tagged .panel {
+  border-color: #ff845e;
+}
+#question.tagged #quizKind {
+  color: #ffb697;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #question.tagged .hitMark {
+    animation: splatPop 0.42s ease-out;
+  }
+}
+@keyframes splatPop {
+  from {
+    transform: scale(0.45) rotate(-22deg);
+  }
+  48% {
+    transform: scale(1.22) rotate(5deg);
+  }
+  to {
+    transform: none;
+  }
+}

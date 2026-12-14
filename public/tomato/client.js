@@ -193,6 +193,7 @@ function room(m) {
     arena.room.phase === "ended" ||
     arena.room.you !== m.you;
   arena.room = m;
+  $("effects").hidden = host;
   $("devices").hidden = !host || demo;
   if (!active || !host || fresh) {
     $("health").close();
@@ -344,6 +345,7 @@ function message(m) {
     arena.until = m.until;
     arena.release();
     if (!m.id) return;
+    $("question").classList.toggle("tagged",!!m.tagged);
     $("quizKind").textContent = m.tagged
       ? "YOU WERE TAGGED!"
       : "POWER-UP QUESTION";
