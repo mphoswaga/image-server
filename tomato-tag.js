@@ -9,6 +9,7 @@ const { prepare, unpackMove } = require("./public/tomato/wire");
 // Keep the game page in sync with its scripts even when an edge cache
 // still has the previous release. Unchanged assets retain their URLs.
 function registerPage(app) {
+  const cast = require("./tomato-voices").loadCast();
   const dir = path.join(__dirname, "public", "tomato");
   const page = readFileSync(path.join(dir, "index.html"), "utf8").replace(
     /((?:src|href)=")([\w.-]+\.(?:js|css))"/g,
@@ -21,7 +22,18 @@ function registerPage(app) {
     },
   );
   app.get(/^\/tomato\/(?:index\.html)?$/, (_req, res) => {
-    res.set("Cache-Control", "no-store").type("html").send(page);
+    const clips = JSON.stringify(cast).replace(/</g, "\\u003c");
+    res
+      .set("Cache-Control", "no-store")
+      .type("html")
+      .send(
+        page.replace(
+          "<head>",
+          '<head><script type="application/json" id="voiceCast">' +
+            clips +
+            "</script>",
+        ),
+      );
   });
 }
 

@@ -85,6 +85,8 @@ function choose(id, list) {
           " · 20% teamwork · 10% survival. Squads need at least two pilots.";
 
         $("campaign").hidden = !coop;
+        Mission.stopPreview();
+        $("castPreview").hidden = !coop;
         $("lives").closest("fieldset").hidden =
           $("minutes").closest("fieldset").hidden =
           $("tagRules").hidden =
@@ -174,6 +176,7 @@ $("testConnection").onclick = async () => {
 };
 $("settings").onsubmit = (e) => {
   e.preventDefault();
+  Mission.stopPreview();
   $("open").disabled = true;
   connect("open");
 };
@@ -297,6 +300,7 @@ function room(m) {
     arena.room.you !== m.you ||
     arena.room.group !== m.group;
   if (fresh || !active) Battle.reset();
+  if (m.phase === "paused" || m.defense?.remaining) Battle.mute();
   if (m.waiting && m.defense?.won && !arena.room?.waiting && !fresh)
     Battle.destroy(4);
   const wasWaiting = arena.room?.waiting;
@@ -329,7 +333,9 @@ function room(m) {
     $("question").hidden = $("toast").hidden = $("power").hidden = true;
   }
   if (m.phase === "lobby" && (host || demo)) {
-    const file = m.defense ? "fleet/5.m4a" : "aurora.mp3";
+    const file = m.defense
+      ? FleetVoices.captain?.src || "fleet/5.m4a"
+      : "aurora.mp3";
     if (!score.src.endsWith(file)) score.src = file;
   }
   if (m.phase === "lobby" && m.briefingMs) {

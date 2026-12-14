@@ -1,0 +1,234 @@
+// Fixed, public lines only. A release prepares any missing recordings once.
+// Opening a game, joining a room and previewing a line never call a model.
+const fs = require("node:fs");
+const path = require("node:path");
+const { createHash } = require("node:crypto");
+const {
+  settings,
+  synthesizeNarration,
+} = require("./assessment-realtime-narration");
+const { writeFileAtomic } = require("./storage");
+const rate = settings.sampleRate;
+const direction =
+  "Perform the user's line verbatim once for a children's space adventure. Stay in character. Speak to one pilot standing beside you, in clear conversational English. Let the thought change halfway through. Use natural connected speech, never a trailer voice or a sing-song reading. No introductions, added words, music, effects or responses.";
+// [voice, character, entrance, reaction, musical root in Hz]
+const roles = [
+  [
+    "coral",
+    "A vain, mischievous queen. Light, precise British delivery with a smile. Start delighted by a discovery, then make a matter-of-fact demand.",
+    "Oh, there it is! That little light in the window. I'll take it.",
+    "Hey! Mind the crown!",
+    293.66,
+  ],
+  [
+    "ash",
+    "A big, good-natured giant with a low, textured, easygoing voice. Amused disbelief gives way to a playful dare.",
+    "Hang on. Is that a tomato? Go on then, give it your best shot.",
+    "Ow! Okay, my turn!",
+    146.83,
+  ],
+  [
+    "sage",
+    "A clever hide-and-seek champion sharing a secret. Soft and intimate but fully voiced. Let a quiet grin peek through the last words.",
+    "Looking for me? You're getting warmer. Try turning around.",
+    "Which one's really me?",
+    349.23,
+  ],
+  [
+    "ballad",
+    "A delighted storm chaser with an easy British lilt. Start as if you just heard something far off, then build with excitement.",
+    "Hear that rumble? That's my storm. And it's heading straight for you.",
+    "Let's make it louder!",
+    196,
+  ],
+  [
+    "cedar",
+    "An ancient giant with a deep, warm, resonant speaking voice. Calm confidence dissolves into genuine puzzlement at something impossibly small.",
+    "I've swallowed a thousand suns. Why can't I blow out one little lantern?",
+    "It's still glowing!",
+    130.81,
+  ],
+];
+const tracks = {};
+for (const [i, [voice, character, line, reaction, root]] of roles.entries()) {
+  tracks["boss" + i] = {
+    voice,
+    character,
+    root,
+    seconds: 10,
+    lines: [[1.65, line]],
+  };
+  tracks["rage" + i] = {
+    voice,
+    character:
+      character +
+      " This is a quick spontaneous reaction to being hit by a tomato. Give it a burst of surprise, under two seconds. No shouting.",
+    seconds: 3.8,
+    lines: [[0.06, reaction]],
+  };
+}
+tracks.captain = {
+  voice: "marin",
+  character:
+    "Captain Sol, a reassuring pilot talking to a young crew on their first mission. Warm, clear British English. Quiet wonder at first. Build to an encouraging smile and a crisp launch command.",
+  root: 261.63,
+  seconds: 28,
+  lines: [
+    [
+      0.85,
+      "Pilots, it's Captain Sol. Look down at Earth. The lights have gone out.",
+    ],
+    [7.4, "Wait, there's one left! A little lantern in a school window."],
+    [
+      13.25,
+      "Five ships are after it! Fly together, throw tomatoes and answer questions to power up.",
+    ],
+    [20.75, "Keep that lantern shining. Ready, Aurora? Let's go!"],
+  ],
+};
+const words = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+async function record(text, track) {
+  const options = {
+    voice: track.voice,
+    instructions: direction + " " + track.character,
+    normalize: words,
+    timeoutMs: 20000,
+  };
+  const wav = await synthesizeNarration(text, options);
+  const pcm = new Int16Array(
+    wav.buffer,
+    wav.byteOffset + 44,
+    (wav.length - 44) / 2,
+  );
+  // Retain breath and consonant tails, but remove long silent provider padding.
+  let first = 0,
+    last = pcm.length;
+  while (first < last && Math.abs(pcm[first]) < 90) first++;
+  while (last > first && Math.abs(pcm[last - 1]) < 90) last--;
+  return pcm.subarray(Math.max(0, first - 1200), last + 3600);
+}
+
+// Leave the voice dry. A soft two-note arrival and a resolving chord sit
+// outside the dialogue so consonants remain clear on classroom speakers.
+function mix(track, takes) {
+  const samples = new Float32Array(Math.round(rate * track.seconds));
+  if (track.root) {
+    const note = (start, seconds, ratio, level) => {
+      const at = Math.round(start * rate);
+      const omega = (2 * Math.PI * track.root * ratio) / rate;
+      for (let n = 0; n < seconds * rate && at + n < samples.length; n++) {
+        const envelope =
+          Math.min(1, n / (rate * 0.025)) *
+          Math.exp((-4 * n) / (seconds * rate));
+        samples[at + n] +=
+          level *
+          envelope *
+          (Math.sin(n * omega) + 0.19 * Math.sin(n * omega * 2.005));
+      }
+    };
+    note(0, 2.4, 0.5, 0.1);
+    note(0.22, 1.9, 1.5, 0.055);
+    if (track.seconds === 28) {
+      for (const [i, tone] of [1, 1.25, 1.5, 2, 1.5, 1.25, 1, 1.5].entries())
+        note(1.9 + 3 * i, 3.2, tone, 0.015);
+    }
+    note(track.seconds - 1.6, 1.6, 1, 0.06);
+    note(track.seconds - 1.46, 1.45, track.seconds === 28 ? 1.25 : 1.19, 0.04);
+    note(track.seconds - 1.3, 1.3, 1.5, 0.045);
+  }
+  for (const [i, pcm] of takes.entries()) {
+    const start = Math.round(track.lines[i][0] * rate);
+    const end = Math.round((track.lines[i + 1]?.[0] ?? track.seconds) * rate);
+    let peak = 0,
+      energy = 0,
+      active = 0;
+    for (const sample of pcm) {
+      peak = Math.max(peak, Math.abs(sample));
+      if (Math.abs(sample) > 240) {
+        energy += sample * sample;
+        active++;
+      }
+    }
+    if (active < rate * 0.1 || peak < 600 || start + pcm.length > end)
+      throw Error("Unusable voice take");
+    const gain = Math.min(0.84 / peak, 0.155 / Math.sqrt(energy / active));
+    for (let n = 0; n < pcm.length; n++)
+      samples[start + n] +=
+        pcm[n] * gain * Math.min(1, n / 120, (pcm.length - 1 - n) / 240);
+  }
+  return Int16Array.from(samples, (s) =>
+    Math.round(Math.max(-1, Math.min(1, s)) * 32767),
+  );
+}
+async function mp3(samples) {
+  const { Mp3Encoder } = await import("@breezystack/lamejs");
+  const encoder = new Mp3Encoder(1, rate, 80);
+  const chunks = [];
+  for (let at = 0; at < samples.length; at += 1152)
+    chunks.push(
+      Buffer.from(encoder.encodeBuffer(samples.subarray(at, at + 1152))),
+    );
+  chunks.push(Buffer.from(encoder.flush()));
+  return Buffer.concat(chunks);
+}
+
+function createCast(directory, { speak = record, encode = mp3 } = {}) {
+  const ready = {};
+  const pending = [];
+  for (const [id, track] of Object.entries(tracks)) {
+    const version = createHash("sha256")
+      .update(JSON.stringify([settings.model, direction, track]))
+      .digest("hex")
+      .slice(0, 12);
+    const filename = id + "-" + version + ".mp3";
+    const file = path.join(directory, filename);
+    const publish = () => {
+      ready[id] = { src: "fleet/voices/" + filename, lines: track.lines };
+    };
+    if (fs.existsSync(file)) publish();
+    else pending.push({ id, track, file, publish });
+  }
+  async function prepare() {
+    for (const { id, track, file, publish } of pending) {
+      if (ready[id]) continue;
+      try {
+        const takes = [];
+        for (const [, line] of track.lines) {
+          let take;
+          try {
+            take = await speak(line, track);
+          } catch (e) {
+            if (e.code !== "ASSESSMENT_NARRATION_TEXT_MISMATCH") throw e;
+            take = await speak(line, track);
+          }
+          takes.push(take);
+        }
+        const audio = await encode(mix(track, takes));
+        if (audio.length < 1024) throw Error("Empty clip");
+        writeFileAtomic(file, audio);
+        publish();
+      } catch {
+        console.warn("Earth Defenders recording unavailable:", id);
+      }
+    }
+  }
+  return { ready, prepare };
+}
+function loadCast() {
+  const cast = createCast(
+    path.join(require("./media").MEDIA_DIR, "tomato", "fleet", "voices"),
+  );
+  if (
+    process.env.NODE_ENV !== "test" &&
+    process.env.RAILWAY_GIT_COMMIT_SHA &&
+    process.env.OPENAI_API_KEY
+  ) {
+    setImmediate(() =>
+      cast
+        .prepare()
+        .catch(() => console.warn("Earth Defenders voice preparation failed")),
+    );
+  }
+  return cast.ready;
+}
+module.exports = { loadCast, createCast, tracks, mix, mp3, words };

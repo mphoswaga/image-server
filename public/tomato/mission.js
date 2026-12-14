@@ -1,4 +1,7 @@
 // The server owns the scene boundaries. Media loading never gates the match.
+const FleetVoices = JSON.parse(
+  document.getElementById("voiceCast")?.textContent || "{}",
+);
 const Mission = (() => {
   const chapters = [
     [
@@ -32,7 +35,11 @@ const Mission = (() => {
       "One window glows below. Keep the lantern lit. Bring the whole fleet home.",
     ],
   ];
-  const briefing = [
+  for (const [i, chapter] of chapters.entries()) {
+    const take = FleetVoices["boss" + i];
+    if (take) chapter[2] = take.lines[0][1];
+  }
+  const briefing = FleetVoices.captain?.lines || [
     [0, "Pilots, this is Captain Sol. Earth has gone dark."],
     [4, "The last light on our planet is a little lantern in a school window."],
     [9, "Five strangers are coming to steal its spark."],
@@ -52,16 +59,51 @@ const Mission = (() => {
   function preload(i) {
     if (i >= chapters.length || preloaded === i) return;
     preloaded = i;
-    voice.src = "fleet/" + i + ".m4a";
+    voice.src = FleetVoices["boss" + i]?.src || "fleet/" + i + ".m4a";
     voice.preload = "auto";
   }
+  const preview = new Audio();
+  const choice = document.getElementById("castChoice");
+  const buttons = ["listenIntro", "listenRage"].map((id) =>
+    document.getElementById(id),
+  );
+  let current;
+  function stopPreview() {
+    current = null;
+    preview.pause();
+    buttons[0].textContent = "Entrance";
+    buttons[1].textContent = "Reaction";
+    $("castQuote").textContent = "";
+  }
+  for (const [i, [name]] of chapters.entries()) choice.add(new Option(name, i));
+  choice.onchange = stopPreview;
+  preview.onended = stopPreview;
+  buttons.forEach((button, phase) => {
+    button.onclick = () => {
+      const stop = current === button;
+      stopPreview();
+      if (stop) return;
+      current = button;
+      const i = choice.selectedIndex;
+      const take = FleetVoices[(phase ? "rage" : "boss") + i];
+      const line = phase ? Battle.taunts[i] : chapters[i][2];
+      preview.src = take?.src || "fleet/" + (phase ? "rage" : "") + i + ".m4a";
+      button.textContent = "Stop";
+      $("castQuote").textContent = "“" + line + "”";
+      preview.play().catch((error) => {
+        if (current !== button || error.name === "AbortError") return;
+        stopPreview();
+        $("castQuote").textContent = "Audio unavailable. Try again.";
+      });
+    };
+  });
   function countdown() {
     const remaining = Math.max(0, deadline - performance.now());
     $("returnTime").textContent =
       "Flight resumes in " + Math.ceil(remaining / 1000) + "s";
   }
   function speak() {
-    if (!playing || !scene) return;
+    if (!playing || !scene || arena.muted) return;
     voice.currentTime = Math.min(
       10,
       Math.max(
@@ -76,6 +118,7 @@ const Mission = (() => {
   }
   function sync(m) {
     const d = m.defense;
+    $("voiceNote").hidden = !d;
     const inScene = d?.remaining > 0 && m.phase !== "ended";
     $("arrival").hidden = !inScene;
     $("game").classList.toggle("defenders", !!d);
@@ -160,5 +203,12 @@ const Mission = (() => {
     $("missionBar").textContent = label;
     $("missionBar").style.setProperty("--hp", (boss ? boss.health : 0) + "%");
   }
-  return { sync, update, briefing, chapters };
+  return {
+    sync,
+    update,
+    briefing,
+    chapters,
+    stopPreview,
+    mute: () => voice.pause(),
+  };
 })();

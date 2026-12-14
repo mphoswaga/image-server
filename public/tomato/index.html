@@ -92,6 +92,15 @@
             throws and five for super tomatoes. Everyone answers correctly to
             earn a squad shield.
           </p>
+          <fieldset id="castPreview" hidden>
+            <legend>Preview boss voices <span>AI-generated</span></legend>
+            <div>
+              <select aria-label="Boss" id="castChoice"></select>
+              <button type="button" id="listenIntro">Entrance</button>
+              <button type="button" id="listenRage">Reaction</button>
+            </div>
+            <output id="castQuote" aria-live="polite"></output>
+          </fieldset>
           <button class="gold wide" id="open">Open lobby →</button>
           <div class="connectionCheck">
             <button id="testConnection" type="button">Test connection</button>
@@ -112,6 +121,9 @@
               <button id="copy">Copy student link</button>
             </div>
             <div id="welcome"></div>
+            <p id="voiceNote" hidden>
+              Earth Defenders uses AI-generated character voices.
+            </p>
             <p id="goal">
               Earn 10 points per tag. The highest score wins when time runs out
               or one pilot remains.

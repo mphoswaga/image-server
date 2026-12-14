@@ -694,3 +694,25 @@ test("squad practice shows the class grid, follows a squad and awards the best s
   await expect(page.locator("#scores li")).toHaveCount(3);
   expect(errors).toEqual([]);
 });
+
+test("Earth Defenders previews the same entrances and reactions as the game and stops them on exit", async ({
+  page,
+}) => {
+  await page.goto("/tomato/?demo=1");
+  await expect(page.locator("#castPreview")).toBeHidden();
+  await page.getByRole("button", { name: "Earth Defenders" }).click();
+  await page.locator("#castChoice").selectOption("1");
+  await page.click("#listenIntro");
+  await expect(page.locator("#castQuote")).toContainText(
+    await page.evaluate(() => Mission.chapters[1][2]),
+  );
+  await expect(page.locator("#listenIntro")).toHaveText("Stop");
+  await page.click("#listenRage");
+  await expect(page.locator("#castQuote")).toContainText(
+    await page.evaluate(() => Battle.taunts[1]),
+  );
+  await expect(page.locator("#listenIntro")).toHaveText("Entrance");
+  await page.click("#open");
+  await expect(page.locator("#castQuote")).toHaveText("");
+  await expect(page.locator("#voiceNote")).toBeVisible();
+});

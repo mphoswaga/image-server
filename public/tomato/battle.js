@@ -8,9 +8,11 @@ const Battle = (() => {
     "Impossible! Now face the power of a thousand stars!",
   ];
   const rage = taunts.map((_, i) => {
+    const take = FleetVoices["rage" + i];
+    if (take) taunts[i] = take.lines[0][1];
     const a = new Audio();
     a.preload = "none";
-    a.src = "fleet/rage" + i + ".m4a";
+    a.src = take?.src || "fleet/rage" + i + ".m4a";
     return a;
   });
   let voiced = -1,
@@ -41,11 +43,14 @@ const Battle = (() => {
     osc.start();
     osc.stop(at + 1.2);
   }
+  function mute() {
+    for (const a of rage) a.pause();
+  }
   function reset() {
     voiced = -1;
     until = 0;
     beat = -1;
-    for (const a of rage) a.pause();
+    mute();
     $("order").hidden = true;
   }
   function destroy(i) {
@@ -64,6 +69,7 @@ const Battle = (() => {
       i = d.stage - 1;
     const order = $("order");
     if (!b) {
+      if (voiced === i && voiced >= 0 && !rage[i].paused) rage[i].pause();
       if (d.burst && !old?.defense?.burst) destroy(i);
       order.hidden = !d.burst;
       if (d.burst)
@@ -166,5 +172,5 @@ const Battle = (() => {
     }
     c.restore();
   }
-  return { update, paint, reset, music, destroy };
+  return { update, paint, reset, music, destroy, taunts, mute };
 })();

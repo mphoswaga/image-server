@@ -316,3 +316,39 @@
     transform: scale(1.08);
   }
 }
+#castPreview {
+  margin: 0 0 18px;
+}
+#castPreview legend span,
+#voiceNote {
+  color: #a8eade;
+  font-size: 14px;
+}
+#castPreview legend span {
+  margin-left: 6px;
+  font-weight: 500;
+}
+#castPreview > div {
+  flex-wrap: wrap;
+}
+#castPreview select,
+#castPreview button {
+  padding: 9px 11px;
+  font-size: 15px;
+  box-shadow: none;
+}
+#castPreview select {
+  flex: 2 1 160px;
+  min-width: 0;
+}
+#castPreview button {
+  flex: 1 1 85px;
+  color: #8dffdc;
+}
+#castQuote:not(:empty) {
+  display: block;
+  color: #ffeaac;
+  margin-top: 10px;
+  font-size: 15px;
+  min-height: 1.5em;
+}

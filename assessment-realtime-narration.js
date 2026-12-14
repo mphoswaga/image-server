@@ -35,6 +35,9 @@ function synthesizeNarration(text, {
   apiKey = process.env.OPENAI_API_KEY,
   connect = (url, options) => new (require('ws'))(url, options),
   timeoutMs = 45000,
+  voice = settings.voice,
+  instructions = settings.instructions,
+  normalize = comparableText,
 } = {}) {
   if (!apiKey) return Promise.reject(new Error('Missing narration credentials.'));
   return new Promise((resolve, reject) => {
@@ -74,10 +77,10 @@ function synthesizeNarration(text, {
       session: {
         type: 'realtime',
         output_modalities: ['audio'],
-        instructions: settings.instructions,
+        instructions,
         audio: {
           input: { turn_detection: null },
-          output: { format: { type: 'audio/pcm', rate: sampleRate }, voice: settings.voice },
+          output: { format: { type: 'audio/pcm', rate: sampleRate }, voice },
         },
       },
     }));
@@ -117,7 +120,7 @@ function synthesizeNarration(text, {
           if (event.response?.status !== 'completed' || !size || size % 2) {
             return fail('The narration provider did not return complete audio.');
           }
-          if (transcript === undefined || comparableText(transcript) !== comparableText(text)) {
+          if (transcript === undefined || normalize(transcript) !== normalize(text)) {
             return fail('The reading did not match the assessment text.', 'ASSESSMENT_NARRATION_TEXT_MISMATCH');
           }
           return finish(null, asWav(Buffer.concat(chunks, size)));

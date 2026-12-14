@@ -143,8 +143,11 @@ class Arena {
       this.muted = !this.muted;
       effects.setAttribute("aria-pressed", String(!this.muted));
       effects.textContent = this.muted ? "Sound off" : "Sound on";
-      if (this.muted) this.waitingTone?.disconnect();
-      else this.unlockThrows();
+      if (this.muted) {
+        this.waitingTone?.disconnect();
+        Mission.mute();
+        Battle.mute();
+      } else this.unlockThrows();
       effects.blur();
     };
     // Touch browsers may grant audio only on release.
