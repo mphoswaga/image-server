@@ -14,7 +14,7 @@ const arena = new Arena(send);
 const watch = demo && params.get("watch") === "1";
 const director = new Projector(arena);
 
-const settings = { lives: 4, minutes: 5 };
+const settings = { lives: 4, minutes: 5, controls: "keyboard" };
 function el(tag, text) {
   let n = document.createElement(tag);
   n.textContent = text;
@@ -40,7 +40,13 @@ function choose(id, list) {
   for (const n of list) {
     const b = el(
       "button",
-      n ? String(n) + (id === "minutes" ? " min" : "") : "∞ Unlimited",
+      id === "controls"
+        ? n === "mouse"
+          ? "Mouse only"
+          : "Keyboard + mouse"
+        : n
+          ? String(n) + (id === "minutes" ? " min" : "")
+          : "∞ Unlimited",
     );
     b.type = "button";
     b.setAttribute("aria-pressed", settings[id] === n);
@@ -53,6 +59,7 @@ function choose(id, list) {
   }
 }
 choose("lives", [3, 4, 5, 0]);
+choose("controls", ["keyboard", "mouse"]);
 choose("minutes", [3, 5, 8]);
 function setup(m) {
   show("setup");
@@ -186,6 +193,13 @@ function room(m) {
     arena.room.phase === "ended" ||
     arena.room.you !== m.you;
   arena.room = m;
+  const mouse = m.controls === "mouse";
+  $("hint").textContent = mouse
+    ? "Move to fly · Point at your ship to stop · Hold click to throw"
+    : "WASD / arrows · Click to throw · Space to auto-aim";
+  $("flight").textContent = mouse
+    ? "Your ship follows the mouse. Point at your ship to stop. Hold click to throw."
+    : "Use arrows or WASD to fly. Hold click to throw or Space to auto-aim.";
   if (!active || fresh) {
     arena.reset();
     arena.follow = -1;
@@ -312,6 +326,14 @@ function message(m) {
     arena.until = m.until;
     arena.release();
     if (!m.id) return;
+    $("quizKind").textContent = m.tagged
+      ? "YOU WERE TAGGED!"
+      : "POWER-UP QUESTION";
+    $("reward").textContent =
+      m.tagged && arena.room.lives
+        ? "Answer correctly to keep your life and get a 10-second boost. A wrong answer or timeout costs one life."
+        : "Correct answer = 10 seconds of super tomatoes!";
+    $("question").dataset.risk = String(!!m.tagged && !!arena.room.lives);
     $("prompt").textContent = m.question;
     $("answers").replaceChildren(
       ...m.options.map((a, i) => {
@@ -328,7 +350,9 @@ function message(m) {
     $("toast").hidden = false;
     $("toast").textContent = m.ok
       ? "Correct! Super tomatoes!"
-      : "Try again at the next crate";
+      : $("question").dataset.risk === "true"
+        ? "One life lost"
+        : "Try again at the next crate";
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => ($("toast").hidden = true), 1800);
   } else status(m.error);
@@ -440,7 +464,16 @@ const bank = [
 });
 function practiceRoom() {
   const { w, h, players, lives, minutes, phase } = local;
-  room({ w, h, players, lives, minutes, phase, you: watch ? -1 : 0 });
+  room({
+    w,
+    h,
+    players,
+    lives,
+    minutes,
+    phase,
+    controls: local.controls,
+    you: watch ? -1 : 0,
+  });
 }
 function practice(m) {
   const p = local.players[0];
@@ -489,7 +522,13 @@ function simulate() {
   const q = watch ? null : local.players[0].quiz;
   if (lastQuiz !== q) {
     lastQuiz = q;
-    message({ type: "quiz", id: q?.id, until: q?.until, ...q?.q });
+    message({
+      type: "quiz",
+      id: q?.id,
+      tagged: q?.tagged,
+      until: q?.until,
+      ...q?.q,
+    });
   }
   arena.update(TagWire.pack(local, watch ? null : local.players[0]));
 }
@@ -497,7 +536,12 @@ function startPractice(action) {
   status();
   if (action === "setup")
     return setup({ title: "ICT practice", count: bank.length, classes: [] });
-  local = new Tomato.Match(bank, settings.lives, settings.minutes);
+  local = new Tomato.Match(
+    bank,
+    settings.lives,
+    settings.minutes,
+    settings.controls,
+  );
   [watch ? "Luna" : "You", "Kiwi", "Nova", "Pip", "Mango", "Bean"].forEach(
     (name, i) => local.join(i, name),
   );

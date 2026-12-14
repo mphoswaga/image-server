@@ -2,7 +2,7 @@
 (function (root) {
   const stepMs = 50,
     speed = 300,
-    radius = 24,
+    radius = 17,
     shotSpeed = 660,
     maxPilots = 48,
     reloadMs = 400;
@@ -27,7 +27,8 @@
     });
   }
   class Match {
-    constructor(bank, lives = 4, minutes = 5) {
+    constructor(bank, lives = 4, minutes = 5, controls = "keyboard") {
+      this.controls = controls === "mouse" ? "mouse" : "keyboard";
       this.bank = bank.filter(
         (q) =>
           q.question &&
@@ -167,7 +168,7 @@
         until: this.time + 350,
       };
     }
-    ask(p) {
+    ask(p, tagged = false) {
       if (!p.deck.length) {
         p.deck = this.bank.slice();
         for (let j = p.deck.length - 1; j > 0; j--) {
@@ -175,7 +176,12 @@
           [p.deck[j], p.deck[k]] = [p.deck[k], p.deck[j]];
         }
       }
-      p.quiz = { id: ++this.serial, q: p.deck.pop(), until: this.time + 25000 };
+      p.quiz = {
+        id: ++this.serial,
+        q: p.deck.pop(),
+        tagged,
+        until: this.time + 25000,
+      };
       p.asked++;
       p.pending = null;
       p.input = null;
@@ -195,10 +201,15 @@
         p.boost = this.time + 10000;
         p.correct++;
       }
+      this.finishQuiz(p, ok);
+      return ok;
+    }
+    finishQuiz(p, ok) {
+      const tagged = p.quiz.tagged;
+      if (tagged && !ok && p.lives > 0) p.lives--;
       p.quiz = null;
       p.nextQuiz = this.time + 35000;
-      p.shield = this.time + 1300;
-      return ok;
+      p.shield = this.time + (tagged ? 3000 : 1300);
     }
     tick() {
       if (this.phase !== "play") return;
@@ -210,9 +221,7 @@
       }
       for (const p of this.players) {
         if (p.quiz && this.time >= p.quiz.until) {
-          p.quiz = null;
-          p.nextQuiz = this.time + 35000;
-          p.shield = this.time + 1300;
+          this.finishQuiz(p, false);
         }
         if (!p.online || !p.lives || p.quiz) continue;
         const input = p.input;
@@ -272,15 +281,13 @@
             continue;
           const dx = p.x - b.x,
             dy = p.y - b.y;
-          if (dx * dx + dy * dy > (radius + 13) ** 2) continue;
+          if (dx * dx + dy * dy > (radius + 10) ** 2) continue;
           const scorer = this.players[b.owner];
           scorer.score += 10;
           scorer.streak++;
           p.streak = 0;
           this.onTag?.({ from: b.owner, to: p.id, streak: scorer.streak });
-          if (p.lives > 0) p.lives--;
-          p.shield = this.time + 3000;
-          if (!p.lives) p.input = null;
+          this.ask(p, true);
           return false;
         }
         return true;

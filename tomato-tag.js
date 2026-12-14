@@ -63,7 +63,7 @@ function register({
           !classes.some((r) => r.id === b.rosterId)
         )
           throw Error("Choose an assigned class.");
-        const match = new Match(g.questions, b.lives, b.minutes);
+        const match = new Match(g.questions, b.lives, b.minutes, b.controls);
         if (room) for (const ws of room.clients) ws.close(4001, "New game");
         room = {
           match,
@@ -116,6 +116,7 @@ function register({
         code: room.code,
         lives: s.lives,
         minutes: s.minutes,
+        controls: s.controls,
         you: ws.p?.id ?? -1,
       });
     }
@@ -134,6 +135,7 @@ function register({
             ? {
                 type: "quiz",
                 id: quiz.id,
+                tagged: quiz.tagged,
                 question: quiz.q.question,
                 options: quiz.q.options,
                 until: quiz.until,

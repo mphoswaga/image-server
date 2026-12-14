@@ -97,6 +97,9 @@ test("expired question set supports a class lobby, pilot controls, pause, reconn
     await p.keyboard.down("Space");
     await expect(page.locator("#events")).toContainText("Mia tagged Sam");
     await p.keyboard.up("Space");
+    await expect(students[1].locator("#quizKind")).toHaveText(
+      "YOU WERE TAGGED!",
+    );
     await expect(p.locator("#events")).toBeEmpty();
     await page.click("#pause");
     await expect(p.locator("#paused")).toBeVisible();
@@ -151,6 +154,7 @@ test("25 simultaneous student connections receive live frames", async ({
   const { unpack } = require("../../public/tomato/wire");
   const id = await create(page);
   await page.goto("/tomato/?game=" + id);
+  await page.getByRole("button", { name: "Mouse only" }).click();
   await page.click("#open");
   await expect(page.locator("#lobby")).toBeVisible();
   const peers = [];
@@ -174,7 +178,11 @@ test("25 simultaneous student connections receive live frames", async ({
       const peer = { ws, frames: 0 };
       peers.push(peer);
       ws.on("message", (data, binary) => {
-        if (!binary) return;
+        if (!binary) {
+          const message = JSON.parse(data);
+          if (message.type === "room") peer.controls = message.controls;
+          return;
+        }
         const snap = unpack(
           data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
         );
@@ -190,6 +198,7 @@ test("25 simultaneous student connections receive live frames", async ({
     await expect
       .poll(() => Math.min(...peers.map((p) => p.frames)))
       .toBeGreaterThanOrEqual(20);
+    expect(peers.every((p) => p.controls === "mouse")).toBe(true);
     await expect(page.locator("#points")).toContainText("25 answering");
     page.once("dialog", (d) => d.accept());
     await page.click("[data-action=end]:visible");
@@ -384,4 +393,33 @@ test("late joins, immediate flight and taps with 320 ms round trip, timed questi
   } finally {
     for (const p of clients) await p.close();
   }
+});
+test("mouse only flies without keys, throws and stops at the ship", async ({
+  page,
+}) => {
+  await page.goto("/tomato/?demo=1");
+  await page.getByRole("button", { name: "Mouse only" }).click();
+  await page.click("#open");
+  await page.uncheck("#story");
+  await page.click("#start");
+  await page.waitForFunction(() => arena.frame && Number.isFinite(arena.sx));
+  const start = await page.evaluate(() => ({
+    x: arena.sx,
+    y: arena.sy,
+    py: local.players[0].y,
+  }));
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(220);
+  expect(
+    await page.evaluate(() => [local.players[0].x, local.players[0].thrown]),
+  ).toEqual([475, 0]);
+  await page.mouse.click(start.x, start.y + 170);
+  await page.waitForFunction(
+    (y) => local.players[0].y > y + 45 && local.players[0].thrown > 0,
+    start.py,
+  );
+  const now = await page.evaluate(() => ({ x: arena.sx, y: arena.sy }));
+  await page.mouse.move(now.x, now.y);
+  await page.waitForFunction(() => !arena.dx && !arena.dy);
 });

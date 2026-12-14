@@ -66,6 +66,7 @@ class Arena {
     this.release();
   }
   release() {
+    this.cursor = null;
     this.keys = new Set();
     this.stick = null;
     this.hold = false;
@@ -81,7 +82,12 @@ class Arena {
       this.room.you >= 0 &&
       !this.frame?.players[this.room.you]?.quiz;
     addEventListener("keydown", (e) => {
-      if (!active() || e.target.closest("#question")) return;
+      if (
+        !active() ||
+        this.room.controls === "mouse" ||
+        e.target.closest("#question")
+      )
+        return;
       if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
       if (e.code === "Space" && !e.repeat) this.autoTap = true;
       this.keys.add(e.code);
@@ -90,10 +96,17 @@ class Arena {
     addEventListener("blur", () => this.release());
     document.addEventListener("visibilitychange", () => this.release());
     const aim = (e) => {
-      this.cursor = { x: e.clientX, y: e.clientY };
+      this.cursor = {
+        x: e.clientX,
+        y: e.clientY,
+        mouse: e.pointerType === "mouse",
+      };
+    };
+    surface.onpointerleave = () => {
+      if (!this.mouseDown) this.cursor = null;
     };
     surface.onpointermove = (e) => {
-      if (e.pointerType === "mouse" || this.mouseDown) aim(e);
+      if (active() && (e.pointerType === "mouse" || this.mouseDown)) aim(e);
     };
     surface.onpointerdown = (e) => {
       surface.setPointerCapture(e.pointerId);
@@ -284,15 +297,25 @@ class Arena {
     let x =
       this.stick?.dx ?? key("ArrowRight", "KeyD") - key("ArrowLeft", "KeyA");
     let y = this.stick?.dy ?? key("ArrowDown", "KeyS") - key("ArrowUp", "KeyW");
+    const followPointer = this.room.controls === "mouse" && !this.stick;
+    if (followPointer && this.cursor?.mouse && Number.isFinite(this.sx)) {
+      const dx = this.cursor.x - this.sx,
+        dy = this.cursor.y - this.sy;
+      const d = Math.hypot(dx, dy);
+      const factor = d <= 18 ? 0 : Math.min(1, (d - 18) / 75) / d;
+      x = dx * factor;
+      y = dy * factor;
+    }
     const mag = Math.max(1, Math.hypot(x, y));
     x = Math.round((x / mag) * 100) / 100;
     y = Math.round((y / mag) * 100) / 100;
     this.dx = x;
     this.dy = y;
     const auto = this.autoTap || this.hold || this.keys.has("Space");
-    let angle = this.cursor
-      ? Math.atan2(this.cursor.y - this.sy, this.cursor.x - this.sx)
-      : 0;
+    let angle =
+      this.cursor && Number.isFinite(this.sx)
+        ? Math.atan2(this.cursor.y - this.sy, this.cursor.x - this.sx)
+        : 0;
     if (auto) {
       let best = Infinity;
       for (const q of this.frame.players) {
@@ -312,7 +335,10 @@ class Arena {
     if (
       fire ||
       (sig !== this.lastMove &&
-        (!this.stick || !this.wasMoving || elapsed >= 45)) ||
+        ((!this.stick && !followPointer) ||
+          !this.wasMoving ||
+          (!x && !y) ||
+          elapsed >= 50)) ||
       ((x || y) && elapsed >= 130)
     ) {
       const seq = (this.seq = (this.seq % 16383) + 1);
@@ -385,13 +411,14 @@ class Arena {
     const rich = !this.quiet && this.cost < 32 && !!focus;
     if (!me?.lives || me.quiz || t - this.received > 900) this.dx = this.dy = 0;
     const ease = 1 - Math.exp(-dt * 5);
+    const centered = this.quiet || (me && this.room.controls === "mouse");
     this.lookX +=
       ease *
-      ((this.quiet ? 0 : this.dx * Math.min(165, (W * 0.12) / scale)) -
+      ((centered ? 0 : this.dx * Math.min(165, (W * 0.12) / scale)) -
         this.lookX);
     this.lookY +=
       ease *
-      ((this.quiet ? 0 : this.dy * Math.min(145, (H * 0.1) / scale)) -
+      ((centered ? 0 : this.dy * Math.min(145, (H * 0.1) / scale)) -
         this.lookY);
     let cx = cam((focus?.x ?? w / 2) + this.lookX, w, W / scale);
     let cy = cam(
@@ -465,8 +492,8 @@ class Arena {
         Math.abs(b.y - cy) > H / scale / 2 + 55
       )
         continue;
-      img("crate", b.x, b.y, 70 + 4 * Math.sin(t * 0.005), -0.12);
-      arc(b.x, b.y, 48 + 4 * Math.sin(t * 0.004), "#ffde7590");
+      img("crate", b.x, b.y, 54 + 3 * Math.sin(t * 0.005), -0.12);
+      arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004), "#ffde7590");
     }
     const ageMs = Math.max(0, t - this.received);
     const fraction = Math.min(1, ageMs / 70);
@@ -498,12 +525,12 @@ class Arena {
           p.boost ? "boost" : "glow",
           x,
           y,
-          rich ? 142 + 7 * Math.sin(t * 0.005) : 142,
+          rich ? 105 + 5 * Math.sin(t * 0.005) : 105,
         );
-      if (p.shield || p.quiz) arc(x, y, 46, p.quiz ? "#ffea80" : "#8cf1ff");
+      if (p.shield || p.quiz) arc(x, y, 34, p.quiz ? "#ffea80" : "#8cf1ff");
       if (mine || p.boost || (this.director && p === focus)) {
         c.setLineDash([8, 5]);
-        arc(x, y, 39, p.boost ? "#ffd351" : "#68ffce");
+        arc(x, y, 29, p.boost ? "#ffd351" : "#68ffce");
         c.setLineDash([]);
       }
       img(
@@ -511,18 +538,26 @@ class Arena {
         x,
         y,
         focus
-          ? 70
+          ? 48
           : this.director
-            ? Math.min(170, Math.max(94, 32 / scale))
-            : 94,
+            ? Math.min(128, Math.max(72, 24 / scale))
+            : 72,
         0.07 * Math.sin(t * 0.004 + p.id),
       );
+      // Keep the pilot's own marker legible when the fleet bunches up.
+      if (
+        me?.lives &&
+        !mine &&
+        (Math.hypot(x - focus.x, y - focus.y) * scale < 100 ||
+          Math.hypot(x - focus.x, y - focus.y) * scale > 380)
+      )
+        continue;
       const name = players[p.id]?.name || "";
       text(
         (p.quiz ? "?  " : "") +
           (mine ? "▼ YOU" : name.length > 16 ? name.slice(-16) : name),
         x,
-        y - (focus ? 54 : this.director ? Math.max(64, 19 / scale) : 64),
+        y - (focus ? 40 : this.director ? Math.max(64, 19 / scale) : 64),
         mine ? "#8dffdc" : "#fff",
         focus
           ? Math.max(17, 13 / scale)
@@ -557,13 +592,13 @@ class Arena {
         Math.abs(y - cy) > H / scale / 2 + 50
       )
         continue;
-      c.strokeStyle = "#ff9476a0";
-      c.lineWidth = 7;
+      c.strokeStyle = b.owner === you ? "#71ffe9bb" : "#ff947665";
+      c.lineWidth = 4;
       c.beginPath();
       c.moveTo(x, y);
-      c.lineTo(x - 38 * Math.cos(b.angle), y - 38 * Math.sin(b.angle));
+      c.lineTo(x - 24 * Math.cos(b.angle), y - 24 * Math.sin(b.angle));
       c.stroke();
-      img("tomato", x, y, 36, b.angle + t * 0.007);
+      img("tomato", x, y, 26, b.angle + t * 0.007);
     }
     this.bursts = this.bursts.filter((b) => t - b.at < 700);
     for (const b of this.bursts)

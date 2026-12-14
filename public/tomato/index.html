@@ -54,13 +54,18 @@
             <div id="lives"></div>
           </fieldset>
           <fieldset>
+            <legend>Flight controls</legend>
+            <div id="controls"></div>
+          </fieldset>
+          <fieldset>
             <legend>Match length</legend>
             <div id="minutes"></div>
           </fieldset>
           <p class="rule">
-            <strong>⚡ Super tomato · 10 seconds</strong>Fly into a crate or
-            wait for a power-up question. Then answer correctly to throw three
-            tomatoes at once, twice as fast.
+            <strong>⚡ Super tomato · 10 seconds</strong>A correct answer gives
+            triple throws at double speed. When tagged, answer correctly to keep
+            your life. A wrong answer or timeout costs one life unless lives are
+            unlimited.
           </p>
           <button class="gold wide" id="open">Open lobby →</button>
         </form>
@@ -81,10 +86,9 @@
               or one pilot remains.
             </p>
             <p class="rule">
-              Use arrows or WASD to fly. Aim and hold click to throw, or hold
-              Space for auto-aim. Fly into a gold crate for a question, or get
-              one automatically after 10 seconds. On a tablet, drag on the left
-              and hold 🍅.
+              <span id="flight"></span> Answer a tag question to save your life.
+              Gold crates and timed questions give extra chances to power up. On
+              a tablet, drag on the left and hold 🍅.
             </p>
           </div>
           <div class="panel">
@@ -165,13 +169,13 @@
         </dialog>
         <div id="question" class="veil" hidden>
           <div class="panel">
-            <img class="crate" src="crate.svg" alt="" /><small
+            <img class="crate" src="crate.svg" alt="" /><small id="quizKind"
               >POWER-UP QUESTION</small
             >
             <h2 id="prompt"></h2>
             <div id="answers"></div>
             <p id="shield"></p>
-            <p>Correct answer = 10 seconds of super tomatoes!</p>
+            <p id="reward"></p>
           </div>
         </div>
         <div id="paused" class="veil" hidden><h1>Match paused</h1></div>

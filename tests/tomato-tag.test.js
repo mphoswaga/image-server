@@ -51,6 +51,10 @@ test("points, shield, elimination and unlimited lives", () => {
       s.steer(a, { x: 0, y: 0, angle: 0, fire: true });
       advance(s, 60);
       assert.equal(a.score, (j + 1) * 10);
+      assert.equal(b.quiz.tagged, true);
+      assert.equal(b.lives, lives ? lives - j : -1);
+      assert.equal(s.answer(b, b.quiz.id, 1), false);
+      advance(s, 61);
       assert.equal(b.lives, lives ? lives - j - 1 : -1);
     }
     assert.equal(s.phase, lives ? "ended" : "play");
@@ -169,4 +173,31 @@ test("distant shots stay on the teacher screen without reaching unrelated pilots
   assert.equal(unpack(pack(s)).shots.length, 1);
   assert.equal(unpack(pack(s, p)).shots.length, 1);
   assert.equal(unpack(pack(s, s.players.at(-1))).shots.length, 0);
+});
+test("a tag protects the pilot through a volley, a correct save and a timeout", () => {
+  const s = match(),
+    [a, b] = s.players;
+  s.crates = [];
+  a.nextQuiz = Infinity;
+  b.x = a.x + 90;
+  b.y = a.y;
+  b.shield = 0;
+  const fire = () => {
+    s.steer(a, { x: 0, y: 0, angle: 0, fire: true });
+    advance(s, 12);
+  };
+  fire();
+  const id = b.quiz.id;
+  fire();
+  assert.equal(b.quiz.id, id);
+  assert.equal(a.score, 10);
+  assert.equal(s.answer(b, id, 0), true);
+  assert.equal(b.lives, 4);
+  assert.ok(b.boost > s.time);
+  advance(s, 65);
+  fire();
+  assert.ok(b.quiz.tagged);
+  advance(s, 505);
+  assert.equal(b.lives, 3);
+  assert.equal(b.quiz, null);
 });
