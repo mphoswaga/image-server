@@ -15,8 +15,8 @@
     p.x = clamp(p.x + x * k, 45, w - 45);
     p.y = clamp(p.y + y * k, 45, h - 45);
   }
-  function volley(p, angle, boost) {
-    return (boost ? [-0.23, 0, 0.23] : [0]).map((delta) => {
+  function volley(p, angle, boost, power = 3) {
+    return (boost && power >= 3 ? [-0.23, 0, 0.23] : [0]).map((delta) => {
       const dx = Math.cos(angle + delta),
         dy = Math.sin(angle + delta);
       return {
@@ -85,6 +85,13 @@
           score: 0,
           thrown: 0,
           streak: 0,
+          chain: 0,
+          team: 0,
+          activeTicks: 0,
+          safeTicks: 0,
+          hits: 0,
+          damage: 0,
+          tags: 0,
           shield: 0,
           boost: 0,
           cool: 0,
@@ -242,10 +249,31 @@
     }
     finishQuiz(p, ok) {
       const tagged = p.quiz.tagged;
+      p.chain = ok ? p.chain + 1 : 0;
+      if (!ok && this.defense?.barrier) p.retryAt = this.time + 4500;
+      if (ok && (this.defense || this.index != null)) {
+        p.score += 100;
+        p.contributed = true;
+        if (this.defense?.barrier > 0 && !p.unlocked) {
+          this.defense.barrier--;
+          p.unlocked = true;
+          p.team++;
+        }
+      }
       if (tagged && !ok && p.lives > 0) p.lives--;
       p.quiz = null;
       p.nextQuiz = this.time + 35000;
-      p.shield = this.time + (tagged ? 3000 : 1300);
+      p.shield = Math.max(p.shield, this.time + (tagged ? 3000 : 1300));
+      if (ok && (this.defense || this.index != null)) {
+        const active = this.players.filter((q) => q.online && q.lives);
+        if (active.length && active.every((q) => q.contributed)) {
+          for (const q of active) {
+            q.contributed = false;
+            q.team++;
+            q.shield = this.time + 10000;
+          }
+        }
+      }
     }
     tick() {
       if (this.phase !== "play") return;
@@ -258,6 +286,10 @@
       }
       if (this.defense?.advance(this)) return;
       for (const p of this.players) {
+        if (p.online) {
+          p.activeTicks++;
+          if (p.lives && !p.quiz?.tagged) p.safeTicks++;
+        }
         if (p.quiz && this.time >= p.quiz.until) {
           this.finishQuiz(p, false);
         }
@@ -275,11 +307,13 @@
           p.pending = null;
           const boost = p.boost > this.time;
           p.cool = this.time + reloadMs / (boost ? 2 : 1);
-          p.thrown += boost ? 3 : 1;
+          const power = this.defense ? p.chain : 3;
+          p.thrown += boost && power >= 3 ? 3 : 1;
           let id = shot.seq * 4;
-          for (const b of volley(p, shot.angle, boost))
+          for (const b of volley(p, shot.angle, boost, power))
             this.shots.push({
               ...b,
+              super: boost && power >= 5,
               id: shot.seq ? id++ : ++this.serial,
               expires: this.time + 1500,
             });
@@ -322,11 +356,14 @@
             dy = p.y - b.y;
           if (dx * dx + dy * dy > (radius + 10) ** 2) continue;
           if (this.defense) {
+            p.splatUntil = this.time + 600;
             this.ask(p, true);
             return false;
           }
           const scorer = this.players[b.owner];
           scorer.score += 10;
+          scorer.tags++;
+          scorer.hits++;
           scorer.streak++;
           p.streak = 0;
           this.onTag?.({ from: b.owner, to: p.id, streak: scorer.streak });

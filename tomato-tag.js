@@ -1,6 +1,7 @@
 const { WebSocketServer } = require("ws");
 const { randomUUID } = require("node:crypto");
 const { Match, stepMs } = require("./public/tomato/engine");
+const Squads = require("./public/tomato/squads");
 const { prepare } = require("./public/tomato/wire");
 function register({
   app,
@@ -70,6 +71,7 @@ function register({
           b.controls,
           b.mode,
         );
+        Squads.configure(match, b.mode, b.squads);
         if (room) for (const ws of room.clients) ws.close(4001, "New game");
         room = {
           match,
@@ -82,7 +84,11 @@ function register({
         };
         match.onTag = (event) => {
           for (const ws of room.clients)
-            if (!ws.p && ws.bufferedAmount < 8192)
+            if (
+              !ws.p &&
+              (event.group == null || event.group === (ws.focus || 0)) &&
+              ws.bufferedAmount < 8192
+            )
               send(ws, { type: "tag", ...event });
         };
         rooms.set(g.id, room);
@@ -100,21 +106,21 @@ function register({
       res.status(400).json({ error: e.message });
     }
   });
-  function sync(room) {
-    const s = room.match;
-    const players = s.players.map((p) => ({
-      name: p.name,
-      online: p.online,
-      score: p.score,
-      asked: p.asked,
-      correct: p.correct,
-      thrown: p.thrown,
-      lives: p.lives,
-    }));
+  function sync(room, only) {
+    const all = room.match,
+      squads = Squads.summary(all, all.phase === "ended");
     for (const ws of room.clients) {
+      if (only && ws !== only) continue;
+      const s = Squads.arena(all, ws.p, ws.focus),
+        players = s.players.map(Squads.record);
       send(ws, {
         type: "room",
-        phase: s.phase,
+        phase: all.phase,
+        group: s.index,
+        squads,
+        squadMode: all.squadMode,
+        requested: all.requested,
+        waiting: all.phase !== "ended" && s.phase === "ended",
         defense: s.defense?.status(),
         briefingMs: room.launchAt ? Math.max(1, room.launchAt - Date.now()) : 0,
         w: s.w,
@@ -130,12 +136,12 @@ function register({
   }
   // Only the teacher receives these short-lived readings. Never store them on a game.
   function checkDevices(room, now) {
-    const rows = room.match.players.map(() => null);
+    const rows = new Map();
     for (const ws of room.clients) {
       if (!ws.p || ws.readyState !== 1) continue;
-      if (ws.sample && now - ws.sample.at < 7500) rows[ws.p.id] = ws.sample;
+      if (ws.sample && now - ws.sample.at < 7500) rows.set(ws.p, ws.sample);
       else if (ws.firstProbe && now - ws.firstProbe > 7500)
-        rows[ws.p.id] = { stale: true };
+        rows.set(ws.p, { stale: true });
       if (ws.bufferedAmount > 2048) continue;
       ws.firstProbe ||= now;
       ws.probe = now;
@@ -143,13 +149,25 @@ function register({
     }
     for (const ws of room.clients)
       if (!ws.p && ws.bufferedAmount < 4096)
-        send(ws, { type: "devices", rows });
+        send(ws, {
+          type: "devices",
+          rows: Squads.arena(room.match, null, ws.focus).players.map(
+            (p) => rows.get(p) || null,
+          ),
+        });
   }
   function frame(room) {
     const s = room.match;
-    const snapshot = prepare(s);
+    const snapshots = (s.groups || [s]).map(prepare);
+    const tiles = s.groups && ticks % 10 === 0 ? Squads.previews(s) : null;
     for (const ws of room.clients) {
       if (ws.readyState !== 1 || ws.bufferedAmount > 8192) continue;
+      const g = Squads.arena(s, ws.p, ws.focus);
+      if (tiles && !ws.p) send(ws, { type: "tiles", tiles });
+      if (tiles && ws.p && ticks % 20 === 0)
+        send(ws, { type: "total", score: tiles[g.index].score });
+      if (g.phase === "ended") continue;
+      const snapshot = snapshots[g.index || 0];
       const quiz = ws.p?.quiz;
       // A covered arena only needs the countdown and a slower background.
       // Always send question changes and answers immediately.
@@ -180,7 +198,7 @@ function register({
     ws.on("error", () => ws.terminate());
     if (!teacher) {
       try {
-        ws.p = s.join(student.studentId, student.name || "Pilot");
+        ws.p = Squads.join(s, student.studentId, student.name || "Pilot");
         for (const old of room.clients)
           if (old.p === ws.p) {
             room.clients.delete(old);
@@ -230,12 +248,23 @@ function register({
             ws.probe = 0;
             return;
           }
-          if (m.type === "move") s.steer(ws.p, m);
+          if (s.phase !== "play") return;
+          const g = Squads.arena(s, ws.p);
+          if (m.type === "move") g.steer(ws.p, m);
           if (m.type === "answer") {
-            const ok = s.answer(ws.p, m.id, m.choice);
+            const ok = g.answer(ws.p, m.id, m.choice);
             if (ok !== undefined) send(ws, { type: "answer", ok });
             else if (ws.p.quiz) ws.quiz = undefined;
           }
+          return;
+        }
+        if (
+          m.type === "focus" &&
+          Number.isInteger(m.index) &&
+          s.groups?.[m.index]
+        ) {
+          ws.focus = m.index;
+          sync(room, ws);
           return;
         }
         if (
@@ -247,7 +276,7 @@ function register({
           room.launchAt = Date.now() + 28000;
         else if (m.type === "start" && s.phase === "lobby") {
           room.launchAt = 0;
-          if (s.players.filter((p) => p.online).length >= 2) s.start();
+          if (s.players.filter((p) => p.online).length >= 2) Squads.start(s);
         } else if (m.type === "pause" && s.phase === "play") s.phase = "paused";
         else if (m.type === "resume" && s.phase === "paused") s.phase = "play";
         else if (m.type === "end") s.phase = "ended";
@@ -280,16 +309,23 @@ function register({
         }
       if (s.phase === "lobby" && r.launchAt && now >= r.launchAt) {
         r.launchAt = 0;
-        if (s.players.filter((p) => p.online).length >= 2) s.start();
+        if (s.players.filter((p) => p.online).length >= 2) Squads.start(s);
         sync(r);
       }
       if ((s.phase === "play" || s.phase === "paused") && ticks % 60 === 0)
         checkDevices(r, now);
       if (s.phase !== "play") continue;
-      const held = !!s.defense?.remaining;
-      s.tick();
-      if (s.phase === "ended" || held !== !!s.defense?.remaining) sync(r);
-      if (s.phase === "ended" || s.defense?.remaining) continue;
+      const first = Squads.arena(s),
+        held = !!first.defense?.remaining;
+      const done = s.groups?.filter((g) => g.phase === "ended").length;
+      Squads.tick(s);
+      if (
+        s.phase === "ended" ||
+        held !== !!first.defense?.remaining ||
+        done !== s.groups?.filter((g) => g.phase === "ended").length
+      )
+        sync(r);
+      if (s.phase === "ended" || first.defense?.remaining) continue;
       else if (ticks % 2 === 0) frame(r);
     }
   }, stepMs);

@@ -17,6 +17,10 @@
     <script defer src="projector.js"></script>
     <link rel="stylesheet" href="mission.css" />
     <script defer src="mission.js"></script>
+    <link rel="stylesheet" href="squads.css" />
+    <script defer src="squads.js"></script>
+    <script defer src="command.js"></script>
+    <script defer src="battle.js"></script>
     <script defer src="client.js"></script>
   </head>
   <body>
@@ -47,6 +51,12 @@
             <legend>Game mode</legend>
             <div id="modeSelect"></div>
           </fieldset>
+          <label id="squadSetting" hidden
+            >Squads<select id="squadCount">
+              <option value="0">Auto · about 5 pilots each</option>
+              <option value="1">One arena</option></select
+            ><small id="scoring"></small
+          ></label>
           <label>Question set</label>
           <div id="topic"></div>
           <p class="rule" id="pastCutoff" hidden>
@@ -75,10 +85,12 @@
             unlimited.
           </p>
           <p id="campaign" class="rule" hidden>
-            <strong>Earth Defenders · 16 minutes of play</strong>One fleet,
-            unlimited lives. The first boss arrives after one minute. Four more
-            arrive three minutes apart. The game freezes for each 10-second
-            entrance.
+            <strong>Earth Defenders · 16 minutes of play</strong>Independent
+            squads, unlimited lives. The first boss arrives after one minute.
+            Four more arrive three minutes apart. The game freezes for each
+            10-second entrance. Answer for rapid fire, three in a row for triple
+            throws and five for super tomatoes. Everyone answers correctly to
+            earn a squad shield.
           </p>
           <button class="gold wide" id="open">Open lobby →</button>
         </form>
@@ -145,6 +157,11 @@
       </section>
       <section hidden id="game">
         <canvas id="arena" aria-label="Tomato Tag arena"></canvas>
+        <div hidden id="command"></div>
+        <div hidden id="order"></div>
+        <div hidden id="waiting">
+          Sector complete · Watching the other squads finish
+        </div>
         <div id="missionBar" hidden></div>
         <div id="arrival" class="veil" hidden>
           <div id="bossPlace"></div>
@@ -191,7 +208,8 @@
         <div id="admin" hidden>
           <button id="devices" hidden>Devices</button>
           <button id="present" hidden>⛶ Present to class</button>
-          <select id="follow" aria-label="Watch a pilot"></select
+          <select id="sector" hidden aria-label="Watch a squad"></select
+          ><select id="follow" aria-label="Watch a pilot"></select
           ><button data-action="pause" id="pause">Pause</button
           ><button data-action="end">Finish</button>
         </div>

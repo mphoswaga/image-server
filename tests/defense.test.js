@@ -80,12 +80,21 @@ test("teammates share one boss, friendly shots pass through and alien hits ask q
   assert.ok(a.quiz?.tagged);
   const hp = boss.hp;
   shoot(0, boss.x, boss.y);
+  s.tick();
+  assert.equal(boss.hp, hp, "guards protect the Queen");
+  for (const e of s.defense.enemies.filter((q) => q.id >= 30)) {
+    for (let i = 0; i < 3; i++) s.defense.hit(s, { owner: 1, x: e.x, y: e.y });
+  }
+
+  shoot(0, boss.x, boss.y);
   shoot(1, boss.x, boss.y);
   s.tick();
   assert.equal(boss.hp, hp - 2);
   assert.equal(a.score, 5);
-  assert.equal(b.score, 5);
+  assert.equal(b.score, 53);
   s.defense.stage = 5;
+  boss.x = 1100 + Math.sin(((s.time + 50) / 1000) * 0.42) * 395;
+  boss.y = 600 + Math.cos(((s.time + 50) / 1000) * 0.61) * 205;
   boss.hp = 1;
   shoot(1, boss.x, boss.y);
   s.tick();

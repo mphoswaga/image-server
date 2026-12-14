@@ -144,89 +144,116 @@ test("local practice and protected crate quiz", async ({ page }) => {
     .click();
   await expect(page.locator("#power")).toBeVisible();
 });
-test("30 simultaneous student connections receive live frames", async ({
-  page,
-  baseURL,
-  playwright,
-}, info) => {
-  test.skip(
-    info.project.name !== "windows-100",
-    "One local load test per suite",
-  );
-  const WebSocket = require("ws");
-  const { unpack } = require("../../public/tomato/wire");
-  const id = await create(page);
-  await page.goto("/tomato/?game=" + id);
-  await page.getByRole("button", { name: "Mouse only" }).click();
-  await page.click("#open");
-  await expect(page.locator("#lobby")).toBeVisible();
-  const peers = [];
-  try {
-    for (let i = 0; i < 30; i++) {
-      const ctx = await playwright.request.newContext({ baseURL });
-      const auth = await ctx.post("/api/game/" + id + "/enter", {
-        data: { studentId: "TAG-CLASS-" + i, name: "Pilot " + i, pin: "1234" },
-      });
-      expect(auth.ok(), await auth.text()).toBeTruthy();
-      const r = await ctx.post("/api/game/" + id + "/tomato", {
-        data: { action: "setup" },
-      });
-      const { key } = await r.json();
-      await ctx.dispose();
-      const ws = new WebSocket(
-        baseURL.replace("http", "ws") + "/ws/tomato",
-        key,
-        { origin: baseURL },
+for (const grouped of [false, true])
+  test(
+    "30 simultaneous student connections receive live frames" +
+      (grouped ? " in six squads" : ""),
+    async ({ page, baseURL, playwright }, info) => {
+      test.skip(
+        info.project.name !== "windows-100",
+        "One local load test per suite",
       );
-      const peer = { ws, frames: 0 };
-      peers.push(peer);
-      ws.on("message", (data, binary) => {
-        if (!binary) {
-          const message = JSON.parse(data);
-          if (message.type === "room") peer.controls = message.controls;
-          if (message.type === "probe")
+      const WebSocket = require("ws");
+      const { unpack } = require("../../public/tomato/wire");
+      const id = await create(page);
+      await page.goto("/tomato/?game=" + id);
+      await page.getByRole("button", { name: "Mouse only" }).click();
+      if (grouped)
+        await page.getByRole("button", { name: "Earth Defenders" }).click();
+      await page.click("#open");
+      await expect(page.locator("#lobby")).toBeVisible();
+      const peers = [];
+      try {
+        for (let i = 0; i < 30; i++) {
+          const ctx = await playwright.request.newContext({ baseURL });
+          const auth = await ctx.post("/api/game/" + id + "/enter", {
+            data: {
+              studentId: "TAG-CLASS-" + i,
+              name: "Pilot " + i,
+              pin: "1234",
+            },
+          });
+          expect(auth.ok(), await auth.text()).toBeTruthy();
+          const r = await ctx.post("/api/game/" + id + "/tomato", {
+            data: { action: "setup" },
+          });
+          const { key } = await r.json();
+          await ctx.dispose();
+          const ws = new WebSocket(
+            baseURL.replace("http", "ws") + "/ws/tomato",
+            key,
+            { origin: baseURL },
+          );
+          const peer = { ws, frames: 0 };
+          peers.push(peer);
+          ws.on("message", (data, binary) => {
+            if (!binary) {
+              const message = JSON.parse(data);
+              if (message.type === "room") peer.controls = message.controls;
+              if (message.type === "probe")
+                ws.send(
+                  JSON.stringify({
+                    type: "reading",
+                    stamp: message.stamp,
+                    fps: 60,
+                  }),
+                );
+              return;
+            }
+            const snap = unpack(
+              data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
+            );
+            if (snap.players.length === (grouped ? 5 : 30)) peer.frames++;
             ws.send(
               JSON.stringify({
-                type: "reading",
-                stamp: message.stamp,
-                fps: 60,
+                type: "move",
+                x: 1,
+                y: 0,
+                angle: i,
+                fire: true,
               }),
             );
+          });
+        }
+        await expect(page.locator("#ready")).toContainText("30 ready");
+        await page.uncheck("#story");
+        await page.click("#start");
+        await expect
+          .poll(() => Math.min(...peers.map((p) => p.frames)))
+          .toBeGreaterThanOrEqual(20);
+        expect(peers.every((p) => p.controls === "mouse")).toBe(true);
+        if (grouped) {
+          await expect(page.locator("#command button")).toHaveCount(6);
+          await page.locator("#command button").nth(2).click();
+          await expect(page.locator("#broadcastName")).toContainText("Orion");
+          await expect(page.locator("#follow option")).toHaveCount(7);
+          await page.click("#pause");
+          await expect(page.locator("#paused")).toBeVisible();
+          await page.click("#pause");
+          await expect(page.locator("#paused")).toBeHidden();
+          page.once("dialog", (d) => d.accept());
+          await page.click("[data-action=end]:visible");
+          await expect(page.locator("#scores li")).toHaveCount(6);
           return;
         }
-        const snap = unpack(
-          data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
-        );
-        if (snap.players.length === 30) peer.frames++;
-        ws.send(
-          JSON.stringify({ type: "move", x: 1, y: 0, angle: i, fire: true }),
-        );
-      });
-    }
-    await expect(page.locator("#ready")).toContainText("30 ready");
-    await page.uncheck("#story");
-    await page.click("#start");
-    await expect
-      .poll(() => Math.min(...peers.map((p) => p.frames)))
-      .toBeGreaterThanOrEqual(20);
-    expect(peers.every((p) => p.controls === "mouse")).toBe(true);
-    await expect(page.locator("#points")).toContainText("30 answering");
-    await page.click("#devices");
-    await expect(page.locator("#deviceRows tr")).toHaveCount(30);
-    await expect(
-      page.locator("#deviceRows tr").filter({ hasText: "Answering" }),
-    ).toHaveCount(30);
-    await expect(
-      page.locator("#deviceRows tr").first().locator("td").nth(2),
-    ).toContainText("ms");
-    await page.locator("#health button").click();
-    page.once("dialog", (d) => d.accept());
-    await page.click("[data-action=end]:visible");
-    await expect(page.locator("#scores li")).toHaveCount(30);
-  } finally {
-    for (const peer of peers) peer.ws.close();
-  }
-});
+        await expect(page.locator("#points")).toContainText("30 answering");
+        await page.click("#devices");
+        await expect(page.locator("#deviceRows tr")).toHaveCount(30);
+        await expect(
+          page.locator("#deviceRows tr").filter({ hasText: "Answering" }),
+        ).toHaveCount(30);
+        await expect(
+          page.locator("#deviceRows tr").first().locator("td").nth(2),
+        ).toContainText("ms");
+        await page.locator("#health button").click();
+        page.once("dialog", (d) => d.accept());
+        await page.click("[data-action=end]:visible");
+        await expect(page.locator("#scores li")).toHaveCount(30);
+      } finally {
+        for (const peer of peers) peer.ws.close();
+      }
+    },
+  );
 test("only the selected class joins from shared content", async ({
   page,
   browser,
@@ -597,4 +624,34 @@ test("Earth Defenders stops the whole class, resumes on the same boss and admits
   } finally {
     for (const p of pilots) await p.close();
   }
+});
+test("squad practice shows the class grid, follows a squad and awards the best score", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/tomato/?demo=1&watch=1");
+  await page.getByRole("button", { name: "Squad Battles" }).click();
+  await page.selectOption("#squadCount", "3");
+  await page.click("#open");
+  await page.uncheck("#story");
+  await page.click("#start");
+  await expect(page.locator("#command button")).toHaveCount(3);
+  await page.locator("#command button").nth(1).click();
+  await expect(page.locator("#broadcastName")).toContainText("Phoenix");
+  await page.selectOption("#sector", "auto");
+  await page.evaluate(() => league.groups.forEach((g) => (g.time += 15000)));
+  await expect(page.locator("#broadcastName")).toContainText("Orion");
+  await page.evaluate(() => {
+    league.groups[0].players.forEach((p) => {
+      p.correct = 3;
+      p.asked = 3;
+      p.team = 4;
+    });
+  });
+  page.once("dialog", (d) => d.accept());
+  await page.click("[data-action=end]:visible");
+  await expect(page.locator("#winner")).toContainText("Aurora wins!");
+  await expect(page.locator("#scores li")).toHaveCount(3);
+  expect(errors).toEqual([]);
 });

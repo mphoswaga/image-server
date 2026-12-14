@@ -2,6 +2,8 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search),
   game = params.get("game"),
   demo = params.get("demo") === "1";
+let league,
+  focusIndex = 0;
 let socket,
   attempt = 0,
   retry,
@@ -14,7 +16,13 @@ const arena = new Arena(send);
 const watch = demo && params.get("watch") === "1";
 const director = new Projector(arena);
 
-const settings = { lives: 4, minutes: 5, controls: "keyboard", mode: "tag" };
+const settings = {
+  lives: 4,
+  minutes: 5,
+  controls: "keyboard",
+  mode: "tag",
+  squads: 0,
+};
 function el(tag, text) {
   let n = document.createElement(tag);
   n.textContent = text;
@@ -43,7 +51,9 @@ function choose(id, list) {
       id === "modeSelect"
         ? n === "tag"
           ? "Tomato Tag"
-          : "Earth Defenders"
+          : n === "squad"
+            ? "Squad Battles"
+            : "Earth Defenders"
         : id === "controls"
           ? n === "mouse"
             ? "Mouse only"
@@ -59,6 +69,21 @@ function choose(id, list) {
       settings[key] = n;
       if (key === "mode") {
         const coop = n === "defense";
+        if (demo)
+          $("kind").textContent =
+            n === "tag"
+              ? watch
+                ? "WATCH SIX COMPUTER PILOTS"
+                : "PRACTICE WITH FIVE COMPUTER PILOTS"
+              : watch
+                ? "SQUAD PREVIEW"
+                : "PRACTICE WITH COMPUTER PILOTS";
+        $("squadSetting").hidden = n === "tag";
+        $("scoring").textContent =
+          "40% quiz accuracy · 30% " +
+          (coop ? "boss damage" : "tags") +
+          " · 20% teamwork · 10% survival. Squads need at least two pilots.";
+
         $("campaign").hidden = !coop;
         $("lives").closest("fieldset").hidden =
           $("minutes").closest("fieldset").hidden =
@@ -67,10 +92,14 @@ function choose(id, list) {
         document.querySelector(".hero").classList.toggle("defenders", coop);
         document.querySelector(".hero h1").textContent = coop
           ? "Earth Defenders"
-          : "Tomato Tag";
+          : n === "squad"
+            ? "Squad Battles"
+            : "Tomato Tag";
         document.querySelector(".hero p").textContent = coop
           ? "One light left on Earth. Five gates to hold. Bring your class together to save it."
-          : "Dodge flying tomatoes, tag your friends and answer questions for a super boost!";
+          : n === "squad"
+            ? "Compete in small arenas. Tag the pilots in your arena and earn points together against other squads."
+            : "Dodge flying tomatoes, tag your friends and answer questions for a super boost!";
         document.querySelector(".orbit img:last-child").src = coop
           ? "fleet/0.svg"
           : "tomato.svg";
@@ -81,11 +110,16 @@ function choose(id, list) {
     $(id).append(b);
   }
 }
-choose("modeSelect", ["tag", "defense"]);
+for (let i = 2; i <= 10; i++) $("squadCount").add(new Option(i + " squads", i));
+$("squadCount").onchange = () =>
+  (settings.squads = Number($("squadCount").value));
+choose("modeSelect", ["tag", "squad", "defense"]);
 choose("lives", [3, 4, 5, 0]);
 choose("controls", ["keyboard", "mouse"]);
 choose("minutes", [3, 5, 8]);
 function setup(m) {
+  Command.reset();
+  Battle.reset();
   show("setup");
   $("topic").textContent = `${m.title || "Quiz"} · ${m.count} questions`;
   $("pastCutoff").hidden = !m.pastCutoff;
@@ -99,6 +133,10 @@ function setup(m) {
       ? "WATCH SIX COMPUTER PILOTS"
       : "PRACTICE WITH FIVE COMPUTER PILOTS";
   }
+  if (demo && settings.mode !== "tag")
+    $("kind").textContent = watch
+      ? "SQUAD PREVIEW"
+      : "PRACTICE WITH COMPUTER PILOTS";
   $("open").disabled = false;
 }
 $("settings").onsubmit = (e) => {
@@ -213,13 +251,20 @@ function send(m) {
   if (socket?.readyState === 1) socket.send(JSON.stringify(m));
 }
 function room(m) {
+  if (arena.room?.phase === "ended" && m.phase === "ended") return;
   const host = m.you < 0,
     active = m.phase === "play" || m.phase === "paused";
   const fresh =
     !arena.room ||
     arena.room.phase === "lobby" ||
     arena.room.phase === "ended" ||
-    arena.room.you !== m.you;
+    arena.room.you !== m.you ||
+    arena.room.group !== m.group;
+  if (fresh || !active) Battle.reset();
+  if (m.waiting && m.defense?.won && !arena.room?.waiting && !fresh)
+    Battle.destroy(4);
+  const wasWaiting = arena.room?.waiting;
+  if (m.phase === "lobby") Command.reset();
   arena.room = m;
   Mission.sync(m);
   if (m.defense) arena.loadFleet();
@@ -257,12 +302,17 @@ function room(m) {
     return briefing(m.briefingMs, host);
   }
   stopBriefing();
-  if (m.phase === "ended") return results(m);
+  if (m.phase === "ended") {
+    if (m.defense?.won && !wasWaiting) Battle.destroy(4);
+    return results(m);
+  }
   if (m.phase === "lobby") {
     show("lobby");
     $("goal").textContent = m.defense
       ? "Fight together. Dodge purple orbs and hit the aliens. Each escaping boss takes 20% of Earth’s shield. Stop the World Devourer to save the last lantern."
-      : "Earn 10 points per tag. The highest score wins when time runs out or one pilot remains.";
+      : m.squadMode === "squad"
+        ? "Tag pilots in your arena. Your squad competes against other arenas on accuracy, tags, teamwork and survival."
+        : "Earn 10 points per tag. The highest score wins when time runs out or one pilot remains.";
     $("protect").textContent = m.defense
       ? "An alien hit triggers a question. You can never hit a teammate."
       : "Answer a tag question to save your life.";
@@ -272,6 +322,10 @@ function room(m) {
         " · " +
         m.minutes +
         " minutes";
+    if (m.squadMode) {
+      const n = Squads.number(m, m.players.filter((p) => p.online).length);
+      $("mode").textContent += " · " + n + (n === 1 ? " arena" : " squads");
+    }
     $("share").hidden = !host || demo;
     $("code").textContent = m.code || "Join by link";
     $("welcome").replaceChildren(
@@ -303,6 +357,7 @@ function room(m) {
 
   $("admin").hidden = !host && !demo;
   $("follow").hidden = !host;
+  Command.setup(m);
   $("paused").hidden = m.phase !== "paused";
   if (m.phase === "paused" || m.defense?.remaining) {
     arena.release();
@@ -320,6 +375,12 @@ function room(m) {
 function results(m) {
   $("finishDialog").close();
   show("results");
+  $("finishActions").hidden = m.you >= 0 && !demo;
+  if (m.squads) {
+    $("podium").replaceChildren();
+    $("awards").replaceChildren();
+    return Command.finish(m);
+  }
   const ranked = m.players
     .map((p, i) => ({ ...p, i }))
     .sort((a, b) => b.score - a.score);
@@ -389,6 +450,11 @@ function results(m) {
     }
 }
 function message(m) {
+  if (m.type === "total" && arena.room?.squads) {
+    arena.room.squads[arena.room.group].score = m.score;
+    return;
+  }
+  if (m.type === "tiles") return Command.refresh(m.tiles);
   if (m.type === "probe") {
     send({
       type: "reading",
@@ -411,13 +477,16 @@ function message(m) {
     arena.release();
     if (!m.id) return;
     $("question").classList.toggle("tagged", !!m.tagged);
-    $("quizKind").textContent = m.tagged
-      ? arena.room.defense
-        ? "ALIEN HIT!"
-        : "YOU WERE TAGGED!"
-      : "POWER-UP QUESTION";
-    $("reward").textContent =
-      m.tagged && arena.room.lives
+    $("quizKind").textContent = arena.frame?.defense?.barrier
+      ? "BREAK THE BOSS SHIELD"
+      : m.tagged
+        ? arena.room.defense
+          ? "ALIEN HIT!"
+          : "YOU WERE TAGGED!"
+        : "POWER-UP QUESTION";
+    $("reward").textContent = arena.room.defense
+      ? "Answer correctly for rapid fire. Three in a row unlock triple shots. Five unlock super tomatoes."
+      : m.tagged && arena.room.lives
         ? "Answer correctly to keep your life and get a 10-second boost. A wrong answer or timeout costs one life."
         : "Correct answer = 10 seconds of super tomatoes!";
     $("question").dataset.risk = String(!!m.tagged && !!arena.room.lives);
@@ -436,7 +505,9 @@ function message(m) {
     $("question").hidden = true;
     $("toast").hidden = false;
     $("toast").textContent = m.ok
-      ? "Correct! Super tomatoes!"
+      ? arena.room.defense
+        ? "Correct! Power up!"
+        : "Correct! Super tomatoes!"
       : $("question").dataset.risk === "true"
         ? "One life lost"
         : "Try again at the next crate";
@@ -488,6 +559,7 @@ async function connect(action) {
     ws.lastUpdate = performance.now();
     ws.onmessage = (e) => {
       if (socket !== ws) return;
+      ws.lastUpdate = performance.now();
       if (typeof e.data === "string") {
         const m = JSON.parse(e.data);
         if (
@@ -532,7 +604,11 @@ if (!demo)
       return;
     if (
       performance.now() - socket.lastUpdate >
-      (socket.readyState === 0 || arena.room?.phase === "paused" ? 10000 : 5000)
+      (socket.readyState === 0 ||
+      arena.room?.phase === "paused" ||
+      arena.room?.waiting
+        ? 15000
+        : 5000)
     ) {
       socket.close();
       socket = null;
@@ -574,7 +650,8 @@ const bank = [
   return { question, options, correctIndex: i % 3 };
 });
 function practiceRoom() {
-  const { w, h, players, lives, minutes, phase } = local;
+  const { w, h, players, lives, minutes } = local;
+  const phase = league.phase;
   room({
     w,
     h,
@@ -582,30 +659,40 @@ function practiceRoom() {
     lives,
     minutes,
     phase,
+    group: local.index,
+    squadMode: league.squadMode,
+    requested: league.requested,
+    squads: Squads.summary(league, phase === "ended"),
+    waiting: phase !== "ended" && local.phase === "ended",
     defense: local.defense?.status(),
     controls: local.controls,
     you: watch ? -1 : 0,
   });
 }
 function practice(m) {
+  if (m.type === "focus") {
+    focusIndex = m.index;
+    local = league.groups[focusIndex];
+    return practiceRoom();
+  }
   const p = local.players[0];
   if (m.type === "move") return local.steer(p, m);
   if (m.type === "answer")
     return message({ type: "answer", ok: local.answer(p, m.id, m.choice) });
   if (m.type === "start") {
-    local.start();
+    Squads.start(league);
+    local = Squads.arena(league);
 
     loop = setInterval(simulate, Tomato.stepMs);
   } else
-    local.phase = { pause: "paused", resume: "play", end: "ended" }[m.type];
-  if (local.phase === "ended") clearInterval(loop);
+    league.phase = { pause: "paused", resume: "play", end: "ended" }[m.type];
+  if (league.phase === "ended") clearInterval(loop);
   practiceRoom();
 }
-function simulate() {
+function bots(local, teacher) {
   if (local.phase !== "play") return;
-  const held = !!local.defense?.remaining;
-  if (!held)
-    for (const p of local.players.slice(watch ? 0 : 1)) {
+  if (!local.defense?.remaining)
+    for (const p of local.players.slice(teacher ? 0 : 1)) {
       if (!p.lives) continue;
       if (p.quiz) {
         if (p.quiz.until - local.time < 22000) local.answer(p, p.quiz.id, 0);
@@ -614,7 +701,7 @@ function simulate() {
       const distance = (q) => Math.hypot(q.x - p.x, q.y - p.y);
       const target = local.defense
         ? local.defense.enemies
-            .slice()
+            .filter((e) => !e.guard && !e.phantom && e.id < 40)
             .sort((a, b) => distance(a) - distance(b))[0]
         : local.players
             .filter((q) => q !== p && q.lives && !q.quiz)
@@ -632,13 +719,31 @@ function simulate() {
         fire: distance(target) < 880 && local.time % 1200 < 200,
       });
     }
-  local.tick();
-  if (held !== !!local.defense?.remaining) practiceRoom();
-  if (local.defense?.remaining) return;
-  if (local.phase === "ended") {
+}
+function simulate() {
+  if (league.phase !== "play") return;
+  const held = !!local.defense?.remaining,
+    done = local.phase === "ended";
+  for (const g of league.groups || [league]) bots(g, watch || g !== local);
+  Squads.tick(league);
+  if (!held && league.groups && !watch && local.time % 1000 === 0)
+    message({ type: "total", score: Squads.tally(local).score });
+  if (
+    !held &&
+    league.groups &&
+    watch &&
+    Math.max(...league.groups.map((g) => g.time)) % 500 === 0
+  )
+    Command.refresh(Squads.previews(league));
+  if (league.phase === "ended") {
     clearInterval(loop);
     return practiceRoom();
   }
+  if (held !== !!local.defense?.remaining || done !== (local.phase === "ended"))
+    practiceRoom();
+  if (local.phase === "ended") return;
+  if (local.defense?.remaining) return;
+
   const q = watch ? null : local.players[0].quiz;
   if (lastQuiz !== q) {
     lastQuiz = q;
@@ -656,17 +761,27 @@ function startPractice(action) {
   status();
   if (action === "setup")
     return setup({ title: "ICT practice", count: bank.length, classes: [] });
-  local = new Tomato.Match(
+  focusIndex = 0;
+  league = local = new Tomato.Match(
     bank,
     settings.lives,
     settings.minutes,
     settings.controls,
     settings.mode,
   );
+  Squads.configure(local, settings.mode, settings.squads);
   [watch ? "Luna" : "You", "Kiwi", "Nova", "Pip", "Mango", "Bean"].forEach(
     (name, i) => local.join(i, name),
   );
-  if (watch) local.onTag = (event) => director.tag(event);
+  if (settings.mode !== "tag" && settings.squads !== 1) {
+    const count = Math.min(48, settings.squads ? settings.squads * 5 : 15);
+    for (let i = 6; i < count; i++) local.join(i, "Pilot " + (i + 1));
+  }
+  if (watch)
+    local.onTag = (event) => {
+      if (event.group == null || event.group === focusIndex)
+        director.tag(event);
+    };
   lastQuiz = null;
   practiceRoom();
 }

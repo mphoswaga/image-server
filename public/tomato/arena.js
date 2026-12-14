@@ -132,6 +132,7 @@ class Arena {
       fire = document.querySelector("#throw");
     const active = () =>
       this.room?.phase === "play" &&
+      !this.room.waiting &&
       !this.room.defense?.remaining &&
       this.room.you >= 0 &&
       !this.frame?.players[this.room.you]?.quiz;
@@ -237,7 +238,17 @@ class Arena {
       me = f.players[this.room.you];
     this.received = performance.now();
     this.director?.update(f, old);
-    if (f.defense) Mission.update(f);
+    if (f.defense) {
+      Mission.update(f);
+      Battle.update(f, old);
+      for (const e of f.defense.enemies) {
+        const last = old?.defense?.enemies.find((q) => q.id === e.id);
+        if (last && Math.hypot(last.x - e.x, last.y - e.y) < 200) {
+          e.x0 = last.drawX ?? last.x;
+          e.y0 = last.drawY ?? last.y;
+        }
+      }
+    }
     f.players.forEach((p, j) => {
       const last = old?.players[j];
       p.from = last ? { x: last.drawX ?? last.x, y: last.drawY ?? last.y } : p;
@@ -294,8 +305,20 @@ class Arena {
         document.querySelector("#hint").hidden =
           watch || !document.querySelector("#admin").hidden;
       }
-      if (old?.players[me.id]?.score !== me.score)
-        document.querySelector("#points").textContent = me.score + " pts";
+      const points =
+        me.score +
+        " pts" +
+        (this.room.squads
+          ? " · Squad " + this.room.squads[this.room.group].score
+          : "");
+      if ($("points").textContent !== points) $("points").textContent = points;
+      if (me.shield > 9000 && !(old?.players[me.id]?.shield > 9000))
+        this.bursts.push({
+          x: me.x,
+          y: me.y,
+          text: "Squad shield!",
+          at: this.received,
+        });
       const id = document.querySelector("#identity");
       const label = watch
         ? "Spectating"
@@ -307,7 +330,9 @@ class Arena {
         const hearts = document.createElement("span");
         hearts.textContent = label;
         const name = document.createElement("b");
-        name.textContent = this.room.players[me.id].name;
+        name.textContent =
+          (this.room.squads ? Squads.names[this.room.group] + " · " : "") +
+          this.room.players[me.id].name;
         id.replaceChildren(name, hearts);
       }
       const power = document.querySelector("#power");
@@ -319,7 +344,15 @@ class Arena {
           Math.ceil(me.boost / 1000)
       )
         power.textContent =
-          "⚡ Triple tomatoes · " + Math.ceil(me.boost / 1000) + "s";
+          (f.defense
+            ? f.defense.powers[me.id] >= 5
+              ? "☄ Super tomato · "
+              : f.defense.powers[me.id] < 3
+                ? "⚡ Rapid fire · "
+                : "⚡ Triple tomatoes · "
+            : "⚡ Triple tomatoes · ") +
+          Math.ceil(me.boost / 1000) +
+          "s";
     }
     const sec = Math.ceil(f.left / 1000);
     if (sec !== Math.ceil(old?.left / 1000))
@@ -402,7 +435,17 @@ class Arena {
       for (const q of this.frame.defense?.enemies || this.frame.players) {
         if (this.frame.defense) {
           const range = Math.hypot(q.x - p.x, q.y - p.y);
-          const priority = !q.id && range < 1060 ? -1 : range;
+          if (
+            q.id >= 40 ||
+            (!q.id && (q.flags & 6 || this.frame.defense.barrier))
+          )
+            continue;
+          const priority =
+            q.id >= 30 && range < 1040
+              ? range - 2400
+              : !q.id && range < 1060
+                ? -1
+                : range;
           if (priority < best) {
             best = priority;
             angle = Math.atan2(q.y - p.y, q.x - p.x);
@@ -443,8 +486,14 @@ class Arena {
         this.pop(p.boost);
         this.fireAt = t + Tomato.reloadMs / (p.boost ? 2 : 1);
         this.ghosts.push(
-          ...Tomato.volley(this.predicted, angle, p.boost).map((b, i) => ({
+          ...Tomato.volley(
+            this.predicted,
+            angle,
+            p.boost,
+            this.frame.defense?.powers[p.id],
+          ).map((b, i) => ({
             ...b,
+            super: this.frame.defense?.powers[p.id] >= 5 && p.boost,
             id: seq * 4 + i,
             angle: Math.atan2(b.vy, b.vx),
             at: t,
@@ -495,6 +544,7 @@ class Arena {
     }
     if (!this.frame || this.room?.phase !== "play") return;
     const answering = this.frame.players[this.room.you]?.quiz;
+    if (this.room.waiting || !document.getElementById("command").hidden) return;
     if (answering) {
       // The quiz and shield countdown are DOM elements. Slow only the covered canvas.
       this.fps = null;
@@ -650,22 +700,41 @@ class Arena {
       img("crate", b.x, b.y, 54 + 3 * Math.sin(t * 0.005), -0.12);
       arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004), "#ffde7590");
     }
+    if (f.defense) Battle.paint(c, f, t, this.received);
     if (f.defense)
       for (const e of f.defense.enemies) {
-        const sprite = this.assets["fleet" + (e.id ? 5 : f.defense.stage - 1)];
+        const sprite =
+          this.assets["fleet" + (e.id && e.id < 40 ? 5 : f.defense.stage - 1)];
         if (!sprite?.width) continue;
-        const size = e.id ? 94 : 302;
-        c.globalAlpha = e.flags & 2 ? 0.32 : 1;
-        c.drawImage(
-          sprite,
-          e.x - size / 2,
-          e.y - size * 0.385,
-          size,
-          size * 0.77,
-        );
+        const blend = Math.max(0, Math.min(1, (t - this.received) / 90));
+        const x = (e.drawX = e.x + ((e.x0 ?? e.x) - e.x) * (1 - blend));
+        const y = (e.drawY = e.y + ((e.y0 ?? e.y) - e.y) * (1 - blend));
+        const size = e.id && e.id < 40 ? 94 : f.defense.rage ? 348 : 302;
+        if (e.id >= 30 && e.id < 40 && f.defense.stage === 4) {
+          c.fillStyle = "#81eaff";
+          c.beginPath();
+          c.moveTo(x, y - 52);
+          c.lineTo(x + 32, y);
+          c.lineTo(x, y + 52);
+          c.lineTo(x - 32, y);
+          c.closePath();
+          c.fill();
+          arc(x, y, 50, "#ebffff");
+          continue;
+        }
+        c.globalAlpha = e.flags & 2 ? 0.13 : e.id >= 40 ? 0.55 : 1;
+        c.drawImage(sprite, x - size / 2, y - size * 0.385, size, size * 0.77);
         c.globalAlpha = 1;
-        if (e.flags & 1) arc(e.x, e.y, size * 0.41, "#ffdf92");
-        if (!e.id) text(e.health + "%", e.x, e.y - size * 0.4, "#ffedaa", 25);
+        if (e.flags & 1) {
+          arc(x, y, size * 0.41, "#ffdf92");
+          arc(x, y, size * 0.47, "#fff4c3");
+        }
+        if (e.flags & 4) arc(x, y, 158, "#8cbbff");
+        if (e.flags & 8) {
+          arc(x, y, 27 + 5 * Math.sin(t * 0.009), "#ffec69");
+          arc(x, y, 18, "#ffffff");
+        }
+        if (!e.id) text(e.health + "%", x, y - size * 0.4, "#ffedaa", 25);
       }
     const ageMs = Math.max(0, t - this.received);
     const fraction = Math.min(1, ageMs / 70);
@@ -798,7 +867,14 @@ class Arena {
         c.lineTo(x - 24 * dx, y - 24 * dy);
         c.stroke();
       }
-      img("tomato", x, y, 26, rich && trails ? b.angle + t * 0.007 : 0);
+      if (b.super) arc(x, y, 25, "#ffe34d");
+      img(
+        "tomato",
+        x,
+        y,
+        b.super ? 46 : 26,
+        rich && trails ? b.angle + t * 0.007 : 0,
+      );
     }
     if (this.bursts.length)
       this.bursts = this.bursts.filter((b) => t - b.at < 700);
@@ -850,7 +926,7 @@ class Arena {
       }
       const unit = Math.min(160, W * 0.23) / w;
       c.save();
-      c.translate(W - w * unit - 12, 83);
+      c.translate(W - w * unit - 12, f.defense && W < 800 ? 152 : 83);
       c.fillStyle = "#080e29bc";
       c.fillRect(0, 0, w * unit, h * unit);
       c.lineWidth = 1;

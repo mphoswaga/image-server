@@ -50,7 +50,7 @@
     const boxes = s.crates.filter((c) => !(c.ready > s.time));
     const buffer = new ArrayBuffer(
       8 +
-        (s.defense ? 3 + 7 * s.defense.enemies.length : 0) +
+        (s.defense ? 6 + s.players.length + 7 * s.defense.enemies.length : 0) +
         10 * s.players.length +
         4 * boxes.length +
         9 * shots.length +
@@ -71,13 +71,22 @@
     if (s.defense) {
       byte(s.defense.stage);
       byte(s.defense.earth);
+      byte(s.defense.rage);
+      byte(s.defense.barrier);
+      byte(Math.max(0, (s.defense.burst - s.time) / 50));
+      for (const p of s.players) byte(Math.min(5, p.chain));
       byte(s.defense.enemies.length);
       for (const e of s.defense.enemies) {
         byte(e.id);
         word(e.x);
         word(e.y);
         byte(Math.ceil((100 * e.hp) / e.max));
-        byte((e.flash > s.time ? 1 : 0) | (e.phantom ? 2 : 0));
+        byte(
+          (e.flash > s.time ? 1 : 0) |
+            (e.phantom ? 2 : 0) |
+            (e.guard ? 4 : 0) |
+            (e.weak ? 8 : 0),
+        );
       }
     }
     for (const p of s.players) {
@@ -101,13 +110,16 @@
       word(b.id);
       byte(b.owner);
       byte(Math.round((Math.atan2(b.vy, b.vx) * 128) / Math.PI));
-      byte((b.expires - s.time) / 50);
+      byte(((b.expires - s.time) / 50) | (b.super ? 128 : 0));
     }
     if (viewer) {
       word(viewer.ack || 0);
       word((viewer.ackAt || 0) / 50);
     }
     return buffer;
+  }
+  function decodeTTL(b) {
+    return { ttl: (b & 127) * 50, super: !!(b & 128) };
   }
   function unpack(buffer) {
     const d = new DataView(buffer);
@@ -128,6 +140,10 @@
         ? {
             stage: byte(),
             earth: byte(),
+            rage: byte(),
+            barrier: byte(),
+            burst: byte(),
+            powers: Array.from({ length: n }, byte),
             enemies: Array.from({ length: byte() }, () => ({
               id: byte(),
               x: word(),
@@ -165,7 +181,7 @@
       id: word(),
       owner: byte(),
       angle: (byte() * Math.PI) / 128,
-      ttl: byte() * 50,
+      ...decodeTTL(byte()),
     }));
     const ack = at + 4 <= buffer.byteLength ? word() : 0;
     const ackAt = ack ? word() * 50 : 0;
