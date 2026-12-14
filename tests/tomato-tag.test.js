@@ -61,6 +61,24 @@ test("points, shield, elimination and unlimited lives", () => {
     assert.equal(unpack(pack(s)).players[1].lives, b.lives);
   }
 });
+test("a crate pickup records its original position only on the collecting quiz", () => {
+  const s = match(),
+    [a, b] = s.players;
+  const box = { x: a.x + 80, y: a.y };
+  s.crates = [{ ...box }];
+  b.nextQuiz = stepMs;
+  s.tick();
+  assert.deepEqual(a.quiz.crate, box);
+  assert.equal(b.quiz.crate, undefined);
+  assert.equal(unpack(pack(s)).crates.length, 0);
+  assert.equal(a.boost, 0);
+  s.answer(a, a.quiz.id, 1);
+  s.ask(a, true);
+  assert.equal(a.quiz.crate, undefined);
+  advance(s, 80);
+  assert.equal(unpack(pack(s)).crates.length, 1);
+});
+
 test("quiz, timeout, pause, triple spread, cooldown and expiry", () => {
   const s = match(),
     p = s.players[0];

@@ -28,6 +28,7 @@ class Arena {
       "tomato",
       "splat",
       "crate",
+      "pickup",
       "planet",
       ...Array.from({ length: 6 }, (_, i) => "pilot" + i),
     ]) {
@@ -64,6 +65,7 @@ class Arena {
     this.lastMove = "";
 
     this.bursts = [];
+    this.pickups = [];
     this.wasMoving = false;
     this.delay = 0;
 
@@ -238,6 +240,17 @@ class Arena {
       me = f.players[this.room.you];
     this.received = performance.now();
     this.director?.update(f, old);
+    // Other pilots and the projector see the pickup in the arena. Crates
+    // keep their position until taken, even when a new pilot joins.
+    if (old && !me?.quiz && f.time - old.time <= 600) {
+      for (let i = 0; i < old.crates.length; i++) {
+        const { x, y } = old.crates[i];
+        const here = f.crates[i];
+        if (here && here.x === x && here.y === y) continue;
+        if (!f.crates.some((b) => b.x === x && b.y === y))
+          this.pickups.push({ x, y, at: this.received });
+      }
+    }
     if (f.defense) {
       Mission.update(f);
       Battle.update(f, old);
@@ -699,6 +712,22 @@ class Arena {
         continue;
       img("crate", b.x, b.y, 54 + 3 * Math.sin(t * 0.005), -0.12);
       arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004), "#ffde7590");
+    }
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const { x, y, at } = this.pickups[i];
+      const progress = Math.max(0, (t - at) / 540);
+      if (progress >= 1) {
+        this.pickups.splice(i, 1);
+        continue;
+      }
+      const spin = this.quiet ? 0 : 1 - (1 - progress) ** 2;
+      c.globalAlpha = Math.min(1, 2 * (1 - progress));
+      img("pickup", x, y, this.quiet ? 110 : 65 + 115 * spin);
+      const size = this.quiet
+        ? 0
+        : 54 * (1 - progress ** 3) + 18 * Math.sin(progress * Math.PI);
+      if (size > 1) img("crate", x, y, size, -0.12 + 2 * Math.PI * spin);
+      c.globalAlpha = 1;
     }
     if (f.defense) Battle.paint(c, f, t, this.received);
     if (f.defense)

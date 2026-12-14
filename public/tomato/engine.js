@@ -327,6 +327,8 @@
             if (c.ready > this.time || distanceSquared(p, c) > 86 ** 2)
               continue;
             this.ask(p);
+            // Keep the pickup point before the same crate moves to its next spawn.
+            p.quiz.crate = { x: c.x, y: c.y };
             Object.assign(c, this.spot(), { ready: this.time + 4000 });
             break;
           }
