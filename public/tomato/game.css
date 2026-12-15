@@ -169,6 +169,19 @@ h3 {
 .connectionCheck output {
   flex: 1 1 165px;
 }
+#deviceLoad {
+  display: grid;
+  margin: 12px auto;
+  gap: 7px;
+  max-width: 330px;
+  font-size: 14px;
+  color: #8dffdc;
+}
+#deviceProgress {
+  width: 100%;
+  height: 9px;
+  accent-color: #59eac9;
+}
 #settings {
   text-align: left;
 }

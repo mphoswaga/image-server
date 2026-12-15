@@ -236,11 +236,13 @@
   color: #ffec98;
   text-shadow: 0 3px 12px #11032d;
 }
-.nova img {
+.nova :is(img, canvas) {
+  position: static;
   width: min(38vw, 330px);
+  height: auto;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .nova img {
+  .nova :is(img, canvas) {
     animation: collapseBoss 1.7s both;
   }
   .nova:before,

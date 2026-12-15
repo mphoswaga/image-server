@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Triple tomatoes</title>
+  <path fill="#ff9635" stroke="#281341" stroke-width="4" d="M4 26 50 5 96 26V77L50 98 4 77Z"/>
+  <path fill="#ffe88b" d="M4 26 50 5 96 26 50 48Z"/>
+  <circle cx="50" cy="51" r="40" fill="#402065" stroke="#fff7bb" stroke-width="5"/>
+  <g id="fruit">
+    <circle cx="50" cy="35" r="14" fill="#ff4138" stroke="#fff4bd" stroke-width="3"/>
+    <path d="M37 21 47 22 51 15 54 22 64 20 55 27 55 32 49 28 41 31 44 26Z" fill="#a0fb63"/>
+    <circle cx="44" cy="34" r="3" fill="#ffbea1"/>
+  </g>
+  <use href="#fruit" x="-17" y="29"/><use href="#fruit" x="17" y="29"/>
+</svg>

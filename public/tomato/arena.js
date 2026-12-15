@@ -1,9 +1,36 @@
 class Arena {
+  // A crate offers the next correct-answer tier for the pilot viewing it.
+  static nextReward(defense, pilot) {
+    if (!defense) return "triple";
+    const streak = defense.powers?.[pilot] ?? 0;
+    return streak >= 4 ? "super" : streak >= 2 ? "triple" : "rapid";
+  }
+  showReward(defense, tagged) {
+    const tier = Arena.nextReward(defense, this.room.you);
+    const image = document.querySelector("#crateSlot .crate");
+    const label = {
+      rapid: "Rapid fire",
+      triple: "Triple tomatoes",
+      super: "Super tomatoes",
+    }[tier];
+    const src = "crate-" + tier + ".svg";
+    if (image.getAttribute("src") !== src) image.src = src;
+    const reward = document.getElementById("reward");
+    const risk = tagged && this.room.lives;
+    const copy =
+      label +
+      " for 10 seconds with a correct answer." +
+      (risk ? " A wrong answer or timeout costs one life." : "");
+    if (reward.textContent !== copy) reward.textContent = copy;
+  }
   constructor(send) {
     this.send = send;
     this.canvas = document.querySelector("canvas");
     this.ctx = this.canvas.getContext("2d");
     this.assets = {};
+    this.fx = new ImpactFX();
+    this.loaded = this.total = 0;
+    this.missing = new Set();
     this.labels = new Map();
     this.nextPaint = (t) => this.paint(t);
     this.quiet = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -27,28 +54,22 @@ class Arena {
     for (const key of [
       "tomato",
       "splat",
-      "crate",
+      "crate-triple",
+      "crate-rapid",
+      "crate-super",
       "pickup",
       "planet",
       ...Array.from({ length: 6 }, (_, i) => "pilot" + i),
     ]) {
-      const im = (this.assets[key] = new Image());
-      im.onload = () => {
-        const sprite = document.createElement("canvas");
-        sprite.width = sprite.height =
-          key === "tomato" ? 64 : key === "planet" ? 228 : 132;
-        sprite
-          .getContext("2d")
-          .drawImage(im, 0, 0, sprite.width, sprite.height);
-        this.assets[key] = sprite;
-      };
-      im.src = key + ".svg";
+      const size = key === "tomato" ? 64 : key === "planet" ? 228 : 132;
+      this.loadSprite(key, key + ".svg", size, size);
     }
     this.reset();
     this.bind();
     requestAnimationFrame(this.nextPaint);
   }
   reset() {
+    this.fx.reset();
     this.camera = null;
     this.labels.clear();
     this.sampleStart = this.lastPaint = this.sampleFrames = this.sampleSlow = 0;
@@ -82,18 +103,91 @@ class Arena {
     this.mouseDown = false;
     this.tap = this.autoTap = false;
   }
+  // Prepare the player's own device while the class joins. Slow downloads
+  // never hold the entire class in the lobby, or gate a reconnect in play.
+  loadingStatus() {
+    if (this.room?.phase !== "lobby") return;
+    const ready = this.loaded === this.total,
+      degraded = this.missing.size > 0;
+    const progress = document.getElementById("deviceProgress");
+    progress.hidden = ready;
+    progress.max = this.total;
+    progress.value = this.loaded;
+    document.getElementById("deviceStatus").textContent = ready
+      ? degraded
+        ? "Some artwork is unavailable · simple graphics enabled"
+        : "✓ Game art and effects ready on this device"
+      : "Preparing game on this device · " +
+        Math.floor((100 * this.loaded) / this.total) +
+        "%";
+    document.getElementById("start").disabled =
+      !ready || this.room.players.filter((p) => p.online).length < 2;
+  }
+  loadSprite(key, src, width, height, bossIndex) {
+    this.total++;
+    const image = new Image();
+    const tile = document.createElement("canvas");
+    tile.width = width;
+    tile.height = height;
+    const c = tile.getContext("2d");
+    // Late arrivals can still see active targets before the artwork arrives.
+    if (
+      key.startsWith("pilot") ||
+      key.startsWith("fleet") ||
+      key === "tomato" ||
+      key.startsWith("crate-")
+    ) {
+      c.fillStyle = key.startsWith("pilot")
+        ? "#72ffdc"
+        : key === "tomato"
+          ? "#ff584d"
+          : key.startsWith("crate-")
+            ? "#ffc04f"
+            : "#b86aff";
+      c.beginPath();
+      c.arc(width / 2, height / 2, height * 0.4, 0, Math.PI * 2);
+      c.fill();
+    }
+    this.assets[key] = tile;
+    let counted = false;
+    const finish = (ok) => {
+      clearTimeout(timeout);
+      if (!counted) {
+        this.loaded++;
+        counted = true;
+      }
+      if (ok) this.missing.delete(key);
+      else this.missing.add(key);
+      this.loadingStatus();
+    };
+    const timeout = setTimeout(() => finish(false), 6000);
+    image.onerror = () => finish(false);
+    image.onload = () => {
+      c.clearRect(0, 0, width, height);
+      c.drawImage(image, 0, 0, width, height);
+      if (bossIndex != null) {
+        try {
+          this.fx.prepare(bossIndex, tile);
+        } catch {
+          finish(false);
+          return;
+        }
+      }
+      finish(true);
+    };
+    image.src = src;
+  }
   loadFleet() {
     if (this.assets.fleet0) return;
     for (let i = 0; i <= 5; i++) {
-      const image = (this.assets["fleet" + i] = new Image());
-      image.src = "fleet/" + i + ".svg";
-      image.onload = () => {
-        const tile = document.createElement("canvas");
-        tile.width = i === 5 ? 112 : 360;
-        tile.height = Math.round(tile.width * 0.77);
-        tile.getContext("2d").drawImage(image, 0, 0, tile.width, tile.height);
-        this.assets["fleet" + i] = tile;
-      };
+      const width = i === 5 ? 112 : 360;
+      this.loadSprite(
+        "fleet" + i,
+        "fleet/" + i + ".svg",
+        width,
+        Math.round(width * 0.77),
+        i === 5 ? null : i,
+      );
     }
   }
   unlockThrows() {
@@ -243,6 +337,7 @@ class Arena {
       me = f.players[this.room.you];
     this.received = performance.now();
     this.director?.update(f, old);
+    this.fx.update(f, old, this, this.received);
     // Other pilots and the projector see the pickup in the arena. Crates
     // keep their position until taken, even when a new pilot joins.
     if (old && !me?.quiz && f.time - old.time <= 600) {
@@ -378,6 +473,12 @@ class Arena {
       document.querySelector("#timer").textContent =
         Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
     if (me?.quiz) {
+      // The quiz can arrive before the first snapshot on reconnect.
+      if (f.defense && !old?.defense)
+        this.showReward(
+          f.defense,
+          document.getElementById("question").classList.contains("tagged"),
+        );
       const label =
         "Shield on · " +
         Math.ceil(Math.max(0, (this.until || 0) - f.time) / 1000) +
@@ -712,13 +813,21 @@ class Arena {
         tile.height * unit,
       );
     };
+    const crateKey =
+      "crate-" + Arena.nextReward(f.defense, me?.lives ? you : this.follow);
     for (const b of f.crates) {
       if (
         Math.abs(b.x - cx) > W / scale / 2 + 55 ||
         Math.abs(b.y - cy) > H / scale / 2 + 55
       )
         continue;
-      img("crate", b.x, b.y, 54 + 3 * Math.sin(t * 0.005), -0.12);
+      img(
+        crateKey,
+        b.x,
+        b.y,
+        60 + (this.quiet ? 0 : 3 * Math.sin(t * 0.005)),
+        0,
+      );
       arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004), "#ffde7590");
     }
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -733,8 +842,8 @@ class Arena {
       img("pickup", x, y, this.quiet ? 110 : 65 + 115 * spin);
       const size = this.quiet
         ? 0
-        : 54 * (1 - progress ** 3) + 18 * Math.sin(progress * Math.PI);
-      if (size > 1) img("crate", x, y, size, -0.12 + 2 * Math.PI * spin);
+        : 60 * (1 - progress ** 3) + 18 * Math.sin(progress * Math.PI);
+      if (size > 1) img(crateKey, x, y, size, -0.12 + 2 * Math.PI * spin);
       c.globalAlpha = 1;
     }
     if (f.defense) Battle.paint(c, f, t, this.received);
@@ -760,12 +869,18 @@ class Arena {
           continue;
         }
         c.globalAlpha = e.flags & 2 ? 0.13 : e.id >= 40 ? 0.55 : 1;
-        c.drawImage(sprite, x - size / 2, y - size * 0.385, size, size * 0.77);
+        this.fx.drawEnemy(
+          c,
+          e,
+          f.defense,
+          sprite,
+          x,
+          y,
+          size,
+          t,
+          this.quiet || this.reduced,
+        );
         c.globalAlpha = 1;
-        if (e.flags & 1) {
-          arc(x, y, size * 0.41, "#ffdf92");
-          arc(x, y, size * 0.47, "#fff4c3");
-        }
         if (e.flags & 4) arc(x, y, 158, "#8cbbff");
         if (e.flags & 8) {
           arc(x, y, 27 + 5 * Math.sin(t * 0.009), "#ffec69");
@@ -913,6 +1028,7 @@ class Arena {
         rich && trails ? b.angle + t * 0.007 : 0,
       );
     }
+    this.fx.paint(c, f, t, this);
     if (this.bursts.length)
       this.bursts = this.bursts.filter((b) => t - b.at < 700);
     for (const b of this.bursts)

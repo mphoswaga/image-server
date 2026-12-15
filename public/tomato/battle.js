@@ -56,9 +56,12 @@ const Battle = (() => {
   function destroy(i) {
     const spark = el("div", "");
     spark.className = "nova";
-    const ship = new Image();
-    ship.src = "fleet/" + i + ".svg";
-    ship.alt = "";
+    // Reuse the broken hull, so a defeated boss never regrows its wings.
+    const ship =
+      arena.fx.state(i + 1, 0)?.sprite ||
+      arena.assets["fleet" + i] ||
+      new Image();
+    ship.setAttribute("aria-hidden", "true");
     spark.append(ship, el("strong", Mission.chapters[i][0] + " defeated!"));
     document.body.append(spark);
     setTimeout(() => spark.remove(), 1900);
@@ -172,5 +175,14 @@ const Battle = (() => {
     }
     c.restore();
   }
-  return { update, paint, reset, music, destroy, taunts, mute };
+  return {
+    update,
+    paint,
+    reset,
+    music,
+    destroy,
+    taunts,
+    mute,
+    warmVoices: () => Mission.warmVoices(rage),
+  };
 })();

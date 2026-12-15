@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Super tomatoes</title>
+  <path fill="#ff9635" stroke="#281341" stroke-width="4" d="M4 26 50 5 96 26V77L50 98 4 77Z"/>
+  <path fill="#ffe88b" d="M4 26 50 5 96 26 50 48Z"/>
+  <circle cx="50" cy="51" r="40" fill="#712050" stroke="#fff7bb" stroke-width="5"/>
+  <path d="M18 50 34 40 29 36 54 36 78 21 71 47 79 44 69 65Z" fill="#ff9b28"/>
+  <path d="M30 49 47 39 45 46 72 28 62 59Z" fill="#fff79c"/>
+  <circle cx="44" cy="60" r="21" fill="#ff4036" stroke="#fff9c3" stroke-width="4"/>
+  <path d="M26 42 39 41 42 33 48 42 60 42 51 48 55 54 43 50 33 54 36 48Z" fill="#acff66"/>
+  <path fill="#fff6bb" d="M44 52 47 59 55 60 49 65 50 72 44 68 37 72 39 65 33 60 41 59Z"/>
+</svg>

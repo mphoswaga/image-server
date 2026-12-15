@@ -54,13 +54,48 @@ const Mission = (() => {
     playing = false,
     deadline = 0,
     timer,
-    preloaded;
-  const voice = new Audio();
+    warming = false;
+  const entrances = chapters.map((_, i) => {
+    const clip = new Audio();
+    clip.preload = "none";
+    clip.src = FleetVoices["boss" + i]?.src || "fleet/" + i + ".m4a";
+    return clip;
+  });
+  let voice = entrances[0];
   function preload(i) {
-    if (i >= chapters.length || preloaded === i) return;
-    preloaded = i;
-    voice.src = FleetVoices["boss" + i]?.src || "fleet/" + i + ".m4a";
-    voice.preload = "auto";
+    if (i >= chapters.length) return;
+    if (voice !== entrances[i]) voice.pause();
+    voice = entrances[i];
+    if (voice.preload !== "auto") {
+      voice.preload = "auto";
+      voice.load();
+    }
+  }
+  // Stagger optional media so a classroom joining together doesn't request
+  // every recording at once. Keep the audio elements for use during play.
+  async function warmVoices(reactions) {
+    if (warming || navigator.connection?.saveData) return;
+    warming = true;
+    for (let i = 0; i < entrances.length; i++) {
+      for (const clip of [entrances[i], reactions[i]]) {
+        if (clip.readyState >= 3) continue;
+        await new Promise((resolve) => {
+          const done = () => {
+            clearTimeout(timer);
+            clip.removeEventListener("canplaythrough", done);
+            clip.removeEventListener("error", done);
+            resolve();
+          };
+          const timer = setTimeout(done, 2500);
+          clip.addEventListener("canplaythrough", done);
+          clip.addEventListener("error", done);
+          if (clip.preload !== "auto") {
+            clip.preload = "auto";
+            clip.load();
+          }
+        });
+      }
+    }
   }
   const preview = new Audio();
   const choice = document.getElementById("castChoice");
@@ -205,6 +240,7 @@ const Mission = (() => {
   }
   return {
     sync,
+    warmVoices,
     update,
     briefing,
     chapters,

@@ -12,6 +12,7 @@
     <script defer src="defense.js"></script>
     <script defer src="engine.js"></script>
     <script defer src="wire.js"></script>
+    <script defer src="impacts.js"></script>
     <script defer src="arena.js"></script>
     <link rel="stylesheet" href="projector.css" />
     <script defer src="projector.js"></script>
@@ -121,6 +122,10 @@
               <button id="copy">Copy student link</button>
             </div>
             <div id="welcome"></div>
+            <div id="deviceLoad" role="status">
+              <span id="deviceStatus">Preparing game on this device…</span>
+              <progress id="deviceProgress" aria-label="Game art and effects" value="0" max="1"></progress>
+            </div>
             <p id="voiceNote" hidden>
               Earth Defenders uses AI-generated character voices.
             </p>
@@ -197,7 +202,7 @@
         </div>
         <button
           id="effects"
-          aria-label="Throw sounds"
+          aria-label="Game sounds"
           aria-pressed="true"
           hidden
         >
@@ -267,7 +272,7 @@
         <div id="question" class="veil" hidden>
           <div class="panel">
             <div id="crateSlot" aria-hidden="true">
-              <img class="crate" src="crate.svg" alt="" />
+              <img class="crate" src="crate-triple.svg" alt="" />
             </div>
             <img class="hitMark" src="splat.svg" alt="" />
             <small id="quizKind">POWER-UP QUESTION</small>

@@ -307,7 +307,10 @@ function room(m) {
   if (m.phase === "lobby") Command.reset();
   arena.room = m;
   Mission.sync(m);
-  if (m.defense) arena.loadFleet();
+  if (m.defense) {
+    arena.loadFleet();
+    if (m.phase === "lobby") Battle.warmVoices();
+  }
   $("broadcastName").textContent = m.defense
     ? " EARTH DEFENDERS"
     : " TOMATO TAG";
@@ -388,7 +391,7 @@ function room(m) {
     $("pilots").replaceChildren(...pilots);
     $("ready").textContent = pilots.length + " ready · 48 seats";
     $("host").hidden = !host && !demo;
-    $("start").disabled = pilots.length < 2;
+    arena.loadingStatus();
     return;
   }
   show("game");
@@ -531,11 +534,7 @@ function message(m) {
         : m.crate
           ? "CRATE COLLECTED!"
           : "POWER-UP QUESTION";
-    $("reward").textContent = arena.room.defense
-      ? "Answer correctly for rapid fire. Three in a row unlock triple shots. Five unlock super tomatoes."
-      : m.tagged && arena.room.lives
-        ? "Answer correctly to keep your life and get a 10-second boost. A wrong answer or timeout costs one life."
-        : "Correct answer = 10 seconds of super tomatoes!";
+    arena.showReward(arena.frame?.defense || arena.room.defense, m.tagged);
     $("question").dataset.risk = String(!!m.tagged && !!arena.room.lives);
     $("prompt").textContent = m.question;
     $("answers").replaceChildren(
@@ -560,7 +559,7 @@ function message(m) {
         (m.crate.y - cy) * scale + (innerHeight - rect.height) / 2 - rect.top;
       slot.style.setProperty("--start-x", dx + "px");
       slot.style.setProperty("--start-y", dy + "px");
-      slot.style.setProperty("--start-scale", (54 * scale) / rect.width);
+      slot.style.setProperty("--start-scale", (60 * scale) / rect.width);
     }
   } else if (m.type === "answer") {
     $("question").hidden = true;
@@ -568,7 +567,7 @@ function message(m) {
     $("toast").textContent = m.ok
       ? arena.room.defense
         ? "Correct! Power up!"
-        : "Correct! Super tomatoes!"
+        : "Correct! Triple tomatoes!"
       : $("question").dataset.risk === "true"
         ? "One life lost"
         : "Try again at the next crate";
