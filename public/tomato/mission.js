@@ -61,6 +61,17 @@ const Mission = (() => {
     clip.src = FleetVoices["boss" + i]?.src || "fleet/" + i + ".m4a";
     return clip;
   });
+  function useCast(clips) {
+    entrances.forEach((clip, i) => {
+      const take = clips["boss" + i] || FleetVoices["boss" + i];
+      const src = take?.src || "fleet/" + i + ".m4a";
+      if (clip.getAttribute("src") === src || scene === i + 1) return;
+      chapters[i][2] = take?.lines[0][1] || originalLines[i];
+      clip.preload = "auto";
+      clip.src = src;
+    });
+  }
+  const originalLines = chapters.map((chapter) => chapter[2]);
   let voice = entrances[0];
   function preload(i) {
     if (i >= chapters.length) return;
@@ -241,6 +252,7 @@ const Mission = (() => {
   return {
     sync,
     warmVoices,
+    useCast,
     update,
     briefing,
     chapters,

@@ -82,3 +82,145 @@ test("The release encoder produces a compact MP3", async (t) => {
   assert.equal(encoded[0], 255);
   assert.ok(encoded.length > 90000 && encoded.length < 110000);
 });
+
+test("Class scripts use only a section code and keep the captain and five character voices", () => {
+  const { classCode, classScript } = require("../tomato-voices");
+  for (const [label, code] of [
+    ["Grade 2B1", "2B1"],
+    ["CIE ICT-3b4", "3B4"],
+    ["Grade 2 B 7", "2B7"],
+    ["2B1 + 2B2", null],
+    ["Jane", null],
+    ["Grade 2", null],
+    ["VS123456", null],
+  ])
+    assert.equal(classCode(label), code);
+  assert.throws(() => classScript("2B1 additional words", true));
+  const script = classScript("2B1", true);
+  assert.equal(Object.keys(script).length, 6);
+  for (const [id, track] of Object.entries(script)) {
+    assert.equal(track.voice, tracks[id].voice);
+    assert.equal(track.seconds, tracks[id].seconds);
+    assert.ok(track.captions[0][1].includes("2B1"));
+    assert.ok(track.lines[0][1].includes("two B one"));
+  }
+  assert.deepEqual(Object.keys(classScript("3B4", false)), ["captain"]);
+});
+test("Concurrent lobbies share recordings, missing clips fall back and only failures retry", async (t) => {
+  const { classRecorder } = require("../tomato-voices");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "class-voices-"));
+  t.after(() => fs.rmSync(dir, { force: true, recursive: true }));
+  let calls = 0,
+    fail = true;
+  const options = {
+    speak: async (text, track) => {
+      calls++;
+      if (fail && track.voice === "ash") throw Error("unavailable");
+      return sample;
+    },
+    encode: async () => Buffer.alloc(1200),
+  };
+  const open = (record) =>
+    new Promise((resolve) =>
+      record("3B4", true, (clips, done) => {
+        if (done) resolve(clips);
+      }),
+    );
+  const first = classRecorder(dir, options);
+  const [a, b] = await Promise.all([open(first), open(first)]);
+  assert.equal(calls, 9);
+  assert.deepEqual(a, b);
+  assert.equal(Object.keys(a).length, 5);
+  assert.equal(a.boss1, undefined);
+  fail = false;
+  const second = await open(classRecorder(dir, options));
+  assert.equal(calls, 10);
+  assert.equal(Object.keys(second).length, 6);
+  assert.deepEqual(await open(classRecorder(dir, options)), second);
+  assert.equal(calls, 10);
+});
+test("Space music loops once per lobby, fades on launch and respects mute and hidden tabs", async () => {
+  const button = {
+    setAttribute(name, v) {
+      this[name] = v;
+    },
+  };
+  let start = 0,
+    stop = 0,
+    render = 0,
+    change;
+  const document = {
+    getElementById: () => button,
+    addEventListener: (_, fn) => (change = fn),
+  };
+  class AudioContext {
+    state = "running";
+    currentTime = 2;
+    resume() {
+      return Promise.resolve();
+    }
+    createBuffer(n, len, rate) {
+      render++;
+      assert.equal(len / rate, 32);
+      const channels = [new Float32Array(len), new Float32Array(len)];
+      return { getChannelData: (i) => channels[i] };
+    }
+    createGain() {
+      return {
+        connect() {},
+        gain: {
+          value: 0.57,
+          cancelScheduledValues() {},
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+        },
+      };
+    }
+    createBufferSource() {
+      return {
+        connect: (g) => g,
+        start() {
+          start++;
+          for (let i = 0; i < 2; i++) {
+            const peak = this.buffer
+              .getChannelData(i)
+              .reduce((max, n) => Math.max(max, Math.abs(n)), 0);
+            assert.ok(peak > 0.05 && peak < 1);
+          }
+          assert.equal(this.loop, true);
+        },
+        stop(at) {
+          stop++;
+          assert.ok(at > 2);
+        },
+      };
+    }
+  }
+  const music = require("node:vm").runInNewContext(
+    fs.readFileSync(require.resolve("../public/tomato/lobby-music"), "utf8") +
+      "\nLobbyMusic",
+    { document, AudioContext, Math },
+  );
+  music.show(true);
+  assert.equal(start, 0);
+  music.unlock();
+  await Promise.resolve();
+  music.show(true);
+  assert.equal(start, 1);
+  document.hidden = true;
+  change();
+  assert.equal(stop, 1);
+  document.hidden = false;
+  change();
+  assert.equal(start, 2);
+  button.onclick();
+  assert.equal(stop, 2);
+  music.show(true);
+  assert.equal(start, 2);
+  button.onclick();
+  await Promise.resolve();
+  music.show(false);
+  assert.equal(stop, 3);
+  assert.equal(render, 1);
+  assert.equal(button["aria-pressed"], "false");
+});

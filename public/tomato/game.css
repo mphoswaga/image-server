@@ -887,3 +887,19 @@ section#briefing:not(#game) {
     transform: none;
   }
 }
+#lobbyMusic {
+  padding: 8px 16px;
+  background: #252956;
+  box-shadow: none;
+  border: 1px solid #8d9ade;
+  color: #e5ebff;
+  font-size: 15px;
+}
+#lobbyMusic[aria-pressed="true"] {
+  border-color: #66efce;
+  color: #8dffdc;
+}
+#classAudio {
+  color: #ffda70;
+  font-size: 14px;
+}

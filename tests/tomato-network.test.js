@@ -74,7 +74,7 @@ test("8-byte controls preserve aim, direction, tap and sequence, including slice
 
 // Exercise the real room, clock, session and packet handlers without binding
 // a network port. Only the WebSocket transport and time are simulated.
-function classroom(t, size = 30, mode = "defense") {
+function classroom(t, size = 30, mode = "defense", recordClass) {
   let enter,
     tick,
     now = 100000;
@@ -101,9 +101,11 @@ function classroom(t, size = 30, mode = "defense") {
         enter = fn;
       },
     },
+    recordClass,
+    roster: { getRoster: () => ({ id: "selected", name: "Grade 2B1" }) },
     games: {
       getGame: () => game,
-      getRosterIds: () => [],
+      getRosterIds: () => (recordClass ? ["selected"] : []),
       isStudentRemoved: () => false,
     },
     gameSessionCanAccess: () => true,
@@ -133,9 +135,17 @@ function classroom(t, size = 30, mode = "defense") {
     enter(
       {
         params: { id: game.id },
-        body: { action: "open", mode, squads: 0 },
+        body: {
+          action: "open",
+          mode,
+          squads: 0,
+          rosterId: "selected",
+          className: "Ignore this",
+        },
         userId: name ? null : game.teacherId,
-        gameSession: name ? { gameId: game.id, studentId: name, name } : null,
+        gameSession: name
+          ? { gameId: game.id, studentId: name, name, rosterId: "selected" }
+          : null,
       },
       {
         set() {},
@@ -325,4 +335,33 @@ test("old positions do not pull a moving pilot back during a 1784 ms round trip"
   arena.reconcile({ x: 545, y: 500 }, { ack: 4, time: 900, ackAt: 900 });
   assert.equal(arena.correctX, 3);
   assert.ok(arena.inputs[0].confirmed);
+});
+
+test("The teacher's selected roster supplies the cast to every pilot and late takes never replace a running briefing", (t) => {
+  let publish,
+    calls = 0;
+  const { host, pupils } = classroom(t, 3, "defense", (code, defense, cb) => {
+    calls++;
+    assert.equal(code, "2B1");
+    assert.ok(defense);
+    publish = cb;
+    cb({ boss0: { src: "queen.mp3" } }, false);
+  });
+  assert.equal(calls, 1);
+  for (const ws of [host, ...pupils]) {
+    assert.equal(ws.last("voices").code, "2B1");
+    assert.equal(ws.last("voices").clips.boss0.src, "queen.mp3");
+  }
+  publish(
+    {
+      captain: { src: "too-late.mp3" },
+      boss0: { src: "queen.mp3" },
+      boss1: { src: "crusher.mp3" },
+    },
+    true,
+  );
+  for (const ws of [host, ...pupils]) {
+    assert.equal(ws.last("voices").clips.captain, undefined);
+    assert.equal(ws.last("voices").clips.boss1.src, "crusher.mp3");
+  }
 });

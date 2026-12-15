@@ -1,5 +1,5 @@
-// Fixed, public lines only. A release prepares any missing recordings once.
-// Opening a game, joining a room and previewing a line never call a model.
+// Prepare the standard cast on release. Only a teacher opening a class lobby
+// can request an additional set of fixed lines with a validated class code.
 const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
@@ -91,7 +91,10 @@ async function record(text, track) {
   const options = {
     voice: track.voice,
     instructions: direction + " " + track.character,
-    normalize: words,
+    normalize: track.code
+      ? (line) =>
+          words(line).replace(track.code.toLowerCase(), words(track.spoken))
+      : words,
     timeoutMs: 20000,
   };
   const wav = await synthesizeNarration(text, options);
@@ -172,10 +175,13 @@ async function mp3(samples) {
   return Buffer.concat(chunks);
 }
 
-function createCast(directory, { speak = record, encode = mp3 } = {}) {
+function createCast(
+  directory,
+  { speak = record, encode = mp3, script = tracks } = {},
+) {
   const ready = {};
   const pending = [];
-  for (const [id, track] of Object.entries(tracks)) {
+  for (const [id, track] of Object.entries(script)) {
     const version = createHash("sha256")
       .update(JSON.stringify([settings.model, direction, track]))
       .digest("hex")
@@ -183,12 +189,15 @@ function createCast(directory, { speak = record, encode = mp3 } = {}) {
     const filename = id + "-" + version + ".mp3";
     const file = path.join(directory, filename);
     const publish = () => {
-      ready[id] = { src: "fleet/voices/" + filename, lines: track.lines };
+      ready[id] = {
+        src: "fleet/voices/" + filename,
+        lines: track.captions || track.lines,
+      };
     };
     if (fs.existsSync(file)) publish();
     else pending.push({ id, track, file, publish });
   }
-  async function prepare() {
+  async function prepare(onReady = () => {}) {
     for (const { id, track, file, publish } of pending) {
       if (ready[id]) continue;
       try {
@@ -207,6 +216,7 @@ function createCast(directory, { speak = record, encode = mp3 } = {}) {
         if (audio.length < 1024) throw Error("Empty clip");
         writeFileAtomic(file, audio);
         publish();
+        onReady(id, ready[id]);
       } catch {
         console.warn("Earth Defenders recording unavailable:", id);
       }
@@ -231,4 +241,128 @@ function loadCast() {
   }
   return cast.ready;
 }
-module.exports = { loadCast, createCast, tracks, mix, mp3, words };
+
+// Never narrate free-form roster names. Extract one unambiguous section code.
+function classCode(name) {
+  const matches = String(name || "")
+    .toUpperCase()
+    .match(/\b(?:1[0-2]|[1-9])\s*[A-Z]\s*[1-9]\d?\b/g);
+  return matches?.length === 1 ? matches[0].replace(/\s/g, "") : null;
+}
+function classScript(code, defense) {
+  if (!code || classCode(code) !== code) throw Error("Invalid section");
+  const numbers =
+    "zero one two three four five six seven eight nine ten eleven twelve".split(
+      " ",
+    );
+  const [, grade, letter, group] = code.match(/^(\d+)([A-Z])(\d+)$/);
+  const spoken = [
+    numbers[grade],
+    letter,
+    numbers[group] || [...group].map((d) => numbers[d]).join(" "),
+  ].join(" ");
+  function part(base, captions) {
+    return {
+      ...base,
+      code,
+      spoken,
+      captions,
+      lines: captions.map(([t, line]) => [t, line.replace(code, spoken)]),
+    };
+  }
+  const captain = part(
+    tracks.captain,
+    defense
+      ? [
+          [0.85, code + ", it's Captain Sol. Earth has gone dark."],
+          ...tracks.captain.lines.slice(1),
+        ]
+      : [
+          [0.85, "Come in, " + code + "! Captain Sol here, aboard the Aurora."],
+          [
+            7.4,
+            "A solar storm scattered our space garden. Those red dots? Tomatoes!",
+          ],
+          [
+            13.25,
+            "Tag each other's ships with tomatoes. Find a crate and answer correctly for a triple boost.",
+          ],
+          [21, "Ready, crew? Let's light up the stars. Prepare for launch!"],
+        ],
+  );
+  const script = { captain };
+  if (defense)
+    [
+      "Oh, " + code + "! Is that your little lantern? I'll take it.",
+      "Hang on, " + code + ". Is that a tomato? Give it your best shot!",
+      "Looking for me, " + code + "? Try turning around.",
+      "Hear that rumble, " + code + "? My storm is on its way!",
+      "I've swallowed a thousand suns, " +
+        code +
+        ". How is that lantern still glowing?",
+    ].forEach((line, i) => {
+      script["boss" + i] = part(tracks["boss" + i], [[1.65, line]]);
+    });
+  return script;
+}
+
+// Coalesce simultaneous rooms, cap recording work and reuse MP3s on disk.
+function classRecorder(directory, options = {}) {
+  const jobs = new Map();
+  return function prepare(code, defense, notify) {
+    const key = code + ":" + !!defense;
+    let job = jobs.get(key);
+    if (!job) {
+      const script = classScript(code, defense);
+      const cast = createCast(directory, { ...options, script });
+      job = { cast, listeners: new Set() };
+      if (
+        Object.keys(cast.ready).length === Object.keys(script).length ||
+        jobs.size >= 2
+      ) {
+        notify(cast.ready, true);
+        return;
+      }
+      jobs.set(key, job);
+      const broadcast = (done) => {
+        for (const fn of job.listeners) fn(cast.ready, done);
+      };
+      setImmediate(async () => {
+        try {
+          await cast.prepare(() => broadcast(false));
+        } finally {
+          jobs.delete(key);
+          broadcast(true);
+        }
+      });
+    }
+    job.listeners.add(notify);
+    notify(job.cast.ready, false);
+  };
+}
+let recorder;
+function prepareClass(code, defense, notify) {
+  if (
+    !code ||
+    process.env.NODE_ENV === "test" ||
+    !process.env.OPENAI_API_KEY ||
+    !process.env.RAILWAY_GIT_COMMIT_SHA
+  )
+    return;
+  recorder ??= classRecorder(
+    path.join(require("./media").MEDIA_DIR, "tomato", "fleet", "voices"),
+  );
+  recorder(code, defense, notify);
+}
+module.exports = {
+  loadCast,
+  createCast,
+  tracks,
+  mix,
+  mp3,
+  words,
+  classCode,
+  classScript,
+  classRecorder,
+  prepareClass,
+};

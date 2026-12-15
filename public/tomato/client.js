@@ -39,6 +39,7 @@ function status(text) {
   $("status").textContent = text || "";
 }
 function show(id) {
+  LobbyMusic.show(id === "lobby");
   for (const section of document.querySelectorAll("main>section"))
     section.hidden = section.id !== id;
   document.querySelector("header").hidden = id === "game";
@@ -177,6 +178,7 @@ $("testConnection").onclick = async () => {
 $("settings").onsubmit = (e) => {
   e.preventDefault();
   Mission.stopPreview();
+  LobbyMusic.unlock();
   $("open").disabled = true;
   connect("open");
 };
@@ -193,6 +195,41 @@ $("copy").onclick = async () => {
   }
 };
 const score = new Audio();
+let captain;
+function setStory(defense) {
+  const file =
+    captain?.src ||
+    (defense ? FleetVoices.captain?.src || "fleet/5.m4a" : "aurora.mp3");
+  if (!score.src.endsWith(file)) score.src = file;
+}
+function classAudio(m) {
+  const clips = m?.clips || {};
+  Mission.useCast(clips);
+  if (!m || (!captionTimer && score.paused)) captain = clips.captain;
+  const info = $("classAudio");
+  info.hidden = !m;
+  if (!m) return;
+  if (
+    arena.room?.phase === "lobby" &&
+    arena.room.you < 0 &&
+    !captionTimer &&
+    score.paused
+  )
+    setStory(arena.room.defense);
+  const count = Object.keys(clips).length;
+  info.textContent =
+    m.code +
+    " · " +
+    (count === m.total
+      ? "Class voices ready"
+      : m.done
+        ? "Standard voices cover any missing lines"
+        : "Preparing class voices " +
+          count +
+          "/" +
+          m.total +
+          " · Start anytime");
+}
 const lines = [
   [0, "Attention, pilots. Captain Sol here, aboard the Aurora."],
   [5.6, "A solar storm has scattered our space garden across the galaxy."],
@@ -206,7 +243,8 @@ const lines = [
 let captionTimer, deadline;
 function briefing(ms, host) {
   show("briefing");
-  const script = arena.room.defense ? Mission.briefing : lines;
+  const script =
+    captain?.lines || (arena.room.defense ? Mission.briefing : lines);
   document.querySelector("#briefing h2").textContent = arena.room.defense
     ? "The Last Lantern"
     : "Operation Starlight";
@@ -252,6 +290,7 @@ for (const b of document.querySelectorAll("[data-action]"))
     const type = b.dataset.action;
     if (type === "start" && (!demo || watch)) director.unlock();
     if (type === "start" && $("story").checked) {
+      LobbyMusic.show(false);
       score.currentTime = 0;
       playAudio();
       if (demo) briefing(28000, true);
@@ -336,10 +375,7 @@ function room(m) {
     $("question").hidden = $("toast").hidden = $("power").hidden = true;
   }
   if (m.phase === "lobby" && (host || demo)) {
-    const file = m.defense
-      ? FleetVoices.captain?.src || "fleet/5.m4a"
-      : "aurora.mp3";
-    if (!score.src.endsWith(file)) score.src = file;
+    setStory(m.defense);
   }
   if (m.phase === "lobby" && m.briefingMs) {
     if (host && !captionTimer && score.paused)
@@ -495,6 +531,7 @@ function results(m) {
     }
 }
 function message(m) {
+  if (m.type === "voices") return classAudio(m);
   if (m.type === "total" && arena.room?.squads) {
     arena.room.squads[arena.room.group].score = m.score;
     return;
@@ -608,6 +645,8 @@ async function connect(action) {
     }
     status();
     if (data.setup) return setup(data);
+    stopBriefing();
+    classAudio(null);
     const ws = (socket = new WebSocket(
       (location.protocol === "https:" ? "wss:" : "ws:") +
         "//" +
@@ -688,6 +727,7 @@ addEventListener("pageshow", (e) => {
 });
 addEventListener("pagehide", () => {
   closed = true;
+  LobbyMusic.show(false);
   clearTimeout(retry);
   socket?.close();
 });

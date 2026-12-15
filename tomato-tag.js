@@ -3,6 +3,7 @@ const { createHash, randomUUID } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { Match, stepMs } = require("./public/tomato/engine");
+const { classCode, prepareClass } = require("./tomato-voices");
 const Squads = require("./public/tomato/squads");
 const { prepare, unpackMove } = require("./public/tomato/wire");
 
@@ -43,6 +44,7 @@ function register({
   roster,
   requireGameAccess,
   gameSessionCanAccess,
+  recordClass = prepareClass,
 }) {
   const rooms = new Map(),
     passes = new Map();
@@ -137,6 +139,30 @@ function register({
               send(ws, { type: "tag", ...event });
         };
         rooms.set(g.id, room);
+        const code = classCode(
+          classes.find((r) => r.id === room.rosterId)?.name,
+        );
+        if (code)
+          recordClass(code, !!match.defense, (ready, done) => {
+            if (rooms.get(g.id) !== room || match.phase === "ended") return;
+            const clips = { ...ready };
+            // Never change the active briefing or an entrance already in progress.
+            if (
+              (room.launchAt || match.phase !== "lobby") &&
+              !room.voices?.clips.captain
+            )
+              delete clips.captain;
+            for (let i = 0; i < (Squads.arena(match).defense?.stage || 0); i++)
+              if (!room.voices?.clips["boss" + i]) delete clips["boss" + i];
+            room.voices = {
+              type: "voices",
+              code,
+              clips,
+              done,
+              total: match.defense ? 6 : 1,
+            };
+            for (const ws of room.clients) send(ws, room.voices);
+          });
       }
       if (!room || (b.action === "setup" && room.match.phase === "ended"))
         return res.json({
@@ -309,6 +335,7 @@ function register({
       }
     }
     room.clients.add(ws);
+    if (room.voices) send(ws, room.voices);
     room.updated = Date.now();
     sync(room);
     ws.on("close", () => {

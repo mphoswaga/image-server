@@ -22,6 +22,7 @@
     <script defer src="squads.js"></script>
     <script defer src="command.js"></script>
     <script defer src="battle.js"></script>
+    <script defer src="lobby-music.js"></script>
     <script defer src="client.js"></script>
   </head>
   <body>
@@ -126,6 +127,8 @@
               <span id="deviceStatus">Preparing game on this device…</span>
               <progress id="deviceProgress" aria-label="Game art and effects" value="0" max="1"></progress>
             </div>
+            <button type="button" id="lobbyMusic" aria-pressed="false">♫ Play space music</button>
+            <p id="classAudio" role="status" hidden></p>
             <p id="voiceNote" hidden>
               Earth Defenders uses AI-generated character voices.
             </p>
