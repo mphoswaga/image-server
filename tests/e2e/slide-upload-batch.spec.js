@@ -456,3 +456,18 @@ test('a rejected checkpoint leaves the slides openable and retries only the fail
   await expect(first.getByText('View lesson checks')).toBeHidden();
   expect(writes).toBe(3);
 });
+
+test('PowerPoint upload survives two interrupted requests and saves each lesson only once', async ({page})=>{
+  test.skip(test.info().project.name !== 'windows-100');
+  let attempts=0;
+  await page.route('**/api/import/slides', route=>{
+    if (++attempts <= 2) return route.abort('failed');
+    return route.continue();
+  });
+  await prepare(page);
+  await page.locator('#importSlidesOnlyBtn').click();
+  await expect(page.locator('#slideBatchPanel')).toContainText('2 of 2 lessons completed',{timeout:15000});
+  expect(attempts).toBe(4);
+  const {lessons}=await (await page.request.get('/api/lesson-workspaces')).json();
+  expect(lessons.map(item=>item.topic).sort()).toEqual(['File sizes','Safe searching']);
+});

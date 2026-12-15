@@ -52,3 +52,40 @@ test('switching lessons while a save is queued keeps the payload on its original
     expect((await response.json()).workspace.topic).toBe(topic);
   }
 });
+
+test('reopening a conflicted lesson retains the unsynced draft without overwriting the saved version', async ({page}, info)=>{
+  test.skip(info.project.name !== 'windows-100');
+  await signInDisposableTeacher(page, '-lesson-conflict-recovery');
+  const created=await page.request.post('/api/lesson-workspaces',{data:{
+    subject:'ICT',topic:'Saved topic',grade:'Grade 2',
+    context:{subject:'ICT',topic:'Saved topic',grade:'Grade 2',workspaceView:'plan'},
+    plan:{sections:[{heading:'Starter',content:'Saved starter'}]}
+  }});
+  expect(created.ok()).toBeTruthy();
+  const {workspace}=await created.json();
+  const updated=await page.request.patch('/api/lesson-workspaces/'+workspace.id,{data:{topic:'Server version',context:{...workspace.context,topic:'Server version'},expectedVersion:workspace.version,saveKey:randomUUID()}});
+  expect(updated.ok()).toBeTruthy();
+  await page.evaluate(({workspace,saveKey})=>{
+    const target={id:workspace.id,version:workspace.version,requestKey:null};
+    pendingWorkspaceSaves.set(target,{payload:{subject:'ICT',topic:'Unsynced topic',plan:{sections:[{heading:'Starter',content:'Unsynced starter'}]}},saveKey});
+    retainWorkspaceSaves();
+  },{workspace,saveKey:randomUUID()});
+  await page.locator('#lessonsBtn').click();
+  await page.locator('[data-workspace-resume="'+workspace.id+'"]').click();
+  await expect(page.locator('#planStage')).toBeVisible();
+  await expect(page.locator('#planSections')).toContainText('Saved starter');
+  await expect(page.locator('#workspaceSaveText')).toContainText('Earlier unsynced edits are retained');
+  const downloadPromise=page.waitForEvent('download');
+  await page.locator('#workspaceRecoveryDownload').click();
+  const download=await downloadPromise;
+  const exported=JSON.parse(require('node:fs').readFileSync(await download.path(),'utf8'));
+  expect(exported[0].unsyncedEdits.plan.sections[0].content).toBe('Unsynced starter');
+  const state=await page.evaluate(id=>({
+    detached:recoveryDrafts(id)[0][1].detached,
+    stored:JSON.parse(sessionStorage.getItem(workspaceRecoveryKey)).some(([target,entry])=>target.id===id&&entry.detached&&entry.payload.topic==='Unsynced topic'),
+    separate:workspaceSaveTarget!==recoveryDrafts(id)[0][0]
+  }),workspace.id);
+  expect(state).toEqual({detached:true,stored:true,separate:true});
+  const reopened=await page.request.get('/api/lesson-workspaces/'+workspace.id+'/resume');
+  expect((await reopened.json()).workspace.topic).toBe('Server version');
+});

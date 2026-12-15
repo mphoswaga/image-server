@@ -3,7 +3,7 @@
   'use strict';
   const MAX_BYTES = 150 * 1024 * 1024;
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const interrupted = error => error.retryable || [500, 502, 503, 504].includes(error.status);
+  const interrupted = error => error.retryable || [408, 500, 502, 503, 504].includes(error.status);
   class SlideUploadBatch {
     constructor({fileInput, panel, onOpen, onStateChange}) {
       Object.assign(this, {fileInput,panel,onOpen,onStateChange});
@@ -98,15 +98,22 @@
       };
 
       let job = reconnect ? await status() : null;
-      if (!job) {
+      for (let attempt = 0; !job && attempt < 3; attempt++) {
         try {
           job = await start(key);
         } catch (error) {
           if (!interrupted(error)) throw error;
+          // The request may have been accepted even if its response was lost.
+          // Check the same request key before sending the file or paid plan again.
           row.status = 'Connection interrupted · checking the server…';
           this.refresh();
-          await sleep(750);
-          job = await status() || await start(key);
+          await sleep(750 * (attempt + 1));
+          job = await status();
+          if (!job && attempt < 2) {
+            row.status = `Retrying connection · attempt ${attempt + 2} of 3…`;
+            this.refresh();
+          }
+          if (!job && attempt === 2) throw error;
         }
       }
       if (isResult(job)) return job; // Older servers can return a synchronous result.
@@ -137,7 +144,7 @@
         form.append('file', row.file);
         form.append('importRequestId', key);
         for (const [name, value] of Object.entries(fields)) form.append(name, value);
-        return this.json('/api/import/slides', {method:'POST',body:form});
+        return this.json('/api/import/slides', {method:'POST',body:form}, 300000);
       };
       return this.runJob(row, 'importRequest', fields, '/api/slide-import-jobs/', upload,
         'PowerPoint received · reading slides…', value => Boolean(value?.deckId));
