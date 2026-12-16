@@ -34,7 +34,7 @@ class Arena {
   }
   constructor(send) {
     this.send = send;
-    this.canvas = document.querySelector("canvas");
+    this.canvas = document.getElementById("arena");
     this.ctx = this.canvas.getContext("2d");
     this.assets = {};
     this.fx = new ImpactFX();
@@ -890,6 +890,7 @@ class Arena {
           size,
           t,
           this.quiet || this.reduced,
+          this,
         );
         c.globalAlpha = 1;
         if (e.flags & 4) arc(x, y, 158, "#8cbbff");

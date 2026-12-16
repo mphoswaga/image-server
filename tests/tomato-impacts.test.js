@@ -109,23 +109,120 @@ test("each threshold drops once, skipped levels catch up and late joins show the
   step(null, late);
   assert.equal(fx.chips.length, 0);
   assert.equal(fx.hits.length, 0);
+  const orders = new Set();
   for (let s = 1; s <= 5; s++) {
-    for (const [hp, damage] of [
-      [100, 0],
-      [81, 0],
-      [80, 1],
-      [60, 2],
-      [40, 3],
-      [20, 4],
-      [0, 4],
-    ]) {
-      assert.deepEqual(fx.state(s, hp), { stage: s - 1, damage });
+    const breaks = [];
+    let damage = 0;
+    for (let hp = 100; hp >= 0; hp--) {
+      const state = fx.state(s, hp);
+      assert.equal(state.stage, s - 1);
+      if (state.damage !== damage) {
+        assert.equal(state.damage, ++damage);
+        breaks.push(hp);
+      }
     }
+    assert.equal(damage, 4);
+    orders.add(breaks.join(","));
   }
+  assert.equal(orders.size, 5);
   const other = frame(300, 100);
   other.defense.stage = 3;
   step(late, other);
   assert.equal(fx.hits.length, 0);
+});
+test("rapid hits queue separate breaks and follow the boss until release", () => {
+  for (let stage = 1; stage <= 5; stage++) {
+    const { fx, step, arena } = viewer();
+    const frames = [frame(100, 100), frame(200, 50, 1), frame(300, 10, 1)];
+    for (const f of frames) f.defense.stage = stage;
+    step(frames[0], frames[1]);
+    step(frames[1], frames[2]);
+    const d = frames[2].defense,
+      e = d.enemies[0];
+    assert.equal(fx.chips.length, 4);
+    assert.equal(fx.visibleLevel(stage, e.health), 1);
+    assert.equal(fx.hits.filter((h) => h.kind === "gold").length, 1);
+    for (let i = 1; i < 4; i++) {
+      const chip = fx.chips[i];
+      assert.ok(chip.at - fx.chips[i - 1].at >= 200);
+      fx.release(e, d, chip.at - 1, arena);
+      assert.equal(fx.visibleLevel(stage, e.health), i);
+      assert.equal(chip.released, false);
+      e.drawX = 500 + i * 21;
+      fx.release(e, d, chip.at, arena);
+      fx.release(e, d, chip.at + 1, arena);
+      assert.equal(fx.visibleLevel(stage, e.health), i + 1);
+      assert.equal(chip.x, e.drawX);
+      assert.equal(fx.reaction.at, chip.at);
+      assert.equal(fx.reaction.break, true);
+    }
+    assert.equal(fx.hits.filter((h) => h.kind === "gold").length, 4);
+    assert.equal(fx.cues.filter((s) => s === "break").length, 4);
+  }
+});
+test("a sustained volley lets the flinch finish and a new stage clears pending reactions", () => {
+  const { fx, step } = viewer();
+  const a = frame(100, 100, 0, [shot(330, 500, 0)]);
+  const b = frame(200, 99, 1);
+  step(a, b);
+  assert.equal(fx.reaction.side, -1);
+  const c = frame(300, 97, 1);
+  step(b, c);
+  assert.equal(fx.reaction.at, 1200);
+  const d = frame(400, 10, 1);
+  step(c, d);
+  assert.equal(fx.chips.length, 4);
+  const next = frame(500, 100);
+  next.defense.stage = 3;
+  step(d, next);
+  assert.equal(fx.reaction, null);
+  assert.equal(fx.chips.length, 0);
+  for (const options of [{ quiet: true }, { reduced: true }]) {
+    const light = viewer(options);
+    light.step(a, d);
+    assert.equal(light.fx.chips.length, 0);
+    assert.equal(light.fx.reaction, null);
+    assert.equal(light.fx.visibleLevel(2, 10), 4);
+  }
+});
+test("portrait poses change on hits and blinks, and voice motion stops with playback", () => {
+  const face = require("../public/tomato/faces");
+  assert.equal(face.speech({ paused: true, currentTime: 0.1 }), 0);
+  assert.equal(face.speech({ ended: true, currentTime: 0.1 }), 0);
+  assert.ok(face.speech({ currentTime: 0.1 }) > 0);
+  for (let stage = 1; stage <= 5; stage++) {
+    function pose(t, hp, reaction) {
+      const log = [];
+      let depth = 0;
+      const c = new Proxy(
+        {},
+        {
+          get:
+            (_, key) =>
+            (...args) => {
+              if (key === "save") depth++;
+              if (key === "restore") depth--;
+              assert.ok(depth >= 0);
+              for (const n of args) assert.ok(Number.isFinite(n));
+              log.push([key, ...args]);
+            },
+        },
+      );
+      face.draw(c, stage, t, hp, reaction, 0.6);
+      assert.equal(depth, 0);
+      return JSON.stringify(log);
+    }
+    const idle = pose(1200, 100);
+    assert.notEqual(pose(1200, 100, { at: 1170, side: 1 }), idle);
+    assert.notEqual(
+      pose(1200, 100, { at: 1170, side: 1, blocked: true }),
+      idle,
+    );
+    assert.notEqual(pose(1200, 10), idle);
+    assert.equal(pose(1200, 100, { at: 0, side: -1 }), idle);
+    const blink = [3020, 3900, 4430, 2710, 3550][stage - 1] + 95 - stage * 427;
+    assert.ok(pose(blink, 100).length < pose(blink + 200, 100).length);
+  }
 });
 test("misses, expiry, transitions and ordinary quiz prompts create no fake hits", () => {
   const { fx, step } = viewer();
@@ -181,7 +278,7 @@ test("real defense collision and binary snapshot trigger a gold burst without ch
   game.start();
   game.time = 62000;
   game.defense.stage = 1;
-  game.defense.enemies = [{ id: 0, x: 500, y: 500, hp: 81, max: 100 }];
+  game.defense.enemies = [{ id: 0, x: 500, y: 500, hp: 85, max: 100 }];
   const b = {
     owner: 0,
     id: 22,

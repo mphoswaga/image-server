@@ -3,7 +3,43 @@ const ImpactFX = (() => {
   const tau = 2 * Math.PI;
   const tileSize = 144,
     frames = 14;
-  const level = (hp) => Math.min(4, Math.floor((100 - hp) / 20));
+  const face = typeof module === "object" ? require("./faces") : BossFace;
+  // Each boss loses a different combination of limbs first. The order is
+  // also used when baking the progressively damaged sprites in the lobby.
+  const patterns = [
+    {
+      thresholds: [84, 62, 38, 16],
+      order: ["UL", "LR", "UR", "LL"],
+      delay: 270,
+    },
+    {
+      thresholds: [80, 57, 40, 18],
+      order: ["LR", "LL", "UL", "UR"],
+      delay: 330,
+    },
+    {
+      thresholds: [87, 66, 42, 21],
+      order: ["LL", "UR", "LR", "UL"],
+      delay: 245,
+    },
+    {
+      thresholds: [82, 59, 36, 14],
+      order: ["UR", "UL", "LL", "LR"],
+      delay: 220,
+    },
+    {
+      thresholds: [85, 64, 39, 19],
+      order: ["LR", "UL", "LL", "UR"],
+      delay: 300,
+    },
+  ];
+  function level(stage, hp) {
+    const pattern = patterns[stage - 1];
+    if (!pattern) return 0;
+    let n = 0;
+    while (n < 4 && hp <= pattern.thresholds[n]) n++;
+    return n;
+  }
   const sizeOf = (e, d) => (e.id && e.id < 40 ? 94 : d.rage ? 348 : 302);
   const canvas = (w, h) => {
     const tile = document.createElement("canvas");
@@ -18,7 +54,7 @@ const ImpactFX = (() => {
   const cuts = [
     // Queen: antenna and forewing, then the lower wing.
     [
-      [0, 239, 92, 212, 82, 177, 139, 193, 122, 141, 178, 129, 190, 0],
+      [0, 239, 92, 212, 82, 177, 139, 193, 122, 141, 215, 143, 194, 0],
       [0, 307, 107, 317, 148, 287, 137, 337, 177, 325, 158, 376, 207, 460],
     ],
     // Crusher: shoulder plates and fists.
@@ -76,8 +112,9 @@ const ImpactFX = (() => {
     const states = [{ sprite, hull: hull(sprite) }],
       pieces = [];
     for (let i = 0; i < 4; i++) {
-      const upper = i === 0 || i === 2,
-        right = i === 1 || i === 2;
+      const position = patterns[index].order[i];
+      const upper = position[0] === "U",
+        right = position[1] === "R";
       const seam = cuts[index][upper ? 0 : 1];
       const prior = states[i].sprite;
       // Crop the loose part once, leaving its pivot near the centre of mass.
@@ -128,6 +165,7 @@ const ImpactFX = (() => {
       }
       pieces.push({
         chip,
+        upper,
         side: right ? 1 : -1,
         edgeX: ((right ? 1 : -1) * (300 - seam[6])) / 600,
         edgeY: (seam[7] - 230) / 600,
@@ -283,13 +321,50 @@ const ImpactFX = (() => {
       this.hits = [];
       this.chips = [];
       this.kick = null;
+      this.reaction = null;
+      this.gaze = 0;
+      this.lastBreak = -Infinity;
       this.nextSound = 0;
     }
     prepare(index, tile) {
       this.fleet[index] = breakArt(tile, index);
     }
     state(stage, health) {
-      return this.fleet[stage - 1]?.states[level(health)];
+      return this.fleet[stage - 1]?.states[level(stage, health)];
+    }
+    // A skipped snapshot can take several plates at once. The remaining
+    // plates stay attached to the moving boss until their own release.
+    visibleLevel(stage, health) {
+      const n = level(stage, health);
+      const pending = this.chips.find((chip) => !chip.released);
+      return pending ? Math.min(n, pending.index) : n;
+    }
+    release(e, d, now, arena) {
+      for (const chip of this.chips) {
+        if (chip.released || now < chip.at) continue;
+        chip.released = true;
+        if (now - chip.at > 400) {
+          chip.expired = true;
+          continue;
+        }
+        const { part, at } = chip;
+        const x = (chip.x = e.drawX ?? e.x);
+        const y = (chip.y = e.drawY ?? e.y);
+        const size = (chip.size = sizeOf(e, d));
+        this.reaction = { at, side: part.side, break: true };
+        this.kick = { at, angle: Math.atan2(part.edgeY, part.edgeX) };
+        this.add(
+          {
+            at,
+            x: x + size * part.edgeX,
+            y: y + size * part.edgeY,
+            kind: "gold",
+            size: 145,
+          },
+          false,
+        );
+        if (arena) this.play(arena, "break", now);
+      }
     }
     play(arena, kind, now) {
       const ctx = arena.audio || arena.director?.audio;
@@ -329,6 +404,26 @@ const ImpactFX = (() => {
       const light = arena.quiet || arena.reduced,
         me = arena.room.you;
       const quiz = f.players[me]?.quiz;
+      const boss = d?.enemies.find((e) => !e.id);
+      if (!boss || light || quiz) {
+        this.chips.length = 0;
+        this.kick = this.reaction = null;
+        this.lastBreak = -Infinity;
+      } else {
+        let nearest = Infinity,
+          target = 0;
+        for (const p of f.players) {
+          if (!p.online || !p.lives) continue;
+          const dx = p.x - boss.x,
+            dy = p.y - boss.y,
+            r = dx * dx + dy * dy;
+          if (r < nearest) {
+            nearest = r;
+            target = dx / Math.sqrt(r + 1);
+          }
+        }
+        this.gaze += (target - this.gaze) * 0.32;
+      }
       let cue;
       for (const p of f.players) {
         const before = old.players[p.id];
@@ -348,7 +443,7 @@ const ImpactFX = (() => {
       }
       if (d && !quiz) {
         const strikes = contacts(f, old);
-        const boss = d.enemies.find((e) => !e.id);
+
         for (const before of previous.enemies) {
           const id = before.id,
             e = d.enemies.find((n) => n.id === id);
@@ -371,36 +466,29 @@ const ImpactFX = (() => {
               (!(before.flags & 1) || (!protectedTarget && targets?.length)));
           const blocked = !damaged && protectedTarget;
           if (!damaged && !(targets?.length && blocked)) continue;
-          if (!id && e && level(e.health) > level(before.health)) {
-            cue = "break";
-            if (!arena.quiet)
-              for (let j = level(before.health); j < level(e.health); j++) {
-                const part = this.fleet[d.stage - 1]?.pieces[j];
-                if (part) {
-                  const x = before.drawX ?? before.x,
-                    y = before.drawY ?? before.y,
-                    size = sizeOf(before, previous);
-                  this.chips.push({ part, at: now, x, y, size });
-                  if (!light)
-                    this.add(
-                      {
-                        at: now,
-                        x: x + size * part.edgeX,
-                        y: y + size * part.edgeY,
-                        kind: "gold",
-                        size: 145,
-                      },
-                      false,
-                    );
-                }
+          if (!id && e && !light) {
+            const end = level(d.stage, e.health);
+            for (let j = level(d.stage, before.health); j < end; j++) {
+              const part = this.fleet[d.stage - 1]?.pieces[j];
+              if (!part) continue;
+              const at = Math.max(
+                now,
+                this.lastBreak + patterns[d.stage - 1].delay,
+              );
+              this.lastBreak = at;
+              this.chips.push({ part, at, index: j, released: false });
+              if (at === now) {
+                this.release(before, d, now);
+                cue = "break";
               }
+            }
           }
           const guard =
             blocked &&
             id < 40 &&
             ((before.flags | e.flags) & 4 || d.barrier || previous.barrier);
           // Close-range throws can start and finish inside one snapshot. Use
-          // a scoring pilot's bearing if available, otherwise pulse the core.
+          // a scoring pilot's bearing if available, otherwise pulse above the eyes.
           let fallback;
           if (!targets?.length && !gone) {
             let nearest = Infinity;
@@ -454,8 +542,18 @@ const ImpactFX = (() => {
               },
               light,
             );
-            if (!id && !blocked && !gone && !light)
-              this.kick = { at: now, angle };
+            if (!id && !gone && !light && j === 0) {
+              if (!blocked) this.kick = { at: now, angle };
+              if (
+                !this.reaction ||
+                now - this.reaction.at >= (this.reaction.break ? 470 : 320)
+              )
+                this.reaction = {
+                  at: now,
+                  side: shot ? Math.cos(angle) : this.gaze,
+                  blocked,
+                };
+            }
             if (!cue && (shot?.owner === me || me < 0))
               cue = blocked ? "shield" : "tomato";
           }
@@ -463,12 +561,12 @@ const ImpactFX = (() => {
       }
       if (cue) this.play(arena, cue, now);
     }
-    drawEnemy(c, e, d, sprite, x, y, size, t, light) {
-      const state =
-        !e.id || e.id >= 40
-          ? this.state(d.stage, e.id ? d.enemies[0].health : e.health)
-          : null;
-      if (!e.id && this.kick) {
+    drawEnemy(c, e, d, sprite, x, y, size, t, light, arena) {
+      if (!e.id && !light) this.release(e, d, t, arena);
+      const hp = e.id >= 40 ? d.enemies[0].health : e.health;
+      const damage = !e.id || e.id >= 40 ? this.visibleLevel(d.stage, hp) : -1;
+      const state = this.fleet[d.stage - 1]?.states[damage];
+      if (!e.id && !light && this.kick) {
         const u = Math.max(0, t - this.kick.at) / 175;
         if (u < 1) {
           const kick = 6 * Math.sin(u * Math.PI) * (1 - u);
@@ -483,6 +581,26 @@ const ImpactFX = (() => {
         size,
         size * 0.77,
       );
+      if (state && !light) {
+        c.save();
+        c.translate(x - size / 2, y - size * 0.385);
+        c.scale(size / 600, (size * 0.77) / 460);
+        const talking =
+          d.rage &&
+          arena &&
+          !e.id &&
+          (!this.reaction || t - this.reaction.at > 520);
+        face.draw(
+          c,
+          d.stage,
+          t,
+          hp,
+          e.id ? null : this.reaction,
+          this.gaze,
+          talking ? Battle.speech() : 0,
+        );
+        c.restore();
+      }
       // Damaged armour vents intermittent embers. Only one seam is active
       // at a time, and quiet or struggling devices just show the broken hull.
       if (!e.id && state && !light && e.health <= 40) {
@@ -490,9 +608,7 @@ const ImpactFX = (() => {
         const u = (t % period) / 465;
         if (u < 1) {
           const part =
-            this.fleet[d.stage - 1].pieces[
-              Math.floor(t / period) % level(e.health)
-            ];
+            this.fleet[d.stage - 1].pieces[Math.floor(t / period) % damage];
           const dx = x + part.edgeX * size,
             dy = y + part.edgeY * size;
           c.save();
@@ -515,9 +631,10 @@ const ImpactFX = (() => {
       const light = arena.quiet || arena.reduced,
         d = f.defense;
       for (let i = this.chips.length - 1; i >= 0; i--) {
-        const { part, x, y, size, at } = this.chips[i],
-          u = Math.max(0, t - at) / 860;
-        if (u >= 1) {
+        const { part, x, y, size, at, released } = this.chips[i];
+        if (!released) continue;
+        const u = Math.max(0, t - at) / (part.upper ? 990 : 830);
+        if (this.chips[i].expired || u >= 1) {
           this.chips.splice(i, 1);
           continue;
         }
@@ -526,10 +643,10 @@ const ImpactFX = (() => {
         c.save();
         c.globalAlpha = Math.min(1, 3 * (1 - u));
         c.translate(
-          x + size * part.x + a * 144 * u,
-          y + size * part.y - 118 * u + 385 * u * u,
+          x + size * part.x + a * (part.upper ? 185 : 126) * u,
+          y + size * part.y - (part.upper ? 205 : 85) * u + 430 * u * u,
         );
-        c.rotate(a * u * (light ? 1 : 3.8));
+        c.rotate(a * u * (part.upper ? 4.7 : -2.6));
         c.scale(k * (1 - 0.42 * u), k * (1 - 0.42 * u));
         c.drawImage(part.chip, -part.chip.width / 2, -part.chip.height / 2);
         c.restore();
@@ -550,14 +667,19 @@ const ImpactFX = (() => {
         }
         let x = anchor?.drawX ?? h.x,
           y = anchor?.drawY ?? h.y;
+        if (e && !e.id && h.center) y -= 0.17 * sizeOf(e, d);
         if (e && !h.center) {
           const normal = (Math.round((h.angle * 128) / tau) + 128) % 128;
           const radius = h.guard
             ? 158
             : e.id && e.id < 40
               ? 29
-              : (this.state(d.stage, e.id ? d.enemies[0].health : e.health)
-                  ?.hull[normal] ?? 0.32) * sizeOf(e, d);
+              : (this.fleet[d.stage - 1]?.states[
+                  this.visibleLevel(
+                    d.stage,
+                    e.id ? d.enemies[0].health : e.health,
+                  )
+                ]?.hull[normal] ?? 0.32) * sizeOf(e, d);
           x += Math.cos(h.angle) * radius;
           y += Math.sin(h.angle) * radius;
         }

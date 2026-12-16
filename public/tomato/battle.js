@@ -108,9 +108,12 @@ const Battle = (() => {
         ctx.restore();
       }
       if(ship && time>.61 && ship.width){
-        const u=time-.61;
         for(let k=0;k<16;k++){
           const dx=k%4-1.5,dy=Math.floor(k/4)-1.5;
+          // The outer plates go first, then the centre follows the shockwave.
+          const delay=(3-Math.abs(dx)-Math.abs(dy))*.075 + ((k*7)%5)*.021;
+          const u=time-.61-delay;
+          if(u<0 || u>=1)continue;
           ctx.save();ctx.globalAlpha=Math.max(0,1-u*u);
           ctx.translate(480+dx*(72+u*170),265+dy*(55+u*106)-175*u+335*u*u);
           ctx.rotate((k%2?1:-1)*u*(3+k%5));
@@ -161,10 +164,18 @@ const Battle = (() => {
     const spark = el("div", "");
     spark.className = "nova";
     // Reuse the broken hull, so a defeated boss never regrows its wings.
-    const ship =
-      arena.fx.state(i + 1, 0)?.sprite ||
-      arena.assets["fleet" + i] ||
-      new Image();
+    const hull = arena.fx.state(i + 1, 0)?.sprite;
+    let ship = hull || arena.assets["fleet" + i] || new Image();
+    if (hull && !arena.quiet && !arena.reduced) {
+      // Freeze the final expression on a copy so the cached hull stays clean.
+      ship = document.createElement("canvas");
+      ship.width = hull.width;
+      ship.height = hull.height;
+      const c = ship.getContext("2d");
+      c.drawImage(hull, 0, 0);
+      c.scale(ship.width / 600, ship.height / 460);
+      BossFace.draw(c, i + 1, 270, 0, {at: 0, side: 0, break: true}, 0);
+    }
     ship.setAttribute("aria-hidden", "true");
     spark.append(ship, el("strong", Mission.chapters[i][0] + " defeated!"));
     document.body.append(spark);
@@ -300,6 +311,7 @@ const Battle = (() => {
     destroy,
     taunts,
     mute,
+    speech: () => arena.muted ? 0 : BossFace.speech(rage[voiced]),
     warmVoices: () => Mission.warmVoices(rage),
   };
 })();

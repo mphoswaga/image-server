@@ -162,6 +162,27 @@ const Mission = (() => {
       if (playing) $("hear").hidden = false;
     });
   }
+  // Reuse the arena expressions at 24 fps during the transmission. Follow
+  // the local recording clock so a paused or muted voice stops the mouth.
+  let portraitFrame;
+  function animatePortrait() {
+    cancelAnimationFrame(portraitFrame);
+    const c = $("bossFace").getContext("2d");
+    c.clearRect(0, 0, 600, 460);
+    if (!playing || !scene || arena.quiet || arena.reduced) return;
+    let last = -Infinity;
+    function paint(now) {
+      if (now - last >= 1000 / 24) {
+        last = now;
+        const speech = arena.muted ? 0 : BossFace.speech(voice);
+        c.clearRect(0, 0, 600, 460);
+        if ($("bossPortrait").naturalWidth)
+          BossFace.draw(c, scene, now, 100, null, null, speech);
+      }
+      portraitFrame = requestAnimationFrame(paint);
+    }
+    portraitFrame = requestAnimationFrame(paint);
+  }
   function sync(m) {
     const d = m.defense;
     $("voiceNote").hidden = !d;
@@ -172,6 +193,7 @@ const Mission = (() => {
     if (!inScene) {
       if (scene) {
         clearInterval(timer);
+        cancelAnimationFrame(portraitFrame);
         voice.pause();
         scene = 0;
         playing = false;
@@ -184,7 +206,7 @@ const Mission = (() => {
     if (scene === d.stage && playing === running) return;
     arena.release();
     $("health").close();
-    $("bossArt").alt = chapters[d.stage - 1][0];
+    $("bossPortrait").alt = chapters[d.stage - 1][0];
     $("arrival").classList.toggle("frozen", !running);
     const i = d.stage - 1,
       [name, place, line, story] = chapters[i];
@@ -195,7 +217,7 @@ const Mission = (() => {
       $("bossLine").textContent = "“" + line + "”";
       $("bossStory").textContent = story;
       $("arrival").dataset.chapter = String(d.stage);
-      $("bossArt").src = "fleet/" + i + ".svg";
+      $("bossPortrait").src = "fleet/" + i + ".svg";
       $("arrival").style.setProperty(
         "--tint",
         ["#ec6cff", "#ff9138", "#50f5d5", "#6493ff", "#ff315e"][i],
@@ -208,6 +230,7 @@ const Mission = (() => {
     }
     scene = d.stage;
     playing = running;
+    animatePortrait();
     clearInterval(timer);
     if (!running) {
       voice.pause();

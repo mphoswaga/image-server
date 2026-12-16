@@ -12,6 +12,7 @@
     <script defer src="defense.js"></script>
     <script defer src="engine.js"></script>
     <script defer src="wire.js"></script>
+    <script defer src="faces.js"></script>
     <script defer src="impacts.js"></script>
     <script defer src="arena.js"></script>
     <link rel="stylesheet" href="projector.css" />
@@ -192,7 +193,12 @@
         <div id="missionBar" hidden></div>
         <div id="arrival" class="veil" hidden>
           <div id="bossPlace"></div>
-          <div class="gate"><img id="bossArt" alt="" /></div>
+          <div class="gate">
+            <div id="bossArt">
+              <img id="bossPortrait" alt="" />
+              <canvas id="bossFace" width="600" height="460" aria-hidden="true"></canvas>
+            </div>
+          </div>
           <h1 id="bossName"></h1>
           <p id="bossLine"></p>
           <p id="bossStory"></p>

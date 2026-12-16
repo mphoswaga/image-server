@@ -84,6 +84,16 @@
   z-index: 1;
   animation: crossGate 10s var(--seek) both;
 }
+#bossPortrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 600 / 460;
+}
+#bossFace {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 #bossPlace {
   font: 900 clamp(13px, 2.1vh, 24px) system-ui;
   letter-spacing: 0.18em;
