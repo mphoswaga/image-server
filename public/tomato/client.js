@@ -6,6 +6,7 @@ let league,
   focusIndex = 0;
 let socket,
   attempt = 0,
+  connectionId = 0,
   retry,
   local,
   loop,
@@ -629,17 +630,21 @@ function message(m) {
 function reconnect() {
   if (closed) return;
   arena.release();
-  status("Reconnecting…");
+  status(navigator.onLine === false
+    ? "Offline. Keep this tab open while we reconnect."
+    : "Reconnecting to your game… Keep this tab open.");
+  // Spread retries when a whole classroom regains connectivity together.
   clearTimeout(retry);
-  retry = setTimeout(
-    () => connect("join"),
-    Math.min(8000, 500 * 2 ** attempt++),
-  );
+  const delay = Math.min(8000, 500 * 2 ** attempt++);
+  retry = setTimeout(() => connect("join"), delay * (1 + Math.random() * 0.4));
 }
 async function connect(action) {
   if (demo) return startPractice(action);
   if (!game)
     return status("Open Tomato Tag from My games or use your teacher’s link.");
+  clearTimeout(retry);
+  retry = null;
+  const id = ++connectionId;
   try {
     const res = await fetch(`/api/game/${encodeURIComponent(game)}/tomato`, {
       method: "POST",
@@ -649,16 +654,21 @@ async function connect(action) {
         ...settings,
         rosterId: $("rosters").value,
       }),
-      signal: AbortSignal.timeout(12000),
+      signal: globalThis.AbortSignal?.timeout?.(20000),
     });
-    if (res.status >= 500) return reconnect();
+    if (closed || id !== connectionId) return;
+    if (res.status >= 500 || res.status === 408 || res.status === 429)
+      return reconnect();
     const data = await res.json();
+    if (closed || id !== connectionId) return;
     if (!res.ok) {
       $("open").disabled = false;
       return status(data.error || "Sign in again to join.");
     }
-    status();
-    if (data.setup) return setup(data);
+    if (data.setup) {
+      status();
+      return setup(data);
+    }
     stopBriefing();
     classAudio(null);
     const ws = (socket = new WebSocket(
@@ -673,19 +683,12 @@ async function connect(action) {
     ws.onmessage = (e) => {
       if (socket !== ws) return;
       ws.lastUpdate = performance.now();
-      if (typeof e.data === "string") {
-        const m = JSON.parse(e.data);
-        if (
-          m.type === "room" ||
-          arena.room?.phase === "paused" ||
-          arena.room?.defense?.remaining
-        )
-          ws.lastUpdate = performance.now();
-        message(m);
-      } else {
-        ws.lastUpdate = performance.now();
-        arena.pendingFrame = e.data;
+      if (ws.slow) {
+        ws.slow = false;
+        status();
       }
+      if (typeof e.data === "string") message(JSON.parse(e.data));
+      else arena.pendingFrame = e.data;
     };
     ws.onclose = (e) => {
       if (socket !== ws || closed) return;
@@ -700,9 +703,14 @@ async function connect(action) {
       reconnect();
     };
   } catch {
-    reconnect();
+    if (id === connectionId) reconnect();
   }
 }
+addEventListener("online", () => {
+  if (closed || !retry) return;
+  clearTimeout(retry);
+  retry = setTimeout(() => connect("join"), Math.random() * 750);
+});
 // A sleeping tablet can keep a stale connection open after Wi-Fi changes.
 if (!demo)
   setInterval(() => {
@@ -715,14 +723,16 @@ if (!demo)
         !["play", "paused"].includes(arena.room.phase))
     )
       return;
-    if (
-      performance.now() - socket.lastUpdate >
-      (socket.readyState === 0 ||
-      arena.room?.phase === "paused" ||
-      arena.room?.waiting
-        ? 15000
-        : 5000)
-    ) {
+    // A gap can span a boss entrance (10s) or a missed 3s device probe.
+    // Give the current connection time to recover before replacing it.
+    const idle = performance.now() - socket.lastUpdate;
+    if (idle > 5000 && !socket.slow && socket.readyState === 1 &&
+        arena.room?.phase === "play" && !arena.room.waiting &&
+        !arena.room.defense?.remaining) {
+      socket.slow = true;
+      status("Connection slow. Keep this tab open.");
+    }
+    if (idle > (socket.readyState === 0 ? 20000 : 15000)) {
       socket.close();
       socket = null;
       $("question").hidden = true;
@@ -732,7 +742,8 @@ if (!demo)
     }
   }, 1000);
 addEventListener("pageshow", (e) => {
-  if (e.persisted && !demo && game) {
+  if (e.persisted && demo) return location.reload();
+  if (e.persisted && game) {
     closed = false;
     arena.room = null;
     arena.reset();
@@ -742,11 +753,11 @@ addEventListener("pageshow", (e) => {
 addEventListener("pagehide", () => {
   closed = true;
   LobbyMusic.show(false);
+  ++connectionId;
   clearTimeout(retry);
+  retry = null;
   socket?.close();
-});
-addEventListener("pageshow", (e) => {
-  if (e.persisted) location.reload();
+  socket = null;
 });
 const bank = [
   ["Which device types letters?", "Keyboard", "Monitor", "Speaker"],

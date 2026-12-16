@@ -373,9 +373,32 @@
     if (_sidParam) { $('auSid').value = _sidParam.toUpperCase(); }
 
     // ---- summary + picker ----
+    // Retry only the read-only lookup. Never replay a PIN or an answer.
+    async function gameLookup(){
+      const tomato=new URLSearchParams(location.search).get('activity')==='tomato';
+      const url='/api/game/'+GAME_ID;
+      if (!tomato) return fetch(url);
+      for(let attempt=0;attempt<4;attempt++){
+        try {
+          const response=await fetch(url,{signal:globalThis.AbortSignal?.timeout?.(20000)});
+          if(response.status<500 && ![408,429].includes(response.status)) return response;
+        } catch {}
+        if(attempt===3) break;
+        $('loading').textContent='Connection interrupted. Trying to rejoin your game…';
+        await new Promise(resolve=>setTimeout(resolve,(800+Math.random()*500)*2**attempt));
+      }
+      const retry=document.createElement('button');
+      retry.className='btn primary';
+      retry.textContent='Try again';
+      retry.onclick=()=>{retry.disabled=true;loadGame();};
+      $('loading').textContent='Could not reach LessonScope. Check your connection. ';
+      $('loading').append(retry);
+      return null;
+    }
     async function loadGame(){
       show('loading');
-      const r=await fetch('/api/game/'+GAME_ID);
+      const r=await gameLookup();
+      if(!r) return;
       if(r.status===401){
         // Ask the public join endpoint what this game expects. Guessing
         // "Student ID" here meant a class that types names saw the wrong

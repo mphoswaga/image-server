@@ -167,7 +167,9 @@ const Mission = (() => {
   let portraitFrame;
   function animatePortrait() {
     cancelAnimationFrame(portraitFrame);
+    if (typeof BossFace === "undefined") return;
     const c = $("bossFace").getContext("2d");
+    if (!c) return;
     c.clearRect(0, 0, 600, 460);
     if (!playing || !scene || arena.quiet || arena.reduced) return;
     let last = -Infinity;

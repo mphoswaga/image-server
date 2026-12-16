@@ -3,7 +3,9 @@ const ImpactFX = (() => {
   const tau = 2 * Math.PI;
   const tileSize = 144,
     frames = 14;
-  const face = typeof module === "object" ? require("./faces") : BossFace;
+  // The optional portrait script can time out on a slow connection.
+  const face = typeof module === "object" ? require("./faces")
+    : typeof BossFace !== "undefined" ? BossFace : null;
   // Each boss loses a different combination of limbs first. The order is
   // also used when baking the progressively damaged sprites in the lobby.
   const patterns = [
@@ -581,7 +583,7 @@ const ImpactFX = (() => {
         size,
         size * 0.77,
       );
-      if (state && !light) {
+      if (state && !light && face) {
         c.save();
         c.translate(x - size / 2, y - size * 0.385);
         c.scale(size / 600, (size * 0.77) / 460);

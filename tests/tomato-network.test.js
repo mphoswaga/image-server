@@ -176,6 +176,7 @@ function classroom(t, size = 30, mode = "defense", recordClass) {
   return {
     host,
     pupils,
+    connect,
     advance(n = 1) {
       for (let i = 0; i < n; i++) {
         now += 50;
@@ -364,4 +365,215 @@ test("The teacher's selected roster supplies the cast to every pilot and late ta
     assert.equal(ws.last("voices").clips.captain, undefined);
     assert.equal(ws.last("voices").clips.boss1.src, "crusher.mp3");
   }
+});
+
+test("30 connected pilots survive two minutes and a returning pilot keeps the same seat", (t) => {
+  const { host, pupils, advance, connect } = classroom(t);
+  const pilot = pupils[8];
+  const seat = pilot.last("room");
+  advance(2399);
+  pilot.emit("close");
+  advance(141);
+  const back = connect("Pilot 8");
+  const after = back.last("room");
+  assert.equal(after.phase, "play");
+  assert.equal(after.you, seat.you);
+  assert.equal(after.group, seat.group);
+  assert.equal(after.defense.stage, 1);
+  assert.equal(host.last("devices").rows.length, 30);
+  advance(20);
+  assert.ok(back.frames.length > 0);
+  assert.ok(pupils[2].frames.length > 100);
+});
+
+async function playerConnection() {
+  let now = 0,
+    check,
+    loads = 0;
+  const nodes = {},
+    listeners = {},
+    timers = new Map(),
+    peers = [];
+  const node = () => ({
+    children: [],
+    add() {},
+    append() {},
+    setAttribute() {},
+  });
+  const getElementById = (id) => (nodes[id] ??= node());
+  const arena = { reset() {}, release() {} };
+  const api = browserClass("client", "({arena})", {
+    document: {
+      getElementById,
+      createElement: node,
+      querySelectorAll: () => [],
+    },
+    location: {
+      search: "?game=test",
+      protocol: "https:",
+      host: "class.test",
+      reload() {
+        loads++;
+      },
+    },
+    navigator: { onLine: true },
+    URLSearchParams,
+    AbortSignal,
+    Option: class {},
+    Audio: class {
+      pause() {}
+    },
+    Arena: class {
+      constructor() {
+        return arena;
+      }
+    },
+    Projector: class {},
+    Mission: { useCast() {} },
+    Battle: { clearFinal() {} },
+    LobbyMusic: { show() {} },
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ key: "ticket" }),
+    }),
+    performance: { now: () => now },
+    setInterval(fn) {
+      check = fn;
+    },
+    clearInterval() {},
+    setTimeout(fn, ms) {
+      timers.set(fn, ms);
+      return fn;
+    },
+    clearTimeout(fn) {
+      timers.delete(fn);
+    },
+    addEventListener(name, fn) {
+      (listeners[name] ??= []).push(fn);
+    },
+    WebSocket: class {
+      constructor(url) {
+        assert.equal(url, "wss://class.test/ws/tomato");
+        peers.push(this);
+        this.readyState = 1;
+      }
+      close() {
+        this.readyState = 3;
+      }
+    },
+  });
+  await new Promise(setImmediate);
+  assert.equal(peers.length, 1);
+  api.arena.room = { phase: "play", you: 0 };
+  return {
+    nodes,
+    arena,
+    peers,
+    timers,
+    loads: () => loads,
+    check(t) {
+      now = t;
+      check();
+    },
+    fire(name) {
+      for (const f of listeners[name]) f({ persisted: true });
+    },
+  };
+}
+test("brief connection gaps and interrupted boss entrances recover in place", async () => {
+  const { arena, peers, check, nodes, timers } = await playerConnection();
+  const s = peers[0];
+  check(6100);
+  assert.match(nodes.status.textContent, /slow/);
+  assert.equal(s.readyState, 1);
+  s.onmessage({ data: new ArrayBuffer(8) });
+  assert.equal(nodes.status.hidden, true);
+  arena.room.defense = { remaining: 10000 };
+  check(17300);
+  assert.equal(s.readyState, 1);
+  assert.equal(timers.size, 0);
+  check(22000);
+  assert.equal(s.readyState, 3);
+  assert.equal(timers.size, 1);
+});
+test("restoring a class tab rejoins once without a forced page reload or a stale socket", async () => {
+  const { fire, peers, timers, loads } = await playerConnection();
+  fire("pagehide");
+  fire("pageshow");
+  peers[0].onclose({ code: 1006 });
+  await new Promise(setImmediate);
+  assert.equal(peers.length, 2);
+  assert.equal(loads(), 0);
+  assert.equal(timers.size, 0);
+  peers[1].onclose({ code: 1006 });
+  fire("online");
+  fire("online");
+  assert.equal(timers.size, 1);
+  const [[retry, delay]] = timers;
+  assert.ok(delay <= 750);
+  await retry();
+  assert.equal(peers.length, 3);
+  assert.equal(timers.size, 0);
+});
+test("the arena still loads the original SVGs if the face script is unavailable", () => {
+  const FX = browserClass("impacts", "ImpactFX");
+  const effects = Object.create(FX.prototype);
+  const sprite = {};
+  effects.fleet = [{ states: [{ sprite }] }];
+  effects.reset();
+  let drawn;
+  effects.drawEnemy(
+    {
+      drawImage(tile) {
+        drawn = tile;
+      },
+    },
+    { id: 0, health: 100 },
+    { stage: 1 },
+    sprite,
+    100,
+    100,
+    300,
+    12,
+    false,
+  );
+  assert.equal(drawn, sprite);
+});
+test("student link retries temporary failures but returns authentication errors immediately", async () => {
+  const src = require("node:fs").readFileSync(
+    require.resolve("../public/play.html"),
+    "utf8",
+  );
+  const code = src.slice(
+    src.indexOf("async function gameLookup"),
+    src.indexOf("async function loadGame"),
+  );
+  const loading = {
+    append(button) {
+      this.button = button;
+    },
+  };
+  const codes = [0, 503, 200, 401, 403, 0, 0, 0, 0];
+  const lookup = require("node:vm").runInNewContext(code + ";gameLookup", {
+    GAME_ID: "test",
+    location: { search: "?activity=tomato" },
+    URLSearchParams,
+    AbortSignal,
+    $: () => loading,
+    document: { createElement: () => ({}) },
+    setTimeout: (fn) => fn(),
+    fetch: async (url, opts) => {
+      assert.equal(url, "/api/game/test");
+      assert.equal(opts.method, undefined);
+      const status = codes.shift();
+      if (!status) throw Error("timeout");
+      return { status };
+    },
+  });
+  for (const status of [200, 401, 403])
+    assert.equal((await lookup()).status, status);
+  assert.equal(await lookup(), null);
+  assert.equal(loading.button.textContent, "Try again");
+  assert.equal(codes.length, 0);
 });

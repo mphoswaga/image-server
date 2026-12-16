@@ -166,7 +166,7 @@ const Battle = (() => {
     // Reuse the broken hull, so a defeated boss never regrows its wings.
     const hull = arena.fx.state(i + 1, 0)?.sprite;
     let ship = hull || arena.assets["fleet" + i] || new Image();
-    if (hull && !arena.quiet && !arena.reduced) {
+    if (hull && !arena.quiet && !arena.reduced && typeof BossFace !== "undefined") {
       // Freeze the final expression on a copy so the cached hull stays clean.
       ship = document.createElement("canvas");
       ship.width = hull.width;
