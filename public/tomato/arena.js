@@ -6,10 +6,10 @@ class Arena {
     return streak >= 4 ? "super" : streak >= 2 ? "triple" : "rapid";
   }
   showReward(defense, tagged) {
-    const tier = Arena.nextReward(defense, this.room.you);
+    const tier = this.support || Arena.nextReward(defense, this.room.you);
     const image = document.querySelector("#crateSlot .crate");
     const label = {
-      rapid: "Rapid fire",
+      shield: "Defence shield", repair: "Repair", rapid: "Rapid fire",
       triple: "Triple tomatoes",
       super: "Super tomatoes",
     }[tier];
@@ -17,11 +17,20 @@ class Arena {
     if (image.getAttribute("src") !== src) image.src = src;
     const reward = document.getElementById("reward");
     const risk = tagged && this.room.lives;
-    const copy =
+    const copy = tier === "repair" ? "Correct answer restores one life, or gives a 10-second shield at full health." :
       label +
       " for 10 seconds with a correct answer." +
       (risk ? " A wrong answer or timeout costs one life." : "");
     if (reward.textContent !== copy) reward.textContent = copy;
+  }
+  countdown(c,x,y,r,ms,age,color) {
+    const left=Math.max(0,ms-Math.min(100,age));
+    c.save();
+    c.lineWidth=6;c.strokeStyle="#0e1738d9";
+    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
+    c.lineWidth=4;c.lineCap="round";c.strokeStyle=color;
+    c.beginPath();c.arc(x,y,r,-Math.PI/2,-Math.PI/2+Math.PI*2*left/10000);c.stroke();
+    c.restore();
   }
   constructor(send) {
     this.send = send;
@@ -56,9 +65,9 @@ class Arena {
       "splat",
       "crate-triple",
       "crate-rapid",
-      "crate-super",
+      "crate-super", "crate-shield", "crate-repair",
       "pickup",
-      "planet",
+      "planet", "asteroid", "scout",
       ...Array.from({ length: 6 }, (_, i) => "pilot" + i),
     ]) {
       const size = key === "tomato" ? 64 : key === "planet" ? 228 : 132;
@@ -346,7 +355,7 @@ class Arena {
         const here = f.crates[i];
         if (here && here.x === x && here.y === y) continue;
         if (!f.crates.some((b) => b.x === x && b.y === y))
-          this.pickups.push({ x, y, at: this.received });
+          this.pickups.push({ x, y, kind: old.crates[i].kind, at: this.received });
       }
     }
     if (f.defense) {
@@ -376,6 +385,7 @@ class Arena {
           text: "+" + (p.score - last.score),
           at: this.received,
         });
+      if (last && p.lives > last.lives) this.bursts.push({x:p.x,y:p.y,text:"+1 life",at:this.received});
       if (last && p.lives < last.lives)
         this.bursts.push({ x: p.x, y: p.y, text: "Splat!", at: this.received });
     });
@@ -430,7 +440,7 @@ class Arena {
         this.bursts.push({
           x: me.x,
           y: me.y,
-          text: "Squad shield!",
+          text: "Shield active!",
           at: this.received,
         });
       const id = document.querySelector("#identity");
@@ -438,7 +448,7 @@ class Arena {
         ? "Spectating"
         : me.lives < 0
           ? "∞ Lives"
-          : "♥".repeat(me.lives);
+          : me.lives > 5 ? "♥ × " + me.lives : "♥".repeat(me.lives);
       if (id.dataset.label !== label) {
         id.dataset.label = label;
         const hearts = document.createElement("span");
@@ -450,23 +460,13 @@ class Arena {
         id.replaceChildren(name, hearts);
       }
       const power = document.querySelector("#power");
-      if (!old || !!old.players[me.id]?.boost !== !!me.boost || watch)
-        power.hidden = !me.boost || watch;
-      if (
-        !power.hidden &&
-        Math.ceil(old?.players[me.id]?.boost / 1000) !==
-          Math.ceil(me.boost / 1000)
-      )
-        power.textContent =
-          (f.defense
-            ? f.defense.powers[me.id] >= 5
-              ? "☄ Super tomato · "
-              : f.defense.powers[me.id] < 3
-                ? "⚡ Rapid fire · "
-                : "⚡ Triple tomatoes · "
-            : "⚡ Triple tomatoes · ") +
-          Math.ceil(me.boost / 1000) +
-          "s";
+      const timers = [];
+      const tier = f.defense?.powers[me.id] ?? 3;
+      if (me.boost) timers.push((tier >= 5 ? "☄ Super" : tier >= 3 ? "⚡ Triple" : "⚡ Rapid") + " " + Math.ceil(me.boost/1000)+"s");
+      if (me.powerShield && me.shield) timers.push("Shield " + Math.ceil(me.shield/1000)+"s");
+      const copy = timers.join(" · ");
+      power.hidden = watch || !copy;
+      if (power.textContent !== copy) power.textContent = copy;
     }
     const sec = Math.ceil(f.left / 1000);
     if (sec !== Math.ceil(old?.left / 1000))
@@ -773,7 +773,18 @@ class Arena {
     if (!this.reduced)
       for (let x = 340; x < w; x += 720)
         for (let y = 330; y < h; y += 650)
-          img("planet", x, y, 190, Math.sin(x * y));
+          img("planet", x+(this.quiet?0:34*Math.sin(f.time*0.00012+y)), y+(this.quiet?0:22*Math.cos(f.time*0.00015+x)),190,Math.sin(x * y));
+    if (!this.quiet && !this.reduced) {
+      const clock = f.time + Math.min(110, Math.max(0,t-this.received));
+      for (let i=0; i<9; i++) {
+        const scout = i%4===0, speed = scout ? 0.097 : 0.016+i*0.002;
+        const u = (clock*speed+421*i)%(w+260)-130;
+        const v = (i*593+233)%h+Math.sin(clock*0.00037+i)*77;
+        c.globalAlpha = scout ? 0.38 : 0.32;
+        img(scout?"scout":"asteroid",u,v,scout?65:38+(i*23)%56,scout?0.22*Math.cos(clock*0.00037+i):i+clock*0.00021);
+        if (scout) img("scout",u-42,v+19,41);
+      }
+    }
     c.globalAlpha = 1;
     const arc = (x, y, r, color) => {
       c.strokeStyle = color;
@@ -822,7 +833,7 @@ class Arena {
       )
         continue;
       img(
-        crateKey,
+        b.kind ? "crate-" + b.kind : crateKey,
         b.x,
         b.y,
         60 + (this.quiet ? 0 : 3 * Math.sin(t * 0.005)),
@@ -831,7 +842,7 @@ class Arena {
       arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004), "#ffde7590");
     }
     for (let i = this.pickups.length - 1; i >= 0; i--) {
-      const { x, y, at } = this.pickups[i];
+      const { x, y, at, kind } = this.pickups[i];
       const progress = Math.max(0, (t - at) / 540);
       if (progress >= 1) {
         this.pickups.splice(i, 1);
@@ -843,7 +854,7 @@ class Arena {
       const size = this.quiet
         ? 0
         : 60 * (1 - progress ** 3) + 18 * Math.sin(progress * Math.PI);
-      if (size > 1) img(crateKey, x, y, size, -0.12 + 2 * Math.PI * spin);
+      if (size > 1) img(kind ? "crate-" + kind : crateKey, x, y, size, -0.12 + 2 * Math.PI * spin);
       c.globalAlpha = 1;
     }
     if (f.defense) Battle.paint(c, f, t, this.received);
@@ -905,6 +916,21 @@ class Arena {
         Math.abs(y - cy) > H / scale / 2 + 100
       )
         continue;
+      const hurt = Math.max(0,(p.splash-ageMs)/600);
+      const damaged = p.lives>0 && p.lives<this.room.lives && p.lives<=Math.ceil(this.room.lives/2);
+      if (!this.quiet && !this.reduced && (hurt || damaged) && (mine || focus===p || hurt || f.players.length<=12)) {
+        const dx=mine?this.dx:(p.vx||0)/0.3, dy=mine?this.dy:(p.vy||0)/0.3;
+        for (let i=0;i<6;i++) {
+          const u=((t+p.id*73+i*120)%720)/720, smoke=i%2;
+          const px=x-48*dx*u+Math.sin(i*7+p.id)*u*25;
+          const py=y-48*dy*u-35*u+7;
+          c.globalAlpha=(1-u)*(smoke?0.53:0.92);
+          c.fillStyle=smoke?"#aeb4da":i===2?"#ff8938":"#fff18d";
+          if(smoke){c.beginPath();c.arc(px,py,3+u*9,0,Math.PI*2);c.fill();}
+          else c.fillRect(px,py,3,5);
+        }
+        c.globalAlpha=1;
+      }
       if (mine && rich && (this.dx || this.dy)) {
         c.strokeStyle = p.boost ? "#ffdd76" : "#67ffdf";
         c.lineWidth = 4;
@@ -920,8 +946,12 @@ class Arena {
           y,
           rich ? 105 + 5 * Math.sin(t * 0.005) : 105,
         );
-      if (p.shield || p.quiz) arc(x, y, 34, p.quiz ? "#ffea80" : "#8cf1ff");
-      if (mine || p.boost || (this.director && p === focus)) {
+      if ((p.shield && !p.powerShield) || p.quiz) arc(x, y, 34, p.quiz ? "#ffea80" : "#8cf1ff");
+      if (!p.quiz && (p.boost || p.powerShield)) {
+        const r=focus?32:this.director?Math.min(72,Math.max(42,14/scale)):42;
+        if (p.boost) this.countdown(c,x,y,r,p.boost,ageMs,"#ffd052");
+        if (p.powerShield) this.countdown(c,x,y,r+(p.boost?8:0),p.shield,ageMs,"#53efff");
+      } else if (mine || (this.director && p === focus)) {
         c.setLineDash([8, 5]);
         arc(x, y, 29, p.boost ? "#ffd351" : "#68ffce");
         c.setLineDash([]);
@@ -935,7 +965,7 @@ class Arena {
           : this.director
             ? Math.min(128, Math.max(72, 24 / scale))
             : 72,
-        0.07 * Math.sin(t * 0.004 + p.id),
+        0.07 * Math.sin(t * 0.004 + p.id)+hurt*0.48*Math.sin(t*0.043),
       );
       if (p.splash > ageMs) {
         const progress = 1 - (p.splash - ageMs) / 600;
@@ -963,7 +993,7 @@ class Arena {
         (p.quiz ? "?  " : "") +
           (mine ? "▼ YOU" : name.length > 16 ? name.slice(-16) : name),
         x,
-        y - (focus ? 40 : this.director ? Math.max(64, 19 / scale) : 64),
+        y - (focus ? (p.powerShield||p.boost?54:40) : this.director ? Math.max(64, 19 / scale) : 64),
         mine ? "#8dffdc" : "#fff",
         focus
           ? Math.max(17, 13 / scale)
@@ -1102,7 +1132,7 @@ class Arena {
       for (const q of [...f.crates, ...f.players]) {
         if (q.id != null && (!q.lives || !q.online)) continue;
         c.fillStyle =
-          q.id == null ? "#ffcc56" : q.id === you ? "#65ffcc" : "#f5eeff";
+          q.id == null ? (q.kind==="shield"?"#6beeff":q.kind==="repair"?"#ff7290":"#ffcc56") : q.id === you ? "#65ffcc" : "#f5eeff";
         const r = q.id === you ? 4 : 2;
         if (q.id === you && (this.dx || this.dy)) {
           c.save();

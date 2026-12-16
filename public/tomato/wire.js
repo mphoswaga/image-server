@@ -132,10 +132,11 @@
       byte(Math.ceil(Math.max(0, p.shield - s.time) / 50));
       // Spare flag bits carry the remaining effect time across skipped frames.
       const splash = Math.max(0, (p.splatUntil || 0) - s.time) / 50;
-      byte((p.online ? 1 : 0) | (p.quiz ? 2 : 0) | (splash << 2));
+      byte((p.online ? 1 : 0) | (p.quiz ? 2 : 0) | (splash << 2) | (p.powerShield > s.time ? 128 : 0));
     }
     for (const c of boxes) {
-      word(c.x);
+      // Arena widths stay below 16384. Use the spare bits for support crates.
+      word(Math.round(c.x) | (c.kind === "shield" ? 16384 : c.kind === "repair" ? 32768 : 0));
       word(c.y);
     }
     for (const b of shots) {
@@ -205,10 +206,15 @@
         shield,
         online: !!(flags & 1),
         quiz: !!(flags & 2),
-        splash: (flags >> 2) * 50,
+        splash: ((flags >> 2) & 31) * 50,
+        powerShield: !!(flags & 128),
       };
     });
-    const crates = Array.from({ length: m }, () => ({ x: word(), y: word() }));
+    const crates = Array.from({ length: m }, () => {
+      const value = word(), crate = {x:value & 16383, y:word()};
+      if (value & 49152) crate.kind = value & 32768 ? "repair" : "shield";
+      return crate;
+    });
     const shots = Array.from({ length: k }, () => ({
       x: word(),
       y: word(),

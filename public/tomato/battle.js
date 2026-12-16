@@ -18,6 +18,19 @@ const Battle = (() => {
   let voiced = -1,
     until = 0,
     beat = -1;
+  function tone(hz,end,duration,level,type="sine"){
+    const ctx=arena.audio || director.audio;
+    if(arena.muted || ctx?.state!=="running" || document.hidden)return;
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime;
+    osc.type=type;
+    osc.frequency.setValueAtTime(hz,at);
+    osc.frequency.exponentialRampToValueAtTime(end,at+duration);
+    gain.gain.setValueAtTime(0.0001,at);
+    gain.gain.linearRampToValueAtTime(level,at+0.014);
+    gain.gain.exponentialRampToValueAtTime(0.0001,at+duration);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(at);osc.stop(at+duration+0.01);
+  }
   function music(index, fast, final = false) {
     const ctx = arena.audio || director.audio;
     if (arena.muted || !ctx || ctx.state !== "running" || document.hidden)
@@ -53,6 +66,97 @@ const Battle = (() => {
     mute();
     $("order").hidden = true;
   }
+  // A short local canvas sequence. Cut the actual remaining hull into shards
+  // and give each a different spin, initial speed and ballistic arc.
+  function burst(parent,ship){
+    if(arena.quiet||arena.reduced)return;
+    const layer=document.createElement("canvas");
+    layer.className="particles";
+    layer.setAttribute("aria-hidden","true");
+    const w=layer.width=960,h=layer.height=600;
+    const ctx=layer.getContext("2d");
+    parent.append(layer);
+    const start=performance.now();
+    const colors=["#ffde6d","#ff8e46","#92ffef","#ff70ad","#c0b2ff"];
+    const count=ship?3:10;
+    function draw(now){
+      if(!layer.isConnected||parent.hidden){layer.remove();return;}
+      const time=(now-start)/1000;
+      ctx.clearRect(0,0,w,h);
+      for(let j=0;j<count;j++){
+        const u=(time-(ship?0.38+j*.13:j*.45))/(ship?1.15:1.35);
+        if(u<0||u>1)continue;
+        const x=ship?480+Math.sin(j*4)*75:115+(j*517)%740;
+        const y=ship?270+j*13:125+(j*97)%285;
+        ctx.save();ctx.translate(x,y);
+        const radius=(ship?300:125)*(1-(1-u)**2);
+        if(ship){
+          ctx.globalAlpha=(1-u)**3;
+          ctx.fillStyle=colors[j];ctx.beginPath();ctx.arc(0,0,Math.min(92,radius),0,7);ctx.fill();
+          ctx.strokeStyle=colors[(j+2)%5];ctx.lineWidth=12*(1-u);
+          ctx.beginPath();ctx.arc(0,0,radius,0,7);ctx.stroke();
+        }
+        ctx.globalAlpha=1-u*u;
+        ctx.lineWidth=3;
+        for(let k=0;k<32;k++){
+          const a=k*2.4+j,dist=radius*(0.56+(k*31%43)/100);
+          const dx=Math.cos(a)*dist,dy=Math.sin(a)*dist;
+          ctx.strokeStyle=colors[ship?k%5:j%5];
+          ctx.beginPath();ctx.moveTo(dx,dy+110*u*u);
+          ctx.lineTo(dx*(.83+.17*u),dy*(.83+.17*u)+110*u*u);ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if(ship && time>.61 && ship.width){
+        const u=time-.61;
+        for(let k=0;k<16;k++){
+          const dx=k%4-1.5,dy=Math.floor(k/4)-1.5;
+          ctx.save();ctx.globalAlpha=Math.max(0,1-u*u);
+          ctx.translate(480+dx*(72+u*170),265+dy*(55+u*106)-175*u+335*u*u);
+          ctx.rotate((k%2?1:-1)*u*(3+k%5));
+          ctx.scale(1-u*.55,1-u*.55);
+          const sw=ship.width/4,sh=ship.height/4;
+          ctx.drawImage(ship,(k%4)*sw,Math.floor(k/4)*sh,sw,sh,-36,-27,72,54);
+          ctx.restore();
+        }
+      }
+      if(time<(ship?1.85:5.6))requestAnimationFrame(draw);else layer.remove();
+    }
+    requestAnimationFrame(draw);
+  }
+  let victory, saluteTimer, className;
+  function setVictory(m){
+    className=m?.code;
+    const src=m?.clips.victory?.src;
+    if(!src || victory?.src.endsWith(src))return;
+    victory=new Audio(src);
+    victory.preload="auto";
+  }
+  function clearFinal(){
+    clearTimeout(saluteTimer);
+    victory?.pause();
+    victory=null;
+    className=null;
+    $("salute").hidden=true;
+    $("results").querySelector(".particles")?.remove();
+  }
+  function celebrate(m){
+    const success=m.defense ? (m.squads?m.squads.some(g=>g.won):m.defense.won)
+      :m.squads?m.squads.some(g=>g.score):m.players.some(p=>p.score);
+    if(!success || !m.w)return;
+    const pilots=m.squads||m.players,sorted=pilots.map(p=>p.score).sort((a,b)=>b-a);
+    [...$("scores").children].forEach((row,i)=>{
+      const rank=1+pilots.filter(p=>p.score>sorted[i]).length;
+      if(rank<=3&&sorted[i]>0)row.dataset.medal=["🥇","🥈","🥉"][rank-1];
+    });
+    const line="Brilliant flying, "+(className||"pilots")+"! Captain Sol here. You've made the whole fleet proud!";
+    $("salute").textContent=line;
+    $("salute").hidden=false;
+    burst($("results"));
+    if(m.you<0 && victory)saluteTimer=setTimeout(()=>{
+      if(!arena.muted && !document.hidden && !$("results").hidden)victory?.play().catch(()=>{});
+    },m.squads?6100:3050);
+  }
   function destroy(i) {
     const spark = el("div", "");
     spark.className = "nova";
@@ -64,6 +168,8 @@ const Battle = (() => {
     ship.setAttribute("aria-hidden", "true");
     spark.append(ship, el("strong", Mission.chapters[i][0] + " defeated!"));
     document.body.append(spark);
+    burst(spark,ship);
+    tone(120,32,0.85,0.16,"triangle");
     setTimeout(() => spark.remove(), 1900);
   }
   function update(f, old) {
@@ -91,9 +197,19 @@ const Battle = (() => {
         rage[i].play().catch(() => {});
       }
     }
-    const n = Math.floor(f.time / (d.rage ? 300 : 600));
+    // Lock the pulse to match time. Add a bass drum, then a high answering line.
+    const critical=b.health<=20;
+    const n = Math.floor(f.time / (critical ? 250 : d.rage ? 300 : b.health<=80 ? 450 : 600));
     if (n !== beat) {
-      music(n, d.rage);
+      if(f.time>=until){
+        music(n, d.rage);
+        if(b.health<=80 && n%2===0)tone(146,44,0.22,0.075);
+        if(d.rage && n%2){
+          const hz=[392,523.25,493.88,587.33][(n>>1)%4];
+          tone(hz,hz,0.36,critical?0.048:0.027,"triangle");
+        }
+        if(critical && n%4===0)tone(196,196,0.92,0.043);
+      }
       beat = n;
     }
     const a = FleetRules.pattern(d.stage, f.time, d.rage);
@@ -176,6 +292,7 @@ const Battle = (() => {
     c.restore();
   }
   return {
+    setVictory,clearFinal,celebrate,
     update,
     paint,
     reset,

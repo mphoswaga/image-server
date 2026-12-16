@@ -48,12 +48,11 @@
       );
       if (!this.bank.length)
         throw Error("Choose a set with multiple-choice questions.");
-      if (![3, 4, 5, 0].includes(lives) || ![3, 5, 8].includes(minutes))
+      if (!Number.isInteger(lives) || lives < 0 || lives > 10 || ![3, 5, 8].includes(minutes))
         throw Error("Check lives and match length.");
       if (mode === "defense") {
         this.defense = new fleet.Defense();
         minutes = fleet.minutes;
-        lives = 0;
       }
       Object.assign(this, {
         lives,
@@ -164,7 +163,9 @@
       this.h = Math.max(this.h, Math.max(2, Math.ceil(n / cols)) * 800);
     }
     nearbyCrate(p) {
+      const slot = this.crates.length % 4;
       this.crates.push({
+        kind: slot === 1 ? "shield" : slot === 3 && this.lives ? "repair" : undefined,
         x: p.x + (p.x + 215 < this.w - 60 ? 215 : -215),
         y: p.y,
       });
@@ -241,7 +242,11 @@
         return;
       const ok = choice === p.quiz.q.correctIndex;
       if (ok) {
-        p.boost = this.time + 10000;
+        const kind = p.quiz.crate?.kind;
+        if (kind === "repair" && p.lives > 0 && p.lives < this.lives) p.lives++;
+        else if (kind === "shield" || kind === "repair")
+          p.powerShield = p.shield = this.time + 10000;
+        else p.boost = this.time + 10000;
         p.correct++;
       }
       this.finishQuiz(p, ok);
@@ -270,7 +275,7 @@
           for (const q of active) {
             q.contributed = false;
             q.team++;
-            q.shield = this.time + 10000;
+            q.powerShield = q.shield = this.time + 10000;
           }
         }
       }
@@ -322,13 +327,16 @@
           this.ask(p);
           continue;
         }
-        if (this.time >= p.boost)
-          for (const c of this.crates) {
+        for (const c of this.crates) {
+            if (c.kind ? (p.powerShield > this.time && (c.kind !== "repair" || p.lives === this.lives)) : this.time < p.boost) continue;
             if (c.ready > this.time || distanceSquared(p, c) > 86 ** 2)
               continue;
             this.ask(p);
             // Keep the pickup point before the same crate moves to its next spawn.
             p.quiz.crate = { x: c.x, y: c.y };
+            if (c.kind) p.quiz.crate.kind = c.kind;
+            // Rotate even in arenas with just two crates.
+            c.kind = c.kind === "shield" && this.lives ? "repair" : c.kind ? undefined : "shield";
             Object.assign(c, this.spot(), { ready: this.time + 4000 });
             break;
           }
@@ -375,7 +383,7 @@
         }
         return true;
       });
-      if (this.lives && this.players.filter((p) => p.lives).length <= 1)
+      if (this.lives && this.players.filter((p) => p.lives).length <= (this.defense ? 0 : 1))
         this.phase = "ended";
     }
   }

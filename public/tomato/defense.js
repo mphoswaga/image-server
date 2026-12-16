@@ -79,7 +79,7 @@
       if (!this.remaining) return false;
       this.remaining -= 50;
       if (!this.remaining) {
-        const active = s.players.filter((p) => p.online).length;
+        const active = s.players.filter((p) => p.online && p.lives).length;
         const hp = Math.max(2, active) * (36 + this.stage * 9);
         this.enemies.unshift({ id: 0, x: 1100, y: 540, hp, max: hp });
         this.guards();
@@ -102,7 +102,7 @@
         }
         return true;
       }
-      const active = s.players.filter((p) => p.online);
+      const active = s.players.filter((p) => p.online && p.lives);
       const boss = this.enemies.find((e) => !e.id);
       if (boss && this.barrier) {
         // Departures cannot leave a shield impossible to break.
@@ -127,6 +127,8 @@
       }
       const t = s.time / 1000;
       const a = pattern(this.stage, s.time, this.rage);
+      const critical = boss && boss.hp * 5 <= boss.max;
+      const drift = critical ? Math.sin(t * 2.3) * 55 : 0;
       if (boss && this.stage === 3) {
         for (const id of [41, 42])
           if (!this.enemies.some((e) => e.id === id))
@@ -136,17 +138,21 @@
         if (!e.id) {
           e.x = 1100 + Math.sin(t * 0.42) * 395;
           e.y = 600 + Math.cos(t * 0.61) * 205;
+          if (this.stage === 1) e.x += drift;
+          if (this.stage === 4) e.y += drift;
+          if (this.stage === 5) { e.x += drift; e.y -= drift; }
           if (this.stage === 2) {
             const k = Math.max(0, Math.min(1, (a.cycle - 3000) / 1700));
-            e.x = 1100 + 800 * (2 * k - 1);
+            e.x = 1100 + 800 * (2 * k - 1) * (critical && Math.floor(t/10)%2 ? -1 : 1);
             e.y = a.y;
             e.weak = a.cycle >= 4700;
           }
           if (this.stage === 3) {
-            const jump = Math.floor(t / (this.rage ? 4 : 6));
+            const hop = critical ? 3 : this.rage ? 4 : 6;
+            const jump = Math.floor(t / hop);
             e.x = 1100 + Math.cos(jump * 2.3) * 620;
             e.y = 700 + Math.sin(jump * 2.3) * 400;
-            e.phantom = t % (this.rage ? 4 : 6) < 1;
+            e.phantom = t % hop < 1;
           }
           if (this.stage === 5) e.weak = (this.comboUntil || 0) > s.time;
           e.guard =
@@ -180,13 +186,13 @@
         }
       if (!active.length || s.time < this.volley || !this.enemies.length)
         return false;
-      this.volley = s.time + (boss ? (this.rage ? 1550 : 2400) : 3500);
+      this.volley = s.time + (boss ? (critical ? 1350 : this.rage ? 1550 : 2400) : 3500);
       const origin = boss || this.enemies[Math.floor(t) % this.enemies.length];
       if (boss && this.stage === 1)
         for (const e of this.enemies.filter((e) => e.id >= 30))
           this.fire(s, e, t + e.id);
       if (boss && [2, 5].includes(this.stage)) {
-        for (let i = 0; i < 14; i++) this.fire(s, boss, t + (i * Math.PI) / 7);
+        for (let i = 0; i < 14; i++) this.fire(s, boss, (critical ? -t : t) + (i * Math.PI) / 7);
       }
       for (let j = 0; j < Math.ceil(active.length / (boss ? 4 : 7)); j++) {
         const target = active[(Math.floor(t) + j) % active.length];
@@ -244,7 +250,7 @@
       e.hp -= damage;
       if (!e.id && e.hp > 0 && !this.rage && e.hp * 2 <= e.max) {
         this.rage = true;
-        const active = s.players.filter((q) => q.online);
+        const active = s.players.filter((q) => q.online && q.lives);
         this.barrier = Math.ceil(active.length / 2);
         for (const q of s.players) {
           q.unlocked = false;

@@ -71,6 +71,7 @@
           <fieldset>
             <legend>Lives per pilot</legend>
             <div id="lives"></div>
+            <small>Blue shields protect you for 10 seconds. Hearts restore one lost life in limited games.</small>
           </fieldset>
           <fieldset>
             <legend>Flight controls</legend>
@@ -81,14 +82,14 @@
             <div id="minutes"></div>
           </fieldset>
           <p class="rule" id="tagRules">
-            <strong>⚡ Super tomato · 10 seconds</strong>A correct answer gives
+            <strong>⚡ Super tomato · 10 seconds</strong>A correct answer on a gold crate gives
             triple throws at double speed. When tagged, answer correctly to keep
             your life. A wrong answer or timeout costs one life unless lives are
             unlimited.
           </p>
           <p id="campaign" class="rule" hidden>
             <strong>Earth Defenders · 16 minutes of play</strong>Independent
-            squads, unlimited lives. The first boss arrives after one minute.
+            squads. A missed answer after a hit costs one life in limited games. The last pilot can keep fighting. The first boss arrives after one minute.
             Four more arrive three minutes apart. The game freezes for each
             10-second entrance. Answer for rapid fire, three in a row for triple
             throws and five for super tomatoes. Everyone answers correctly to
@@ -139,7 +140,7 @@
             <p class="rule">
               <span id="flight"></span>
               <span id="protect">Answer a tag question to save your life.</span>
-              Gold crates and timed questions give extra chances to power up. On
+              Gold speeds up throws. Blue shields you for 10 seconds. A heart restores a life or shields you at full health. On
               a tablet, drag on the left and hold 🍅.
             </p>
           </div>
@@ -292,6 +293,7 @@
         <div id="countIn" aria-hidden="true"><b>3</b><b>2</b><b>1</b></div>
         <h1 id="winner"></h1>
         <div id="podium"></div>
+        <p id="salute" hidden></p>
         <div id="awards" hidden></div>
         <div id="finishActions" hidden>
           <button id="leave" hidden>Exit presentation</button>

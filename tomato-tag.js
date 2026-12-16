@@ -152,14 +152,14 @@ function register({
               !room.voices?.clips.captain
             )
               delete clips.captain;
-            for (let i = 0; i < (Squads.arena(match).defense?.stage || 0); i++)
+            for (let i = 0; i < ((match.groups?.find(g => g.phase !== "ended") || match).defense?.stage || 0); i++)
               if (!room.voices?.clips["boss" + i]) delete clips["boss" + i];
             room.voices = {
               type: "voices",
               code,
               clips,
               done,
-              total: match.defense ? 6 : 1,
+              total: match.defense ? 7 : 2,
             };
             for (const ws of room.clients) send(ws, room.voices);
           });
@@ -435,7 +435,7 @@ function register({
       }
       if (s.phase === "play" || s.phase === "paused") checkDevices(r, now);
       if (s.phase !== "play") continue;
-      const first = Squads.arena(s),
+      const first = s.groups?.find(g => g.phase !== "ended") || s,
         held = !!first.defense?.remaining;
       const done = s.groups?.filter((g) => g.phase === "ended").length;
       Squads.tick(s);

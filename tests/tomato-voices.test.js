@@ -97,14 +97,14 @@ test("Class scripts use only a section code and keep the captain and five charac
     assert.equal(classCode(label), code);
   assert.throws(() => classScript("2B1 additional words", true));
   const script = classScript("2B1", true);
-  assert.equal(Object.keys(script).length, 6);
+  assert.equal(Object.keys(script).length, 7);
   for (const [id, track] of Object.entries(script)) {
-    assert.equal(track.voice, tracks[id].voice);
-    assert.equal(track.seconds, tracks[id].seconds);
+    assert.equal(track.voice, (id==="victory"?tracks.captain:tracks[id]).voice);
+    assert.equal(track.seconds, id==="victory"?9:tracks[id].seconds);
     assert.ok(track.captions[0][1].includes("2B1"));
     assert.ok(track.lines[0][1].includes("two B one"));
   }
-  assert.deepEqual(Object.keys(classScript("3B4", false)), ["captain"]);
+  assert.deepEqual(Object.keys(classScript("3B4", false)), ["captain","victory"]);
 });
 test("Concurrent lobbies share recordings, missing clips fall back and only failures retry", async (t) => {
   const { classRecorder } = require("../tomato-voices");
@@ -128,16 +128,16 @@ test("Concurrent lobbies share recordings, missing clips fall back and only fail
     );
   const first = classRecorder(dir, options);
   const [a, b] = await Promise.all([open(first), open(first)]);
-  assert.equal(calls, 9);
+  assert.equal(calls, 10);
   assert.deepEqual(a, b);
-  assert.equal(Object.keys(a).length, 5);
+  assert.equal(Object.keys(a).length, 6);
   assert.equal(a.boss1, undefined);
   fail = false;
   const second = await open(classRecorder(dir, options));
-  assert.equal(calls, 10);
-  assert.equal(Object.keys(second).length, 6);
+  assert.equal(calls, 11);
+  assert.equal(Object.keys(second).length, 7);
   assert.deepEqual(await open(classRecorder(dir, options)), second);
-  assert.equal(calls, 10);
+  assert.equal(calls, 11);
 });
 test("Space music loops once per lobby, fades on launch and respects mute and hidden tabs", async () => {
   const button = {

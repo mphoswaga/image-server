@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<title>Repair</title>
+<path d="M50 3 95 25V75L50 97 5 75V25Z" fill="#17465c" stroke="#6bffbf" stroke-width="5"/>
+<path d="M50 83Q-5 41 26 23Q40 16 50 30Q64 14 78 25Q103 43 50 83Z" fill="#ff426c" stroke="#ffe9f0" stroke-width="4"/>
+<path d="M50 34V65M35 49H65" stroke="white" stroke-width="10"/>
+</svg>

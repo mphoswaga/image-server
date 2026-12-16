@@ -285,7 +285,7 @@ function classScript(code, defense) {
           ],
           [
             13.25,
-            "Tag each other's ships with tomatoes. Find a crate and answer correctly for a triple boost.",
+            "Tag each other's ships with tomatoes. Answer correctly at a gold crate for a triple boost.",
           ],
           [21, "Ready, crew? Let's light up the stars. Prepare for launch!"],
         ],
@@ -303,6 +303,9 @@ function classScript(code, defense) {
     ].forEach((line, i) => {
       script["boss" + i] = part(tracks["boss" + i], [[1.65, line]]);
     });
+  script.victory = part({...tracks.captain, seconds: 9}, [
+    [0.6, "Brilliant flying, " + code + "! Captain Sol here. You've made the whole fleet proud!"],
+  ]);
   return script;
 }
 

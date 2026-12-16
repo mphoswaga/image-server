@@ -903,3 +903,21 @@ section#briefing:not(#game) {
   color: #ffda70;
   font-size: 14px;
 }
+
+#lives {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+}
+#lives button {padding:7px 2px}
+#lives button:last-child {grid-column:1/-1}
+#lives + small {display:block;margin-top:12px;letter-spacing:normal;font:500 14px/1.4 system-ui;color:#d3ddff}
+#power {width:max-content;max-width:80vw;font-variant-numeric:tabular-nums}
+#salute {margin:12px auto;color:#9affeb;font-weight:700}
+#scores li[data-medal]::before {content:attr(data-medal);font-size:24px}
+#scores li[data-medal] {justify-content:flex-start}
+#scores li[data-medal]>:last-child {margin-left:auto}
+.nova canvas.particles, #results canvas.particles {
+  position:fixed;inset:0;margin:auto;width:100vw;height:100vh;
+  object-fit:contain;pointer-events:none;animation:none;z-index:2;
+}
+#results canvas.particles {opacity:0.75;mix-blend-mode:screen}

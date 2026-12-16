@@ -1,0 +1,5 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+<path fill="#716aa1" stroke="#b5b2e5" stroke-width="3" d="M5 45 18 19 52 6 82 24 96 52 77 80 45 93 16 77Z"/>
+<path fill="#433960" d="m5 45 32 12 18-10 22-4 5-19 14 28-19 28-32 13-29-16Z"/>
+<path fill="#aaa1cf" d="M18 19 52 6 35 25 5 45Z"/>
+<g fill="#292544" stroke="#857eb0" stroke-width="3"><ellipse cx="42" cy="39" rx="15" ry="12"/><circle cx="68" cy="61" r="9"/><circle cx="32" cy="72" r="6"/></g></svg>

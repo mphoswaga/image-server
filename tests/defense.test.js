@@ -5,7 +5,7 @@ const { prepare, unpack } = require("../public/tomato/wire");
 function match(n = 2) {
   const s = new Match(
     [{ question: "Copy?", options: ["Ctrl+C", "Ctrl+V"], correctIndex: 0 }],
-    4,
+    0, // Full campaign with unanswered questions needs unlimited lives.
     5,
     "keyboard",
     "defense",

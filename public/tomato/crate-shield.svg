@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<title>Defence shield</title>
+<path d="M50 3 95 25V75L50 97 5 75V25Z" fill="#20569c" stroke="#70ecff" stroke-width="5"/>
+<path d="M50 13 83 26Q84 71 50 87 16 71 17 26Z" fill="#19dfef" stroke="#e2ffff" stroke-width="5"/>
+<path d="M50 21 76 31Q74 61 50 78Z" fill="#0282d6"/>
+<path d="M31 47 45 60 68 35" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round"/>
+</svg>

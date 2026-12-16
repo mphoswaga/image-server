@@ -16,6 +16,7 @@ const arena = new Arena(send);
 const watch = demo && params.get("watch") === "1";
 const director = new Projector(arena);
 
+let pickedLives = false;
 const settings = {
   lives: 4,
   minutes: 5,
@@ -64,10 +65,12 @@ function choose(id, list) {
             : "∞ Unlimited",
     );
     b.type = "button";
+    b.value = n;
     const key = id === "modeSelect" ? "mode" : id;
     b.setAttribute("aria-pressed", settings[key] === n);
     b.onclick = () => {
       settings[key] = n;
+      if (key === "lives") pickedLives = true;
       if (key === "mode") {
         const coop = n === "defense";
         if (demo)
@@ -88,7 +91,11 @@ function choose(id, list) {
         $("campaign").hidden = !coop;
         Mission.stopPreview();
         $("castPreview").hidden = !coop;
-        $("lives").closest("fieldset").hidden =
+        if (!pickedLives) {
+          settings.lives = coop ? 0 : 4;
+          for (const option of $("lives").children)
+            option.setAttribute("aria-pressed", Number(option.value) === settings.lives);
+        }
           $("minutes").closest("fieldset").hidden =
           $("tagRules").hidden =
             coop;
@@ -117,12 +124,13 @@ for (let i = 2; i <= 10; i++) $("squadCount").add(new Option(i + " squads", i));
 $("squadCount").onchange = () =>
   (settings.squads = Number($("squadCount").value));
 choose("modeSelect", ["tag", "squad", "defense"]);
-choose("lives", [3, 4, 5, 0]);
+choose("lives", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0]);
 choose("controls", ["keyboard", "mouse"]);
 choose("minutes", [3, 5, 8]);
 function setup(m) {
   Command.reset();
   Battle.reset();
+  Battle.clearFinal();
   show("setup");
   $("topic").textContent = `${m.title || "Quiz"} · ${m.count} questions`;
   $("pastCutoff").hidden = !m.pastCutoff;
@@ -205,6 +213,8 @@ function setStory(defense) {
 function classAudio(m) {
   const clips = m?.clips || {};
   Mission.useCast(clips);
+  if (m) Battle.setVictory(m);
+  else Battle.clearFinal();
   if (!m || (!captionTimer && score.paused)) captain = clips.captain;
   const info = $("classAudio");
   info.hidden = !m;
@@ -385,7 +395,9 @@ function room(m) {
   stopBriefing();
   if (m.phase === "ended") {
     if (m.defense?.won && !wasWaiting) Battle.destroy(4);
-    return results(m);
+    results(m);
+    Battle.celebrate(m);
+    return;
   }
   if (m.phase === "lobby") {
     show("lobby");
@@ -403,6 +415,7 @@ function room(m) {
         " · " +
         m.minutes +
         " minutes";
+    if (m.defense) $("mode").textContent += " · " + (m.lives ? m.lives + (m.lives===1?" life":" lives") : "Unlimited lives");
     if (m.squadMode) {
       const n = Squads.number(m, m.players.filter((p) => p.online).length);
       $("mode").textContent += " · " + n + (n === 1 ? " arena" : " squads");
@@ -571,6 +584,7 @@ function message(m) {
         : m.crate
           ? "CRATE COLLECTED!"
           : "POWER-UP QUESTION";
+    arena.support = m.crate?.kind;
     arena.showReward(arena.frame?.defense || arena.room.defense, m.tagged);
     $("question").dataset.risk = String(!!m.tagged && !!arena.room.lives);
     $("prompt").textContent = m.question;
@@ -602,7 +616,7 @@ function message(m) {
     $("question").hidden = true;
     $("toast").hidden = false;
     $("toast").textContent = m.ok
-      ? arena.room.defense
+      ? arena.support === "shield" ? "Shield active!" : arena.support === "repair" ? "Repair collected!" : arena.room.defense
         ? "Correct! Power up!"
         : "Correct! Triple tomatoes!"
       : $("question").dataset.risk === "true"
@@ -822,7 +836,8 @@ function bots(local, teacher) {
 }
 function simulate() {
   if (league.phase !== "play") return;
-  const held = !!local.defense?.remaining,
+  const acting = league.groups?.find(g => g.phase !== "ended") || local;
+  const held = !!acting.defense?.remaining,
     done = local.phase === "ended";
   for (const g of league.groups || [league]) bots(g, watch || g !== local);
   Squads.tick(league);
@@ -839,7 +854,7 @@ function simulate() {
     clearInterval(loop);
     return practiceRoom();
   }
-  if (held !== !!local.defense?.remaining || done !== (local.phase === "ended"))
+  if (held !== !!acting.defense?.remaining || done !== (local.phase === "ended"))
     practiceRoom();
   if (local.phase === "ended") return;
   if (local.defense?.remaining) return;
