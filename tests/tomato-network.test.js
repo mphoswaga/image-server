@@ -5,10 +5,12 @@ const { WebSocketServer } = require("ws");
 const { register, registerPage } = require("../tomato-tag");
 const { packMove, unpackMove, unpack } = require("../public/tomato/wire");
 
-test("both game entry points load current scripts and styles after a deployment", () => {
+test("both game URLs use the same two cacheable bundles and a versioned font", () => {
+  const routes = new Map();
   let page;
   registerPage({
     get(route, serve) {
+      if (typeof route === "string") return routes.set(route, serve);
       assert.match("/tomato/", route);
       assert.match("/tomato/index.html", route);
       assert.doesNotMatch("/tomato/connection", route);
@@ -30,20 +32,75 @@ test("both game entry points load current scripts and styles after a deployment"
       );
     },
   });
-  const assets = [
-    ...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css))([^"]*)"/g),
-  ];
-  assert.ok(assets.some(([, name]) => name === "client.js"));
-  assert.ok(assets.some(([, name]) => name === "game.css"));
-  for (const [, name, query] of assets) {
-    const bytes = require("node:fs").readFileSync(
-      require.resolve("../public/tomato/" + name),
+  assert.equal(routes.size, 3);
+  assert.match(page, /id="startup"/);
+  assert.match(page, /id="voiceCast"/);
+  assert.doesNotMatch(page, /(src|href)="[^"]+\.svg"/);
+  const files = [...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(
+    (m) => m[1],
+  );
+  assert.equal(files.length, 2);
+  function asset(name) {
+    const serve = routes.get("/tomato/" + name);
+    assert.ok(serve, name);
+    function fetch(gzip) {
+      let body;
+      const headers = {};
+      serve(
+        { acceptsEncodings: (encoding) => gzip && encoding === "gzip" },
+        {
+          set(k, v) {
+            headers[k] = v;
+            return this;
+          },
+          vary(k) {
+            assert.equal(k, "Accept-Encoding");
+            return this;
+          },
+          type() {
+            return this;
+          },
+          send(data) {
+            body = data;
+          },
+        },
+      );
+      assert.match(headers["Cache-Control"], /immutable/);
+      assert.equal(headers["Content-Encoding"], gzip ? "gzip" : undefined);
+      return body;
+    }
+    const bytes = fetch(false);
+    assert.deepEqual(require("node:zlib").gunzipSync(fetch(true)), bytes);
+    assert.ok(
+      name.includes(
+        require("node:crypto")
+          .createHash("sha256")
+          .update(bytes)
+          .digest("hex")
+          .slice(0, 16),
+      ),
     );
-    const digest = require("node:crypto")
-      .createHash("sha256")
-      .update(bytes)
-      .digest("hex");
-    assert.equal(query, "?v=" + digest.slice(0, 12));
+    return bytes;
+  }
+  const css = asset(files.find((n) => n.endsWith(".css"))).toString();
+  const js = asset(files.find((n) => n.endsWith(".js"))).toString();
+  assert.match(css, /--sky:url\("data:image\/svg\+xml;base64,/);
+  assert.doesNotMatch(css, /url\([\w/-]+\.svg\)/);
+  assert.ok(asset(css.match(/url\((titan-[a-f0-9]+\.ttf)\)/)[1]).length);
+  assert.match(js, /"fleet\/5.svg":"data:image/);
+  new (require("node:vm").Script)(js);
+  const read = (name) =>
+    require("node:fs").readFileSync(
+      require.resolve("../public/tomato/" + name),
+      "utf8",
+    );
+  let offset = 0;
+  for (const [, file] of read("index.html").matchAll(
+    /<script defer src="([^"]+)"/g,
+  )) {
+    const at = js.indexOf(read(file), offset);
+    assert.ok(at >= offset, file);
+    offset = at + 1;
   }
 });
 
@@ -74,7 +131,7 @@ test("8-byte controls preserve aim, direction, tap and sequence, including slice
 
 // Exercise the real room, clock, session and packet handlers without binding
 // a network port. Only the WebSocket transport and time are simulated.
-function classroom(t, size = 30, mode = "defense", recordClass) {
+function classroom(t, size = 30, mode = "defense", recordClass, start = true) {
   let enter,
     tick,
     now = 100000;
@@ -172,7 +229,7 @@ function classroom(t, size = 30, mode = "defense", recordClass) {
   }
   const host = connect();
   const pupils = Array.from({ length: size }, (_, i) => connect("Pilot " + i));
-  host.input({ type: "start" });
+  if (start) host.input({ type: "start" });
   return {
     host,
     pupils,
@@ -192,6 +249,43 @@ function classroom(t, size = 30, mode = "defense", recordClass) {
     },
   };
 }
+test("lobby reports are batched for the host and a slow pupil never gates launch", (t) => {
+  const { host, pupils, advance, connect } = classroom(
+    t,
+    30,
+    "defense",
+    null,
+    false,
+  );
+  for (const p of pupils.slice(0, 28))
+    p.input({ type: "prepared", state: "ready" });
+  pupils[28].input({ type: "prepared", state: "simple" });
+  pupils[29].input({ type: "prepared", state: "invalid" });
+  advance(5);
+  assert.equal(host.messages.filter((m) => m.type === "prepared").length, 1);
+  assert.deepEqual(host.last("prepared").states, [
+    ...Array(28).fill("ready"),
+    "simple",
+  ]);
+  assert.ok(
+    pupils.every((p) => !p.last("prepared") && !p.last("room").prepared),
+  );
+  pupils[28].input({ type: "prepared", state: "ready" });
+  advance(5);
+  assert.equal(host.last("prepared").states[28], "ready");
+  pupils[0].emit("close");
+  const rejoined = connect("Pilot 0");
+  assert.equal(host.last("room").prepared[0], null);
+  rejoined.input({ type: "prepared", state: "ready" });
+  advance(5);
+  assert.equal(host.last("prepared").states[0], "ready");
+  host.input({ type: "start" });
+  assert.equal(host.last("room").phase, "play");
+  pupils[29].input({ type: "prepared", state: "ready" });
+  advance(5);
+  assert.equal(host.messages.filter((m) => m.type === "prepared").length, 3);
+});
+
 test("thirty players in six squads share the frame load and only teachers see the full device list", (t) => {
   const { host, pupils, advance, reply } = classroom(t);
   const [a, b] = pupils;
@@ -399,6 +493,7 @@ async function playerConnection() {
     add() {},
     append() {},
     setAttribute() {},
+    removeAttribute() {},
   });
   const getElementById = (id) => (nodes[id] ??= node());
   const arena = { reset() {}, release() {} };
@@ -481,6 +576,28 @@ async function playerConnection() {
     },
   };
 }
+test("a student reports local readiness once and recovers after a late sprite", async () => {
+  const { arena, peers, nodes } = await playerConnection();
+  const sent = [];
+  peers[0].send = (data) => sent.push(JSON.parse(data));
+  arena.room = { phase: "lobby", you: 0, defense: {} };
+  arena.onLoad(10, 20, 0);
+  assert.equal(nodes.launchProgress.value, 50);
+  assert.equal(sent.length, 0);
+  arena.onLoad(20, 20, 1);
+  assert.equal(nodes.startup.hidden, true);
+  arena.onLoad(20, 20, 1);
+  arena.onLoad(20, 20, 0);
+  arena.onLoad(20, 20, 0);
+  assert.deepEqual(sent, [
+    { type: "prepared", state: "simple" },
+    { type: "prepared", state: "ready" },
+  ]);
+  arena.room.phase = "play";
+  arena.onLoad(20, 20, 1);
+  assert.equal(sent.length, 2);
+});
+
 test("brief connection gaps and interrupted boss entrances recover in place", async () => {
   const { arena, peers, check, nodes, timers } = await playerConnection();
   const s = peers[0];

@@ -921,3 +921,101 @@ section#briefing:not(#game) {
   object-fit:contain;pointer-events:none;animation:none;z-index:2;
 }
 #results canvas.particles {opacity:0.75;mix-blend-mode:screen}
+
+/* Device preparation is independent of the shared room clock. */
+#startup {
+  position: fixed;
+  z-index: 7;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  overflow: auto;
+  background: radial-gradient(ellipse at 50% 38%, #344aa757, #090d2ad9 84%),
+    url(space.svg) center / cover;
+}
+.launchCard {
+  width: min(92vw, 640px);
+  padding: 20px 0;
+}
+.launchOrbit {
+  width: min(45vw, 31vh, 240px);
+  aspect-ratio: 1;
+  margin: auto auto 26px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  border: 1px solid #6ddde957;
+  background: radial-gradient(#70fff449, #29a7ff0c 68%);
+  box-shadow: inset 0 0 44px #317bff42, 0 0 64px #317bff33;
+}
+.launchOrbit::before, .launchOrbit::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: #73ffe4;
+  border-left-color: #73ffe44a;
+  animation: loadingOrbit 2.6s linear infinite;
+}
+.launchOrbit::after {
+  inset: 10px;
+  border-color: transparent transparent #ffcf69 #ffcf6944;
+  animation: loadingOrbit 4.2s linear infinite reverse;
+}
+.launchOrbit img {
+  width: 86%;
+  animation: bob 1.6s ease-in-out infinite alternate;
+}
+@keyframes loadingOrbit {
+  to {transform: rotate(360deg)}
+}
+.launchCard h1 {
+  font-size: clamp(30px, 5vw, 53px);
+  margin: 8px 0 28px;
+}
+.launchTrack {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #85ffe4;
+  font-variant-numeric: tabular-nums;
+}
+#launchProgress {
+  accent-color: #66f5da;
+  width: min(64vw, 340px);
+  height: 16px;
+}
+#launchPercent:empty {display: none}
+#launchLabel {
+  margin: 12px 0;
+  color: #e1e7ff;
+  font-size: clamp(14px, 2vw, 17px);
+}
+#launchRetry {
+  color: #ffde87;
+  font-size: 14px;
+  visibility: hidden;
+  animation: slowLaunch 0s 12s forwards;
+}
+@keyframes slowLaunch {to {visibility:visible}}
+@media (prefers-reduced-motion: reduce) {
+  .launchOrbit img, .launchOrbit::before, .launchOrbit::after {animation:none}
+  #launchRetry {visibility:visible; animation:none}
+}
+#fleetReadiness {
+  color: #8dffdc;
+  font-size: 16px;
+  margin: 0 0 14px;
+}
+#pilots [data-state] span {
+  display:block;
+  color:#ffdb90;
+  font-size:13px;
+  margin-top:4px;
+}
+#pilots [data-state=ready] span {color:#89ffe1}
+#pilots [data-state=simple] span {color:#bfcbff}

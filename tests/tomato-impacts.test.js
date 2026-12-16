@@ -364,7 +364,15 @@ test("lobby prepares the fleet once and recovers artwork even after a slow downl
   for (const fn of timers) fn();
   assert.equal(fields.start.disabled, false);
   assert.match(fields.deviceStatus.textContent, /simple graphics/);
+  let idle;
+  env.requestIdleCallback = (fn, options) => {
+    assert.equal(options.timeout, 500);
+    idle = fn;
+  };
   images[0].onload();
+  assert.equal(prepared.length, 4);
+  assert.match(fields.deviceStatus.textContent, /simple graphics/);
+  idle();
   assert.equal(arena.loaded, 6);
   assert.equal(fields.deviceProgress.hidden, true);
   assert.match(fields.deviceStatus.textContent, /ready on this device/);

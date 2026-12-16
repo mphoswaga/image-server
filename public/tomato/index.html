@@ -32,6 +32,21 @@
         ><img src="tomato.svg" alt="" />TOMATO <span>TAG</span></a
       ><span id="stage">LessonScope</span>
     </header>
+    <div id="startup" role="status" aria-live="polite">
+      <div class="launchCard">
+        <div class="launchOrbit" aria-hidden="true">
+          <img src="pilot0.svg" alt="" />
+        </div>
+        <small>TOMATO TAG</small>
+        <h1>Preparing for take-off</h1>
+        <div class="launchTrack">
+          <progress id="launchProgress" max="100" aria-label="Game preparation"></progress>
+          <strong id="launchPercent"></strong>
+        </div>
+        <p id="launchLabel">Loading the game on this device…</p>
+        <a href="" id="launchRetry">Taking too long? Reload the game</a>
+      </div>
+    </div>
     <main>
       <section hidden id="setup">
         <div class="hero">
@@ -147,6 +162,7 @@
           </div>
           <div class="panel">
             <h3 id="ready"></h3>
+            <p id="fleetReadiness" role="status" hidden></p>
             <div id="pilots"></div>
           </div>
         </div>
@@ -313,6 +329,6 @@
         </div>
       </section>
     </main>
-    <div id="status" role="alert">Connecting to the arena…</div>
+    <div id="status" role="alert" hidden></div>
   </body>
 </html>

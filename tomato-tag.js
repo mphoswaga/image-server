@@ -1,7 +1,6 @@
 const { WebSocketServer } = require("ws");
-const { createHash, randomUUID } = require("node:crypto");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+const { registerAssets } = require("./tomato-assets");
 const { Match, stepMs } = require("./public/tomato/engine");
 const { classCode, prepareClass } = require("./tomato-voices");
 const Squads = require("./public/tomato/squads");
@@ -11,17 +10,7 @@ const { prepare, unpackMove } = require("./public/tomato/wire");
 // still has the previous release. Unchanged assets retain their URLs.
 function registerPage(app) {
   const cast = require("./tomato-voices").loadCast();
-  const dir = path.join(__dirname, "public", "tomato");
-  const page = readFileSync(path.join(dir, "index.html"), "utf8").replace(
-    /((?:src|href)=")([\w.-]+\.(?:js|css))"/g,
-    (_, attr, file) => {
-      const hash = createHash("sha256")
-        .update(readFileSync(path.join(dir, file)))
-        .digest("hex")
-        .slice(0, 12);
-      return attr + file + "?v=" + hash + '"';
-    },
-  );
+  const page = registerAssets(app);
   app.get(/^\/tomato\/(?:index\.html)?$/, (_req, res) => {
     const clips = JSON.stringify(cast).replace(/</g, "\\u003c");
     res
@@ -177,15 +166,24 @@ function register({
       res.status(400).json({ error: e.message });
     }
   });
+  function prepared(room) {
+    const states = [];
+    for (const ws of room.clients)
+      if (ws.p && ws.artState) states[ws.p.id] = ws.artState;
+    return states;
+  }
   function sync(room, only) {
     const all = room.match,
       squads = Squads.summary(all, all.phase === "ended");
+    // Build the shared player list just once per arena for this broadcast.
+    const rosters = new Map();
     for (const ws of room.clients) {
       if (only && ws !== only) continue;
-      const s = Squads.arena(all, ws.p, ws.focus),
-        players = s.players.map(Squads.record);
+      const s = Squads.arena(all, ws.p, ws.focus);
+      if (!rosters.has(s)) rosters.set(s, s.players.map(Squads.record));
       send(ws, {
         type: "room",
+        prepared: !ws.p && all.phase === "lobby" ? prepared(room) : undefined,
         phase: all.phase,
         group: s.index,
         squads,
@@ -196,7 +194,7 @@ function register({
         briefingMs: room.launchAt ? Math.max(1, room.launchAt - Date.now()) : 0,
         w: s.w,
         h: s.h,
-        players,
+        players: rosters.get(s),
         code: room.code,
         lives: s.lives,
         minutes: s.minutes,
@@ -365,6 +363,14 @@ function register({
         if (!m) return;
         if (!teacher) {
           if (m.type === "move" ? ++movements > 40 : ++count > 10) return;
+          if (m.type === "prepared" && s.phase === "lobby") {
+            if ((m.state === "ready" || m.state === "simple") &&
+                ws.artState !== m.state && ws.artState !== "ready") {
+              ws.artState = m.state;
+              room.artChanged = true;
+            }
+            return;
+          }
           if (m.type === "reading" && ws.probe && m.stamp === ws.probe) {
             sample(ws, m, now);
             return;
@@ -428,6 +434,14 @@ function register({
             ws.ping();
           }
         }
+      // Coalesce simultaneous arrivals. Never gate the class clock on a
+      // client report or send other pupils' device states to students.
+      if (r.artChanged && s.phase === "lobby" && ticks % 5 === 0) {
+        r.artChanged = false;
+        const states = prepared(r);
+        for (const ws of r.clients)
+          if (!ws.p) send(ws, { type: "prepared", states });
+      }
       if (s.phase === "lobby" && r.launchAt && now >= r.launchAt) {
         r.launchAt = 0;
         if (s.players.filter((p) => p.online).length >= 2) Squads.start(s);

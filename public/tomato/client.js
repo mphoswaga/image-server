@@ -33,14 +33,42 @@ function el(tag, text) {
 function pilot(i) {
   const im = new Image();
   im.alt = "";
-  im.src = `pilot${i % 6}.svg`;
+  im.src = Arena.art(`pilot${i % 6}.svg`);
   return im;
 }
-function status(text) {
+function status(text, terminal = false) {
+  if (terminal) $("startup").hidden = true;
   $("status").hidden = !text;
   $("status").textContent = text || "";
 }
+// The startup screen never covers an active match or a late rejoin.
+arena.onLoad = (loaded, total, missing) => {
+  const room = arena.room;
+  if (room && (room.phase !== "lobby" || room.briefingMs)) return;
+  const ready = loaded === total;
+  if (!$("startup").hidden) {
+    if (ready && room) $("startup").hidden = true;
+    else if (!room) {
+      $("launchLabel").textContent = "Connecting to the arena…";
+      $("launchProgress").removeAttribute("value");
+      $("launchPercent").textContent = "";
+    } else {
+      const percent = Math.floor((100 * loaded) / total);
+      $("launchLabel").textContent = room?.defense
+        ? "Preparing bosses and effects…"
+        : "Preparing ships and power-ups…";
+      $("launchPercent").textContent = percent + "%";
+      $("launchProgress").value = percent;
+    }
+  }
+  if (!ready || !room || demo || room.you < 0 || socket?.readyState !== 1) return;
+  const state = missing ? "simple" : "ready";
+  if (socket.artState === state) return;
+  socket.artState = state;
+  send({ type: "prepared", state });
+};
 function show(id) {
+  $("startup").hidden = id !== "lobby" || arena.loaded === arena.total;
   LobbyMusic.show(id === "lobby");
   for (const section of document.querySelectorAll("main>section"))
     section.hidden = section.id !== id;
@@ -111,9 +139,8 @@ function choose(id, list) {
           : n === "squad"
             ? "Compete in small arenas. Tag the pilots in your arena and earn points together against other squads."
             : "Dodge flying tomatoes, tag your friends and answer questions for a super boost!";
-        document.querySelector(".orbit img:last-child").src = coop
-          ? "fleet/0.svg"
-          : "tomato.svg";
+        document.querySelector(".orbit img:last-child").src =
+          Arena.art(coop ? "fleet/0.svg" : "tomato.svg");
       }
       for (const other of $(id).children)
         other.setAttribute("aria-pressed", other === b);
@@ -432,14 +459,28 @@ function room(m) {
             demo ? "Ready to practise" : "Waiting for your teacher to start…",
           ]),
     );
+    // Keep already decoded pilot images as classmates arrive.
+    const cards = Array.from($("pilots").children);
+    const existing = new Map(cards.map((card) => [card.dataset.pilot, card]));
+    const track = host && !demo;
     const pilots = m.players.flatMap((p, i) => {
       if (!p.online) return [];
+      const card = existing.get(String(i));
+      if (card && card.dataset.name === p.name && !!card.dataset.state === track)
+        return [card];
       const d = el("div", p.name);
+      d.dataset.pilot = String(i);
+      d.dataset.name = p.name;
       d.prepend(pilot(i));
+      if (track) d.append(el("span", "Loading"));
       return [d];
     });
-    $("pilots").replaceChildren(...pilots);
-    $("ready").textContent = pilots.length + " ready · 48 seats";
+    if (cards.every((card, i) => card === pilots[i])) {
+      $("pilots").append(...pilots.slice(cards.length));
+    } else $("pilots").replaceChildren(...pilots);
+    $("ready").textContent = pilots.length + " connected · 48 seats";
+    $("fleetReadiness").hidden = !track;
+    if (track) showReadiness(m.prepared || []);
     $("host").hidden = !host && !demo;
     arena.loadingStatus();
     return;
@@ -544,7 +585,28 @@ function results(m) {
       $("podium").append(d);
     }
 }
+function showReadiness(states) {
+  const cards = $("pilots").children;
+  let ready = 0, simple = 0;
+  for (const card of cards) {
+    const state = states[Number(card.dataset.pilot)] || "loading";
+    if (state !== "loading") ready++;
+    if (state === "simple") simple++;
+    if (card.dataset.state === state) continue;
+    card.dataset.state = state;
+    card.lastElementChild.textContent = state === "simple" ? "Simple graphics"
+      : state === "ready" ? "Ready" : "Loading";
+  }
+  $("fleetReadiness").textContent = cards.length
+    ? ready + " of " + cards.length + " devices ready" +
+      (simple ? " · " + simple + " with simple graphics" : "")
+    : "Waiting for pilots to join";
+}
 function message(m) {
+  if (m.type === "prepared") {
+    if (arena.room?.phase === "lobby" && arena.room.you < 0) showReadiness(m.states);
+    return;
+  }
   if (m.type === "voices") return classAudio(m);
   if (m.type === "total" && arena.room?.squads) {
     arena.room.squads[arena.room.group].score = m.score;
@@ -625,7 +687,7 @@ function message(m) {
         : "Try again at the next crate";
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => ($("toast").hidden = true), 1800);
-  } else status(m.error);
+  } else status(m.error, m.type === "deny");
 }
 function reconnect() {
   if (closed) return;
@@ -641,7 +703,7 @@ function reconnect() {
 async function connect(action) {
   if (demo) return startPractice(action);
   if (!game)
-    return status("Open Tomato Tag from My games or use your teacher’s link.");
+    return status("Open Tomato Tag from My games or use your teacher’s link.", true);
   clearTimeout(retry);
   retry = null;
   const id = ++connectionId;
@@ -663,7 +725,7 @@ async function connect(action) {
     if (closed || id !== connectionId) return;
     if (!res.ok) {
       $("open").disabled = false;
-      return status(data.error || "Sign in again to join.");
+      return status(data.error || "Sign in again to join.", true);
     }
     if (data.setup) {
       status();
@@ -694,7 +756,7 @@ async function connect(action) {
       if (socket !== ws || closed) return;
       if (e.code === 4002) {
         arena.reset();
-        return status("Playing in another tab.");
+        return status("Playing in another tab.", true);
       }
       if (e.code === 4003) return;
       arena.room = null;

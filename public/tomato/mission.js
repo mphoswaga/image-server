@@ -67,7 +67,8 @@ const Mission = (() => {
       const src = take?.src || "fleet/" + i + ".m4a";
       if (clip.getAttribute("src") === src || scene === i + 1) return;
       chapters[i][2] = take?.lines[0][1] || originalLines[i];
-      clip.preload = "auto";
+      // Replacements must use the same queue as the standard cast.
+      clip.preload = "none";
       clip.src = src;
     });
   }
@@ -87,6 +88,11 @@ const Mission = (() => {
   async function warmVoices(reactions) {
     if (warming || navigator.connection?.saveData) return;
     warming = true;
+    // Spread optional audio downloads over the lobby instead of hitting
+    // the network simultaneously on every student's machine.
+    const seat = arena.room?.you ?? -1;
+    if (seat >= 0)
+      await new Promise((resolve) => setTimeout(resolve, 250 + seat * 100));
     for (let i = 0; i < entrances.length; i++) {
       for (const clip of [entrances[i], reactions[i]]) {
         if (clip.readyState >= 3) continue;
@@ -201,7 +207,7 @@ const Mission = (() => {
         playing = false;
         arena.lastPaint = 0;
       }
-      if (d && m.phase !== "ended") preload(d.stage);
+      if (d && m.phase !== "ended" && m.phase !== "lobby") preload(d.stage);
       return;
     }
     const running = m.phase === "play";
@@ -219,7 +225,7 @@ const Mission = (() => {
       $("bossLine").textContent = "“" + line + "”";
       $("bossStory").textContent = story;
       $("arrival").dataset.chapter = String(d.stage);
-      $("bossPortrait").src = "fleet/" + i + ".svg";
+      $("bossPortrait").src = Arena.art("fleet/" + i + ".svg");
       $("arrival").style.setProperty(
         "--tint",
         ["#ec6cff", "#ff9138", "#50f5d5", "#6493ff", "#ff315e"][i],

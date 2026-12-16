@@ -1,4 +1,7 @@
 class Arena {
+  static art(file) {
+    return globalThis.TomatoArt?.[file] || file;
+  }
   // A crate offers the next correct-answer tier for the pilot viewing it.
   static nextReward(defense, pilot) {
     if (!defense) return "triple";
@@ -13,7 +16,7 @@ class Arena {
       triple: "Triple tomatoes",
       super: "Super tomatoes",
     }[tier];
-    const src = "crate-" + tier + ".svg";
+    const src = Arena.art("crate-" + tier + ".svg");
     if (image.getAttribute("src") !== src) image.src = src;
     const reward = document.getElementById("reward");
     const risk = tagged && this.room.lives;
@@ -115,6 +118,7 @@ class Arena {
   // Prepare the player's own device while the class joins. Slow downloads
   // never hold the entire class in the lobby, or gate a reconnect in play.
   loadingStatus() {
+    this.onLoad?.(this.loaded, this.total, this.missing.size);
     if (this.room?.phase !== "lobby") return;
     const ready = this.loaded === this.total,
       degraded = this.missing.size > 0;
@@ -174,17 +178,21 @@ class Arena {
     image.onload = () => {
       c.clearRect(0, 0, width, height);
       c.drawImage(image, 0, 0, width, height);
-      if (bossIndex != null) {
+      if (bossIndex == null) return finish(true);
+      // Each boss needs five hulls. Yield between bosses so the browser
+      // can paint progress and handle input on slower classroom computers.
+      const bake = () => {
         try {
           this.fx.prepare(bossIndex, tile);
         } catch {
-          finish(false);
-          return;
+          return finish(false);
         }
-      }
-      finish(true);
+        finish(true);
+      };
+      if (globalThis.requestIdleCallback) requestIdleCallback(bake, { timeout: 500 });
+      else bake();
     };
-    image.src = src;
+    image.src = Arena.art(src);
   }
   loadFleet() {
     if (this.assets.fleet0) return;

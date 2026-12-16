@@ -132,8 +132,10 @@ const Battle = (() => {
     className=m?.code;
     const src=m?.clips.victory?.src;
     if(!src || victory?.src.endsWith(src))return;
-    victory=new Audio(src);
-    victory.preload="auto";
+    // Only the teacher plays this clip, so pupils need no victory download.
+    victory=new Audio();
+    victory.preload="none";
+    victory.src=src;
   }
   function clearFinal(){
     clearTimeout(saluteTimer);

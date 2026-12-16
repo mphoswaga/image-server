@@ -120,7 +120,10 @@ test("expired question set supports a class lobby, pilot controls, pause, reconn
     const { games } = await (await page.request.get("/api/games")).json();
     expect(games.find((g) => g.id === id).cutoffAt).toBe(pastCutoff);
     await page.click("#open");
-    await expect(page.locator("#ready")).toContainText("2 ready");
+    await expect(page.locator("#ready")).toContainText("2 connected");
+    await expect(page.locator("#fleetReadiness")).toContainText(
+      "2 of 2 devices ready",
+    );
   } finally {
     for (const p of students) await p.close();
   }
@@ -245,7 +248,7 @@ for (const grouped of [false, true])
             );
           });
         }
-        await expect(page.locator("#ready")).toContainText("30 ready");
+        await expect(page.locator("#ready")).toContainText("30 connected");
         await page.uncheck("#story");
         await page.click("#start");
         await expect
