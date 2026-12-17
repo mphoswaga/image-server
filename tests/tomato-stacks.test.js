@@ -95,7 +95,7 @@ test("predicted and authoritative volleys agree at every combination, with uniqu
     assert.equal(cooldown(player.fireSpeed), p.cool - game.time);
     assert.equal(p.thrown, 1 + power);
     assert.equal(frame.shots.length, prediction.length);
-    assert.equal(frame.shots.filter(b => b.super).length, Math.max(0, power - 1));
+    assert.equal(frame.shots.filter(b => b.super).length, power === 3 ? 2 : 0);
     frame.shots.forEach((b, i) => {
       assert.equal(b.id, 65532 + i);
       assert.equal(b.super, prediction[i].super);

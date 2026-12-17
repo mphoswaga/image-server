@@ -25,7 +25,10 @@ test("all five cinematic entrances are three active minutes apart and pause all 
     assert.equal(s.defense.remaining, 0);
     const p = s.players[0];
     s.ask(p);
-    p.boost = t + 5600;
+    p.firePower = 2;
+    p.fireSpeed = 3;
+    p.powerUntil = s.time + 5600;
+    p.speedUntil = s.time + 2350;
     s.tick();
     assert.equal(s.time, t);
     assert.equal(s.defense.remaining, 10000);
@@ -46,7 +49,9 @@ test("all five cinematic entrances are three active minutes apart and pause all 
     assert.equal(s.time, t);
     assert.equal(s.defense.remaining, 0);
     assert.ok(s.defense.enemies[0].hp > 0);
-    assert.equal(p.boost - s.time, 5600);
+    assert.equal(p.powerUntil - s.time, 5600);
+    assert.equal(p.speedUntil - s.time, 2350);
+    assert.deepEqual([p.firePower, p.fireSpeed], [2, 3]);
     assert.equal(p.quiz.until - s.time, 24950);
     const snapshot = prepare(s);
     assert.deepEqual(unpack(snapshot()).defense, unpack(snapshot(p)).defense);

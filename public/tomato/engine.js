@@ -22,7 +22,8 @@
   const patterns = [
     [[0, 0]],
     [[0, -13], [0, 13]],
-    [[0, 0, true], [-0.23, 0], [0.23, 0]],
+    // Tight spread keeps all three regular shots on a centred, distant boss.
+    [[0, 0], [-0.018, -24], [0.018, 24]],
     [[0, -19, true], [0, 19, true], [-0.23, -14], [0.23, 14]],
   ];
   function volley(p, angle, level = 0) {
@@ -47,8 +48,11 @@
   }
   function nextLevel(p, kind) {
     const previous = kind === "rapid" ? p?.fireSpeed : p?.firePower;
-    const floor = kind === "super" ? 3 : kind === "triple" ? 2 : 1;
-    return Math.min(maxLevel, Math.max(floor, (previous || 0) + 1));
+    // Streak milestones guarantee a minimum tier. Only a weapon crate can
+    // take a triple volley to MAX before the fifth correct answer.
+    if (kind === "triple") return Math.max(2, previous || 0);
+    if (kind === "super") return maxLevel;
+    return Math.min(maxLevel, (previous || 0) + 1);
   }
   function upgrade(p, kind, time) {
     const level = nextLevel(p, kind);

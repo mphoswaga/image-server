@@ -132,12 +132,15 @@ test("streak rewards and incorrect retry reset", () => {
     s.tick();
     const f = wire.unpack(wire.pack(s));
     const mine = f.shots.filter((b) => b.owner === p.id);
-    assert.equal(mine.length, i < 3 ? 1 : 3);
+    assert.equal(mine.length, i < 3 ? 1 : i === 5 ? 4 : 3);
+    assert.equal(mine.filter(b => b.super).length, i === 5 ? 2 : 0);
+    assert.equal(f.players[p.id].fireSpeed, Math.min(i, 2));
     assert.equal(mine[0].super, i === 5);
   }
   s.ask(p);
   s.answer(p, p.quiz.id, 1);
   assert.equal(p.chain, 0);
+  assert.equal(p.firePower, 3, "a missed answer does not erase earned weapon time");
 });
 test("30-pilot 16-minute network simulation, including five synchronised entrances", () => {
   function simulate(count) {
