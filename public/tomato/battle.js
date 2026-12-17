@@ -189,9 +189,9 @@ const Battle = (() => {
       ship.width = hull.width;
       ship.height = hull.height;
       const c = ship.getContext("2d");
-      c.drawImage(hull, 0, 0);
+      if(!state.rig)c.drawImage(hull, 0, 0);
       c.scale(ship.width / 600, ship.height / 460);
-      if(state.rig && typeof BossArt !== "undefined") BossArt.face(c,state.rig.image,600,0,null,0,0);
+      if(state.rig && typeof BossArt !== "undefined") BossArt.draw(c,state.rig,4,270,0,{at:0,break:true},0,0);
       else BossFace.draw(c, i + 1, 270, 0, {at: 0, side: 0, break: true}, 0);
     }
     ship.setAttribute("aria-hidden", "true");

@@ -30,9 +30,18 @@ test("Titan's armour is invisible until the crystal wakes, then locks into place
     assert.equal(art.assembly(8,j),0);assert.equal(art.assembly(13,j),1);
   }
   assert.ok(art.assembly(10,0)>art.assembly(10,1));
-  assert.equal(art.chooseFace(200,100,{at:120}),art.faces.wince);
-  assert.equal(art.chooseFace(500,40,{at:200,break:true}),art.faces.shock);
-  assert.equal(art.chooseFace(1000,39),art.faces.rage);
-  assert.equal(art.chooseFace(1000,10),art.faces.panic);
-  assert.equal(art.chooseFace(3701,100),art.faces.blink);
+});
+test("Faces react continuously through damage and speech",()=>{
+  for(let i=0;i<5;i++){
+    const hit={at:100,side:-1,break:true};
+    assert.ok(art.pose(i,120,50,hit).wince>.9);
+    assert.ok(art.pose(i,340,50,hit).shock>.9);
+    assert.equal(art.pose(i,1000,50,hit).shock,0);
+    assert.ok(art.pose(i,120,100,{...hit,blocked:true}).smug>.8);
+    for(const hp of [100,35,10]){
+      const a=art.pose(i,1200,hp,null,-1,0),b=art.pose(i,1200,hp,null,1,.8);
+      assert.ok(a.look<b.look && a.jaw<b.jaw);
+      assert.ok(Object.values(a).every(Number.isFinite));
+    }
+  }
 });
