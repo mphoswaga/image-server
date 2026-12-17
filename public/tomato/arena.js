@@ -2,33 +2,56 @@ class Arena {
   static art(file) {
     return globalThis.TomatoArt?.[file] || file;
   }
-  // A crate offers the next correct-answer tier for the pilot viewing it.
   static nextReward(defense, pilot) {
-    if (!defense) return "triple";
-    const streak = defense.powers?.[pilot] ?? 0;
-    return streak >= 4 ? "super" : streak >= 2 ? "triple" : "rapid";
+    return Tomato.rewardFor(defense, defense?.powers?.[pilot] ?? 0);
   }
-  static activeReward(defense, pilot) {
-    const tier = defense?.powers[pilot] ?? 3;
-    return tier >= 5 ? "Super tomatoes" : tier >= 3 ? "Triple tomatoes" : "Rapid fire";
+  static levelName(speed, level) {
+    return (speed ? "Speed " : "Power ") + (level === Tomato.maxLevel ? "MAX" : level);
   }
-  showReward(defense, tagged) {
-    const tier = this.support || Arena.nextReward(defense, this.room.you);
+  showReward(defense, tagged, me = this.frame?.players[this.room.you]) {
+    const kind = this.crateKind || Arena.nextReward(defense, this.room.you);
     const image = document.querySelector("#crateSlot .crate");
-    const label = {
-      shield: "Defence shield", repair: "Repair", rapid: "Rapid fire",
-      triple: "Triple tomatoes",
-      super: "Super tomatoes",
-    }[tier];
-    const src = Arena.art("crate-" + tier + ".svg");
+    const src = Arena.art("crate-" + kind + ".svg");
     if (image.getAttribute("src") !== src) image.src = src;
     const reward = document.getElementById("reward");
-    const risk = tagged && this.room.lives;
-    const copy = tier === "repair" ? "Correct answer restores one life, or gives a 10-second shield at full health." :
-      label +
-      " for 10 seconds with a correct answer." +
-      (risk ? " A wrong answer or timeout costs one life." : "");
+    let copy;
+    if (kind === "repair") {
+      copy = "A correct answer restores one life, or gives a 10-second shield at full health.";
+      this.rewardToast = "Repair collected!";
+    } else if (kind === "shield") {
+      copy = "Answer correctly for a 10-second defence shield.";
+      this.rewardToast = "Shield active!";
+    } else {
+      const speed = kind === "rapid";
+      const level = Tomato.nextLevel(me, kind);
+      const refresh = (speed ? me?.fireSpeed : me?.firePower) === Tomato.maxLevel;
+      const label = Arena.levelName(speed, level);
+      const detail = speed
+        ? ["", "Rapid fire", "Faster fire", "Double speed"][level]
+        : ["", "Twin tomatoes", "Triple tomatoes", "4 shots with 2 super tomatoes"][level];
+      copy = "Correct answer → " + label + " · " + detail + " for 10 seconds.";
+      this.rewardToast = label + (refresh ? " refreshed!" : "!") + " · " + detail;
+    }
+    if (tagged && this.room.lives) copy += " A wrong answer or timeout costs one life.";
     if (reward.textContent !== copy) reward.textContent = copy;
+  }
+  showTimers(p, watch) {
+    const bar = document.getElementById("power");
+    bar.hidden = watch || !(p.boost || p.powerShield);
+    if (bar.hidden) return;
+    const set = (id, ms, name, level) => {
+      const chip = document.getElementById(id);
+      chip.hidden = !ms;
+      if (!ms) return;
+      const text = name + " " + Math.ceil(ms / 1000) + "s";
+      const label = chip.lastElementChild;
+      if (label.textContent !== text) label.textContent = text;
+      if (level && chip.dataset.level !== String(level))
+        chip.dataset.level = String(level);
+    };
+    set("powerTimer", p.powerMs, Arena.levelName(false, p.firePower), p.firePower);
+    set("speedTimer", p.speedMs, Arena.levelName(true, p.fireSpeed), p.fireSpeed);
+    set("shieldTimer", p.powerShield && p.shield, "Shield");
   }
   countdown(c,x,y,r,ms,age,color) {
     const left=Math.max(0,ms-Math.min(100,age));
@@ -70,7 +93,7 @@ class Arena {
     for (const key of [
       "tomato",
       "splat",
-      "crate-triple",
+      "crate-power", "crate-triple",
       "crate-rapid",
       "crate-super", "crate-shield", "crate-repair",
       "pickup",
@@ -471,14 +494,7 @@ class Arena {
           this.room.players[me.id].name;
         id.replaceChildren(name, hearts);
       }
-      const power = document.querySelector("#power");
-      const timers = [];
-      const tier = f.defense?.powers[me.id] ?? 3;
-      if (me.boost) timers.push((tier >= 5 ? "☄ Super" : tier >= 3 ? "⚡ Triple" : "⚡ Rapid") + " " + Math.ceil(me.boost/1000)+"s");
-      if (me.powerShield && me.shield) timers.push("Shield " + Math.ceil(me.shield/1000)+"s");
-      const copy = timers.join(" · ");
-      if (power.hidden !== (watch || !copy)) power.hidden = watch || !copy;
-      if (power.textContent !== copy) power.textContent = copy;
+      this.showTimers(me, watch);
     }
     const sec = Math.ceil(f.left / 1000);
     if (sec !== Math.ceil(old?.left / 1000))
@@ -486,10 +502,11 @@ class Arena {
         Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
     if (me?.quiz) {
       // The quiz can arrive before the first snapshot on reconnect.
-      if (f.defense && !old?.defense)
+      if (!old?.players[me.id]?.quiz)
         this.showReward(
           f.defense,
           document.getElementById("question").classList.contains("tagged"),
+          me,
         );
       const label =
         "Shield on · " +
@@ -620,16 +637,10 @@ class Arena {
       if (fire) {
         this.tap = this.autoTap = false;
         this.pop(p.boost);
-        this.fireAt = t + Tomato.reloadMs / (p.boost ? 2 : 1);
+        this.fireAt = t + Tomato.cooldown(p.fireSpeed);
         this.ghosts.push(
-          ...Tomato.volley(
-            this.predicted,
-            angle,
-            p.boost,
-            this.frame.defense?.powers[p.id],
-          ).map((b, i) => ({
+          ...Tomato.volley(this.predicted, angle, p.firePower).map((b, i) => ({
             ...b,
-            super: this.frame.defense?.powers[p.id] >= 5 && p.boost,
             id: seq * 4 + i,
             angle: Math.atan2(b.vy, b.vx),
             at: t,
@@ -845,8 +856,7 @@ class Arena {
         tile.height * unit,
       );
     };
-    const crateKey =
-      "crate-" + Arena.nextReward(f.defense, me?.lives ? you : this.follow);
+    const crateKey = "crate-power";
     for (const b of f.crates) {
       if (
         Math.abs(b.x - cx) > halfW + 55 ||
@@ -860,7 +870,8 @@ class Arena {
         60 + (this.quiet ? 0 : 3 * Math.sin(t * 0.005)),
         0,
       );
-      arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004), "#ffde7590");
+      arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004),
+        b.kind === "power" ? "#ff807bdd" : "#ffde7590");
     }
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const { x, y, at, kind } = this.pickups[i];
@@ -972,9 +983,16 @@ class Arena {
         );
       if ((p.shield && !p.powerShield) || p.quiz) arc(x, y, 34, p.quiz ? "#ffea80" : "#8cf1ff");
       if (!p.quiz && (p.boost || p.powerShield)) {
-        const r=focus?32:this.director?Math.min(72,Math.max(42,14/scale)):42;
-        if (p.boost) this.countdown(c,x,y,r,p.boost,ageMs,"#ffd052");
-        if (p.powerShield) this.countdown(c,x,y,r+(p.boost?8:0),p.shield,ageMs,"#53efff");
+        let r = focus ? 32 : this.director ? Math.min(72, Math.max(42, 14 / scale)) : 42;
+        if (p.powerMs) {
+          this.countdown(c, x, y, r, p.powerMs, ageMs, "#ff8279");
+          r += 8;
+        }
+        if (p.speedMs) {
+          this.countdown(c, x, y, r, p.speedMs, ageMs, "#ffd052");
+          r += 8;
+        }
+        if (p.powerShield) this.countdown(c, x, y, r, p.shield, ageMs, "#53efff");
       } else if (mine || (this.director && p === focus)) {
         c.setLineDash([8, 5]);
         arc(x, y, 29, p.boost ? "#ffd351" : "#68ffce");
@@ -1014,7 +1032,7 @@ class Arena {
         (p.quiz ? "?  " : "") +
           (mine ? "▼ YOU" : name.length > 16 ? name.slice(-16) : name),
         x,
-        y - (focus ? (p.powerShield||p.boost?54:40) : this.director ? Math.max(64, 19 / scale) : 64),
+        y - (focus ? (p.powerShield||p.boost?64:40) : this.director ? Math.max(64, 19 / scale) : 64),
         mine ? "#8dffdc" : "#fff",
         focus
           ? Math.max(17, 13 / scale)
@@ -1153,7 +1171,7 @@ class Arena {
       for (const q of [...f.crates, ...f.players]) {
         if (q.id != null && (!q.lives || !q.online)) continue;
         c.fillStyle =
-          q.id == null ? (q.kind==="shield"?"#6beeff":q.kind==="repair"?"#ff7290":"#ffcc56") : q.id === you ? "#65ffcc" : "#f5eeff";
+          q.id == null ? (q.kind==="shield"?"#6beeff":q.kind==="repair"?"#ff7290":q.kind==="power"?"#ff8279":"#ffcc56") : q.id === you ? "#65ffcc" : "#f5eeff";
         const r = q.id === you ? 4 : 2;
         if (q.id === you && (this.dx || this.dy)) {
           c.save();

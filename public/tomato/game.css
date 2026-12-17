@@ -1019,3 +1019,25 @@ section#briefing:not(#game) {
 }
 #pilots [data-state=ready] span {color:#89ffe1}
 #pilots [data-state=simple] span {color:#bfcbff}
+#power {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+#power > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+#power img { width: 1.5em; height: 1.5em; }
+#powerTimer { color: #ff9890; }
+#shieldTimer { color: #73efff; }
+#power [data-level="3"] img { filter: drop-shadow(0 0 4px currentColor); }
+@media (prefers-reduced-motion: no-preference) {
+  #power [data-level="3"] img { animation: maxCharge .55s ease-out; }
+  @keyframes maxCharge {
+    40% { transform: scale(1.45) rotate(12deg); }
+  }
+}

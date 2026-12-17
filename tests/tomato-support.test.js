@@ -23,7 +23,7 @@ test("Shield stacks with attack, survives pause, expires and adds no packet byte
   const bytes=pack(game).byteLength;
   const box=game.crates[1];
   box.x=p.x;box.y=p.y;
-  p.boost=8000;
+  p.firePower=2; p.powerUntil=8000;
   assert.equal(unpack(pack(game)).crates[1].kind,"shield");
   assert.equal(pack(game).byteLength,bytes);
   game.tick();

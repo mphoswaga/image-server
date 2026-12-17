@@ -236,7 +236,7 @@ let captain;
 function setStory(defense) {
   const file =
     captain?.src ||
-    (defense ? FleetVoices.captain?.src || "fleet/5.m4a" : "aurora.mp3");
+    (defense ? FleetVoices.captain?.src || "fleet/5.m4a" : FleetVoices.starlight?.src || "aurora.mp3");
   if (!score.src.endsWith(file)) score.src = file;
 }
 function classAudio(m) {
@@ -275,7 +275,7 @@ const lines = [
   [9.5, "And those red dots on the scanner? They’re tomatoes!"],
   [13, "Our drones can follow their glow."],
   [15.3, "Tag each other’s ships with tomatoes to light the way home."],
-  [18.8, "Fly into a crate and answer correctly for a triple boost."],
+  [18.8, "Answer correctly to stack firepower and speed."],
   [22.1, "Ready, crew? Let’s light up the stars!"],
   [25.4, "Prepare for launch…"],
 ];
@@ -284,7 +284,7 @@ function briefing(ms, host) {
   show("briefing");
   if(arena.room.defense) Lantern.opening(ms,score);
   const script =
-    captain?.lines || (arena.room.defense ? Mission.briefing : lines);
+    captain?.lines || (arena.room.defense ? Mission.briefing : FleetVoices.starlight?.lines || lines);
   document.querySelector("#briefing h2").textContent = arena.room.defense
     ? "The Last Lantern"
     : "Operation Starlight";
@@ -652,7 +652,7 @@ function message(m) {
         : m.crate
           ? "CRATE COLLECTED!"
           : "POWER-UP QUESTION";
-    arena.support = m.crate?.kind;
+    arena.crateKind = m.crate?.kind;
     arena.showReward(arena.frame?.defense || arena.room.defense, m.tagged);
     $("question").dataset.risk = String(!!m.tagged && !!arena.room.lives);
     $("prompt").textContent = m.question;
@@ -684,9 +684,7 @@ function message(m) {
     $("question").hidden = true;
     $("toast").hidden = false;
     $("toast").textContent = m.ok
-      ? arena.support === "shield" ? "Shield active!" : arena.support === "repair" ? "Repair collected!" : arena.room.defense
-        ? "Correct! Power up!"
-        : "Correct! Triple tomatoes!"
+      ? arena.rewardToast
       : $("question").dataset.risk === "true"
         ? "One life lost"
         : "Try again at the next crate";
@@ -719,7 +717,7 @@ async function connect(action) {
       body: JSON.stringify({
         action,
         ...settings,
-        frameVersion: typeof TagFrames === "undefined" ? 0 : 1,
+        frameVersion: typeof TagFrames === "undefined" ? 0 : 2,
         rosterId: $("rosters").value,
       }),
       signal: globalThis.AbortSignal?.timeout?.(20000),

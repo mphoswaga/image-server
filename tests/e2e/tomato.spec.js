@@ -589,7 +589,9 @@ test("learner throw sound plays once per volley and respects mute", async ({
   await page.click("#start");
   await page.waitForFunction(() => arena.frame?.players.length);
   await page.evaluate(() => {
-    local.players[0].boost = 10000;
+    Object.assign(local.players[0], {
+      firePower: 2, powerUntil: 10000, fireSpeed: 3, speedUntil: 10000,
+    });
     local.players[0].shield = 10000;
   });
   await page.waitForFunction(() => arena.frame.players[0].boost);

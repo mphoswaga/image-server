@@ -43,8 +43,8 @@
   }
   // Reuse one encoded snapshot across the classroom. Never share a pilot's
   // input acknowledgement or reuse the snapshot after this tick.
-  function prepare(s) {
-    const full = pack(s);
+  function prepare(s, stacks = true) {
+    const full = pack(s, null, stacks);
     const offset = full.byteLength - 9 * s.shots.length;
     const prefix = new Uint8Array(full, 0, offset);
     const source = new DataView(full);
@@ -98,7 +98,7 @@
     }
     return selected;
   }
-  function pack(s, viewer) {
+  function pack(s, viewer, stacks = true) {
     // Keep the full map and scores. Only the teacher and spectators need
     // distant tomatoes. Leave room for network travel beyond the viewport.
     const shots = viewer?.lives
@@ -108,7 +108,7 @@
     const buffer = new ArrayBuffer(
       8 +
         (s.defense ? 6 + s.players.length + 7 * s.defense.enemies.length : 0) +
-        10 * s.players.length +
+        (stacks ? 11 : 10) * s.players.length +
         4 * boxes.length +
         9 * shots.length +
         (viewer ? 4 : 0),
@@ -122,7 +122,7 @@
       };
     word(s.time / 50);
     word(s.left / 50);
-    byte(s.players.length | (s.defense ? 128 : 0));
+    byte(s.players.length | (stacks ? 64 : 0) | (s.defense ? 128 : 0));
     byte(boxes.length);
     word(shots.length);
     if (s.defense) {
@@ -150,8 +150,16 @@
       word(p.x);
       word(p.y);
       word(p.score);
-      byte(p.lives);
-      byte(Math.ceil(Math.max(0, p.boost - s.time) / 50));
+      // 0..10 lives (15 = unlimited) leave two bits per weapon level.
+      // Version 2 adds just the second timer. Old tabs get the original layout.
+      if (stacks) {
+        byte((p.lives & 15) | (p.firePower << 4) | (p.fireSpeed << 6));
+        byte(Math.max(0, p.powerUntil - s.time) / 50);
+        byte(Math.max(0, p.speedUntil - s.time) / 50);
+      } else {
+        byte(p.lives);
+        byte(Math.ceil(Math.max(0, p.boost - s.time) / 50));
+      }
       byte(Math.ceil(Math.max(0, p.shield - s.time) / 50));
       // Spare flag bits carry the remaining effect time across skipped frames.
       const splash = Math.max(0, (p.splatUntil || 0) - s.time) / 50;
@@ -160,7 +168,8 @@
     for (const c of boxes) {
       // Arena widths stay below 16384. Use the spare bits for support crates.
       word(Math.round(c.x) | (c.kind === "shield" ? 16384 : c.kind === "repair" ? 32768 : 0));
-      word(c.y);
+      const weapon = stacks ? (c.kind === "power" ? 1 : c.kind === "rapid" ? 2 : 0) : 0;
+      word(Math.round(c.y) | (weapon << 14));
     }
     for (const b of shots) {
       word(b.x);
@@ -190,7 +199,8 @@
     const time = word() * 50,
       left = word() * 50,
       header = byte(),
-      n = header & 127,
+      stacks = !!(header & 64),
+      n = header & 63,
       m = byte(),
       k = word();
     const defense =
@@ -215,8 +225,10 @@
       const x = word(),
         y = word(),
         score = word(),
-        lives = byte(),
-        boost = byte() * 50,
+        traits = byte(),
+        lives = stacks ? traits & 15 : traits,
+        powerMs = byte() * 50,
+        speedMs = stacks ? byte() * 50 : 0,
         shield = byte() * 50,
         flags = byte();
       return {
@@ -224,8 +236,12 @@
         y,
         id,
         score,
-        lives: lives === 255 ? -1 : lives,
-        boost,
+        lives: lives === (stacks ? 15 : 255) ? -1 : lives,
+        firePower: stacks ? (traits >> 4) & 3 : 0,
+        fireSpeed: stacks ? traits >> 6 : 0,
+        powerMs,
+        speedMs,
+        boost: Math.max(powerMs, speedMs),
         shield,
         online: !!(flags & 1),
         quiz: !!(flags & 2),
@@ -234,7 +250,8 @@
       };
     });
     const crates = Array.from({ length: m }, () => {
-      const value = word(), crate = {x:value & 16383, y:word()};
+      const value = word(), y = word(), crate = {x:value & 16383, y:y & 16383};
+      if (y & 49152) crate.kind = y & 32768 ? "rapid" : "power";
       if (value & 49152) crate.kind = value & 32768 ? "repair" : "shield";
       return crate;
     });

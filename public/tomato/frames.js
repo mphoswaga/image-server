@@ -10,9 +10,10 @@
   // See wire.pack: 8-byte header, optional fleet, pilots, crates, then
   // 9-byte shots and (for active pilots) a private 4-byte acknowledgement.
   function shots(a) {
-    const n = a[4] & 127;
+    const n = a[4] & 63;
+    const pilotBytes = a[4] & 64 ? 11 : 10;
     const fleet = a[4] & 128 ? 6 + n + 7 * a[13 + n] : 0;
-    return 8 + fleet + 10 * n + 4 * a[5];
+    return 8 + fleet + pilotBytes * n + 4 * a[5];
   }
   const marker = 65535; // Reserved tick, well beyond a 16 minute match.
   function encode(previous, frame) {

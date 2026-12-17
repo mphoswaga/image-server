@@ -42,7 +42,7 @@ test("Only fixed lines are recorded, cached across restarts, and paired with mat
   const cast = createCast(directory, options);
   assert.equal(calls.length, 0);
   await cast.prepare();
-  assert.equal(calls.length, 18);
+  assert.equal(calls.length, 22);
   for (const [id, track] of Object.entries(tracks)) {
     const clip = cast.ready[id];
     assert.deepEqual(clip.lines, track.lines);
@@ -55,7 +55,7 @@ test("Only fixed lines are recorded, cached across restarts, and paired with mat
   const restored = createCast(directory, options);
   assert.deepEqual(restored.ready, cast.ready);
   await restored.prepare();
-  assert.equal(calls.length, 18);
+  assert.equal(calls.length, 22);
 });
 test("A failed clip leaves its original recording and caption together without blocking the others", async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "tomato-backup-"));
@@ -69,7 +69,7 @@ test("A failed clip leaves its original recording and caption together without b
   });
   await cast.prepare();
   assert.equal(cast.ready.boss1, undefined);
-  assert.equal(Object.keys(cast.ready).length, 14);
+  assert.equal(Object.keys(cast.ready).length, 15);
 });
 test("The release encoder produces a compact MP3", async (t) => {
   try {
@@ -104,7 +104,10 @@ test("Class scripts use only a section code and keep the captain and five charac
     assert.ok(track.captions[0][1].includes("2B1"));
     assert.ok(track.lines[0][1].includes("two B one"));
   }
-  assert.deepEqual(Object.keys(classScript("3B4", false)), ["captain","victory"]);
+  const tag = classScript("3B4", false);
+  assert.deepEqual(Object.keys(tag), ["captain","victory"]);
+  assert.deepEqual(tag.captain.captions.slice(1), tracks.starlight.lines.slice(1));
+  assert.match(tag.captain.captions[2][1], /Tomatoes add shots. Lightning/);
 });
 test("Concurrent lobbies share recordings, missing clips fall back and only failures retry", async (t) => {
   const { classRecorder } = require("../tomato-voices");

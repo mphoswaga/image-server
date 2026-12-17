@@ -86,6 +86,16 @@ tracks.captain = {
     [20.75, "Keep that lantern shining. Ready, Aurora? Let's go!"],
   ],
 };
+// Use the same upgrade instructions with or without a roster recording.
+tracks.starlight = {
+  ...tracks.captain,
+  lines: [
+    [0.85, "Come in, pilots! Captain Sol here, aboard the Aurora."],
+    [7.4, "A solar storm scattered our space garden. Those red dots? Tomatoes!"],
+    [13.25, "Tag each other's ships. Answer correctly! Tomatoes add shots. Lightning makes you fire faster."],
+    [21, "Ready, crew? Let's light up the stars. Prepare for launch!"],
+  ],
+};
 // Shared, cached pilot warnings. A missing recording leaves the caption intact.
 for (const [id, line] of Object.entries({
   charge: "He's charging! Move sideways!",
@@ -293,15 +303,7 @@ function classScript(code, defense) {
         ]
       : [
           [0.85, "Come in, " + code + "! Captain Sol here, aboard the Aurora."],
-          [
-            7.4,
-            "A solar storm scattered our space garden. Those red dots? Tomatoes!",
-          ],
-          [
-            13.25,
-            "Tag each other's ships with tomatoes. Answer correctly at a gold crate for a triple boost.",
-          ],
-          [21, "Ready, crew? Let's light up the stars. Prepare for launch!"],
+          ...tracks.starlight.lines.slice(1),
         ],
   );
   const script = { captain };

@@ -395,13 +395,14 @@ test("power-ups show the next correct-answer reward for each pilot on the map an
     fs.readFileSync(require.resolve("../public/tomato/arena"), "utf8"),
     {
       window,
+      Tomato: require("../public/tomato/engine"),
       document: { querySelector: () => image, getElementById: () => reward },
     },
   );
   const arena = Object.create(window.Arena.prototype);
   arena.room = { you: 1 };
   for (const [chain, expected, label] of [
-    [null, "triple", "Triple tomatoes"],
+    [null, "power", "Firepower"],
     [0, "rapid", "Rapid fire"],
     [1, "rapid", "Rapid fire"],
     [2, "triple", "Triple tomatoes"],
@@ -413,7 +414,8 @@ test("power-ups show the next correct-answer reward for each pilot on the map an
     assert.equal(window.Arena.nextReward(d, 1), expected);
     arena.showReward(d, false);
     assert.equal(image.src, "crate-" + expected + ".svg");
-    assert.ok(reward.textContent.includes(label));
+    assert.ok(reward.textContent.toLowerCase().includes(
+      expected === "power" ? "twin tomatoes" : label.toLowerCase()));
     const svg = fs.readFileSync(
       require.resolve("../public/tomato/" + image.src),
       "utf8",

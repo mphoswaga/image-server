@@ -102,9 +102,14 @@
             <legend>Match length</legend>
             <div id="minutes"></div>
           </fieldset>
+          <p class="rule" id="weapons">
+            <strong>Stack your power-ups</strong>
+            Answer correctly to upgrade. Tomato crates give 2, 3, then 4 shots.
+            Lightning crates speed up your throws up to 2×. Each lasts 10 seconds.
+            Collect the same kind to reset its timer. Timers pause during questions.
+          </p>
           <p class="rule" id="tagRules">
-            <strong>⚡ Triple tomatoes · 10 seconds</strong>A correct answer on a gold crate gives
-            triple throws at double speed. When tagged, answer correctly to keep
+            When tagged, answer correctly to keep
             your life. A wrong answer or timeout costs one life unless lives are
             unlimited.
           </p>
@@ -112,8 +117,8 @@
             <strong>Earth Defenders · 16 minutes of play</strong>Independent
             squads. A missed answer after a hit costs one life in limited games. The last pilot can keep fighting. The first boss arrives after one minute.
             Four more arrive three minutes apart. The game freezes for each
-            10-second entrance. Answer for rapid fire, three in a row for triple
-            throws and five for super tomatoes. Everyone answers correctly to
+            10-second entrance. On regular questions, a streak of three unlocks
+            triple throws and five unlocks super tomatoes. Everyone answers correctly to
             earn a squad shield.
           </p>
           <fieldset id="castPreview" hidden>
@@ -242,7 +247,11 @@
         >
           Sound on
         </button>
-        <div id="power" hidden></div>
+        <div id="power" hidden>
+          <span id="powerTimer" hidden><img src="crate-power.svg" alt="" /><span></span></span>
+          <span id="speedTimer" hidden><img src="crate-rapid.svg" alt="" /><span></span></span>
+          <span id="shieldTimer" hidden><img src="crate-shield.svg" alt="" /><span></span></span>
+        </div>
         <div id="toast" role="status" hidden></div>
         <div id="hint">WASD / arrows · Click to throw · Space to auto-aim</div>
         <div id="touch">

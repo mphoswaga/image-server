@@ -179,12 +179,16 @@ class Projector {
           p.lives !== old.players[i].lives || p.online !== old.players[i].online))
       this.updateLeaders(f, old);
     if (old?.left > 30000 && f.left <= 30000) this.log("Final 30 seconds!");
-    for (const p of live)
-      if (p.boost && old && !old.players[p.id]?.boost) {
+    for (const p of live) {
+      const last = old?.players[p.id];
+      if (!last || !p.boost) continue;
+      const speed = p.fireSpeed > (last.fireSpeed || 0);
+      if (speed || p.firePower > (last.firePower || 0)) {
         this.priority = p.id;
-        const reward = Arena.activeReward(f.defense, p.id);
+        const reward = Arena.levelName(speed, speed ? p.fireSpeed : p.firePower);
         this.log("⚡ " + this.names[p.id] + " activated " + reward + "!");
       }
+    }
     this.updateCamera(f, live);
   }
   updateLeaders(f, old) {

@@ -769,7 +769,7 @@ test("holding auto-aim scans once per actual throw and uses the latest target", 
 });
 
 test("movement skips leaderboard work and the teacher sees the actual boost", () => {
-  const Arena = browserClass("arena", "Arena");
+  const Arena = browserClass("arena", "Arena", { Tomato: require("../public/tomato/engine") });
   const Projector = browserClass("projector", "Projector", { Arena });
   let updates = 0;
   const messages = [];
@@ -784,18 +784,54 @@ test("movement skips leaderboard work and the teacher sees the actual boost", ()
   });
   const p = { id: 0, lives: 3, online: true, x: 45, score: 0 };
   const old = { players: [p] };
-  for (const defense of [
-    null,
-    { powers: [1] },
-    { powers: [3] },
-    { powers: [5] },
-  ])
-    director.update({ players: [{ ...p, x: 75, boost: 9900 }], defense }, old);
+  let prior = old;
+  for (const [firePower, fireSpeed] of [[1,0], [1,1], [2,1], [3,1], [3,1], [0,1]]) {
+    const frame = { players: [{ ...p, x: 75, boost: 9900, firePower, fireSpeed }] };
+    director.update(frame, prior);
+    prior = frame;
+  }
   assert.equal(updates, 0);
   assert.deepEqual(
     messages.map((text) => text.split("activated ")[1]),
-    ["Triple tomatoes!", "Rapid fire!", "Triple tomatoes!", "Super tomatoes!"],
+    ["Power 1!", "Speed 1!", "Power 2!", "Power MAX!"],
   );
   director.update({ players: [{ ...p, score: 100 }] }, old);
   assert.equal(updates, 1);
+});
+
+test("a pilot can stack real crate answers alongside old tabs in a mixed room", (t) => {
+  const { decode } = require("../public/tomato/frames");
+  const { connect, pupils, advance, host } = classroom(t, 2, "tag", null, false);
+  const pilot = connect("Stacker", 2);
+  host.input({ type: "start" });
+  const id = pilot.last("room").you;
+  let frame;
+  for (const kind of ["power", "rapid", "power"]) {
+    advance(2);
+    const room = unpack(pupils[0].frames.at(-1));
+    const next = room.crates.find(c => !c.kind);
+    assert.ok(next);
+    // Move to the requested real crate without waiting for keyboard input.
+    const crate = (() => {
+      let snapshot;
+      for (const packet of pilot.frames) {
+        snapshot = decode(snapshot, packet instanceof ArrayBuffer ? packet : packet.slice().buffer);
+      }
+      return unpack(snapshot).crates.find(c => c.kind === kind);
+    })();
+    assert.ok(crate);
+    Object.assign(pilot.p, { x: crate.x, y: crate.y });
+    advance();
+    const quiz = pilot.last("quiz");
+    assert.equal(quiz.crate.kind, kind);
+    pilot.input({ type: "answer", id: quiz.id, choice: 0 });
+    advance();
+    frame = unpack(pilot.frames.at(-1));
+    assert.equal(frame.players[id].quiz, false);
+    assert.equal(unpack(pupils[0].frames.at(-1)).players.length, 3);
+  }
+  assert.equal(frame.players[id].firePower, 2);
+  assert.equal(frame.players[id].fireSpeed, 1);
+  assert.equal(frame.players[id].powerMs, 9950);
+  assert.ok(frame.players[id].speedMs < 9950);
 });

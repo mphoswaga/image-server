@@ -40,7 +40,8 @@ const { chromium } = require("playwright"),
       loop = setInterval(() => {
         for (const p of local.players) {
           p.shield = local.time + 2000;
-          p.boost = local.time + 5000;
+          p.fireSpeed = p.firePower = 3;
+          p.speedUntil = p.powerUntil = local.time + 5000;
           const angle = local.time * 0.001 + p.id;
           local.steer(p, {
             x: Math.cos(angle),

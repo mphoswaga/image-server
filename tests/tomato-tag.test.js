@@ -82,8 +82,8 @@ test("a crate pickup records its original position only on the collecting quiz",
 test("quiz, timeout, pause, triple spread, cooldown and expiry", () => {
   const s = match(),
     p = s.players[0];
-  function pickup() {
-    s.crates = [{ x: p.x, y: p.y }];
+  function pickup(kind = "power") {
+    s.crates = [{ x: p.x, y: p.y, kind }];
     s.tick();
     return p.quiz.id;
   }
@@ -101,6 +101,9 @@ test("quiz, timeout, pause, triple spread, cooldown and expiry", () => {
   assert.equal(s.answer(p, next, 0), true);
   assert.equal(s.answer(p, next, 0), undefined);
   assert.equal(p.correct, 1);
+  assert.equal(p.firePower, 1);
+  assert.equal(s.answer(p, pickup(), 0), true);
+  for (let i = 0; i < 3; i++) assert.equal(s.answer(p, pickup("rapid"), 0), true);
   s.steer(p, { x: 0, y: 0, fire: true, angle: 0 });
   advance(s, 6);
   assert.equal(s.shots.length, 6);

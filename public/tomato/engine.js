@@ -15,18 +15,59 @@
     p.x = clamp(p.x + x * k, 45, w - 45);
     p.y = clamp(p.y + y * k, 45, h - 45);
   }
-  function volley(p, angle, boost, power = 3) {
-    return (boost && power >= 3 ? [-0.23, 0, 0.23] : [0]).map((delta) => {
+  const weaponMs = 10000, maxLevel = 3;
+  // These intervals are whole server ticks. Prediction and simulation use the
+  // same firing pattern and fit the four IDs reserved by each input sequence.
+  const cooldown = (level = 0) => [reloadMs, 300, 250, 200][level];
+  const patterns = [
+    [[0, 0]],
+    [[0, -13], [0, 13]],
+    [[0, 0, true], [-0.23, 0], [0.23, 0]],
+    [[0, -19, true], [0, 19, true], [-0.23, -14], [0.23, 14]],
+  ];
+  function volley(p, angle, level = 0) {
+    return patterns[level].map(([delta, offset, superShot = false]) => {
       const dx = Math.cos(angle + delta),
         dy = Math.sin(angle + delta);
       return {
-        x: p.x + dx * 42,
-        y: p.y + dy * 42,
+        x: p.x + dx * 42 - dy * offset,
+        y: p.y + dy * 42 + dx * offset,
         vx: dx * shotSpeed,
         vy: dy * shotSpeed,
         owner: p.id,
+        super: superShot,
       };
     });
+  }
+  // Crates always upgrade their own weapon. Non-crate questions keep the
+  // Defenders streak milestones, without replacing a stronger active weapon.
+  function rewardFor(defense, chain) {
+    if (!defense) return "power";
+    return chain >= 4 ? "super" : chain >= 2 ? "triple" : "rapid";
+  }
+  function nextLevel(p, kind) {
+    const previous = kind === "rapid" ? p?.fireSpeed : p?.firePower;
+    const floor = kind === "super" ? 3 : kind === "triple" ? 2 : 1;
+    return Math.min(maxLevel, Math.max(floor, (previous || 0) + 1));
+  }
+  function upgrade(p, kind, time) {
+    const level = nextLevel(p, kind);
+    if (kind === "rapid") {
+      p.fireSpeed = level;
+      p.speedUntil = time + weaponMs;
+    } else {
+      p.firePower = level;
+      p.powerUntil = time + weaponMs;
+    }
+  }
+  function tickWeapons(p, time) {
+    // Give children the full time to read. A quiz disables firing and movement.
+    if (p.quiz) {
+      if (p.firePower) p.powerUntil += stepMs;
+      if (p.fireSpeed) p.speedUntil += stepMs;
+    }
+    if (p.powerUntil <= time) p.firePower = 0;
+    if (p.speedUntil <= time) p.fireSpeed = 0;
   }
   // Index hit circles in every 256px cell they touch. Shots only visit a
   // single cell. Preserve roster order for ties and recheck quiz state on
@@ -110,7 +151,11 @@
           damage: 0,
           tags: 0,
           shield: 0,
-          boost: 0,
+          get boost() { return Math.max(this.powerUntil, this.speedUntil); },
+          firePower: 0,
+          fireSpeed: 0,
+          powerUntil: 0,
+          speedUntil: 0,
           cool: 0,
           asked: 0,
           correct: 0,
@@ -150,7 +195,7 @@
             input: null,
           });
         });
-        for (const p of this.players.slice(0, 5)) this.nearbyCrate(p);
+        this.seedCrates(this.players.slice(0, 5));
         this.phase = "play";
         return;
       }
@@ -166,7 +211,7 @@
           input: null,
         });
       });
-      for (const p of this.players) this.nearbyCrate(p);
+      this.seedCrates(this.players);
       this.phase = "play";
     }
     expand(n) {
@@ -180,10 +225,19 @@
       this.w = Math.max(this.w, cols * 950);
       this.h = Math.max(this.h, Math.max(2, Math.ceil(n / cols)) * 800);
     }
+    crateKind() {
+      return ["power", "shield", "rapid", this.lives ? "repair" : "shield",
+        "power", "rapid"][this.crates.length % 6];
+    }
+    seedCrates(pilots) {
+      for (const p of pilots) this.nearbyCrate(p);
+      // Even a two-pilot squad gets two of each weapon to chase.
+      while (this.crates.length < 6)
+        this.crates.push({ kind: this.crateKind(), ...this.spot() });
+    }
     nearbyCrate(p) {
-      const slot = this.crates.length % 4;
       this.crates.push({
-        kind: slot === 1 ? "shield" : slot === 3 && this.lives ? "repair" : undefined,
+        kind: this.crateKind(),
         x: p.x + (p.x + 215 < this.w - 60 ? 215 : -215),
         y: p.y,
       });
@@ -264,7 +318,7 @@
         if (kind === "repair" && p.lives > 0 && p.lives < this.lives) p.lives++;
         else if (kind === "shield" || kind === "repair")
           p.powerShield = p.shield = this.time + 10000;
-        else p.boost = this.time + 10000;
+        else upgrade(p, kind || rewardFor(this.defense, p.chain), this.time);
         p.correct++;
       }
       this.finishQuiz(p, ok);
@@ -307,6 +361,7 @@
         this.phase = "ended";
         return;
       }
+      for (const p of this.players) tickWeapons(p, this.time);
       if (this.defense?.advance(this)) return;
       for (const p of this.players) {
         if (p.online) {
@@ -328,15 +383,13 @@
         const shot = p.pending || (input?.fire ? input : null);
         if (shot && shot.until >= this.time && p.cool <= this.time) {
           p.pending = null;
-          const boost = p.boost > this.time;
-          p.cool = this.time + reloadMs / (boost ? 2 : 1);
-          const power = this.defense ? p.chain : 3;
-          p.thrown += boost && power >= 3 ? 3 : 1;
+          p.cool = this.time + cooldown(p.fireSpeed);
+          const shots = volley(p, shot.angle, p.firePower);
+          p.thrown += shots.length;
           let id = shot.seq * 4;
-          for (const b of volley(p, shot.angle, boost, power))
+          for (const b of shots)
             this.shots.push({
               ...b,
-              super: boost && power >= 5,
               id: shot.seq ? id++ : ++this.serial,
               expires: this.time + 1500,
             });
@@ -346,18 +399,17 @@
           continue;
         }
         for (const c of this.crates) {
-            if (c.kind ? (p.powerShield > this.time && (c.kind !== "repair" || p.lives === this.lives)) : this.time < p.boost) continue;
-            if (c.ready > this.time || distanceSquared(p, c) > 86 ** 2)
-              continue;
-            this.ask(p);
-            // Keep the pickup point before the same crate moves to its next spawn.
-            p.quiz.crate = { x: c.x, y: c.y };
-            if (c.kind) p.quiz.crate.kind = c.kind;
-            // Rotate even in arenas with just two crates.
-            c.kind = c.kind === "shield" && this.lives ? "repair" : c.kind ? undefined : "shield";
-            Object.assign(c, this.spot(), { ready: this.time + 4000 });
-            break;
-          }
+          if (c.ready > this.time || distanceSquared(p, c) > 86 ** 2) continue;
+          const support = c.kind === "shield" || c.kind === "repair";
+          if (support && p.powerShield > this.time &&
+              (c.kind === "shield" || p.lives === this.lives)) continue;
+          this.ask(p);
+          p.quiz.crate = { x: c.x, y: c.y };
+          if (c.kind) p.quiz.crate.kind = c.kind;
+          // Keep each weapon available. A pilot can pursue the same icon again.
+          Object.assign(c, this.spot(), { ready: this.time + (support ? 4000 : 2000) });
+          break;
+        }
       }
       const cells = !this.defense && this.players.length >= 12 && this.shots.length >= 24
         ? targetsByCell(this.players, this.time) : null;
@@ -409,7 +461,7 @@
         this.phase = "ended";
     }
   }
-  const api = { Match, move, volley, stepMs, speed, maxPilots, reloadMs };
+  const api = { Match, move, volley, stepMs, speed, maxPilots, reloadMs, cooldown, rewardFor, nextLevel, weaponMs, maxLevel };
   if (typeof module === "object") module.exports = api;
   else root.Tomato = api;
 })(globalThis);
