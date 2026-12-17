@@ -22,7 +22,7 @@ function hasNativeVisual(s) {
   );
 }
 function wantsPicture(s, preset) {
-  if (s.pictureMode === "hide") return false;
+  if (s._taskText || s.pictureMode === "hide") return false;
   if (s.pictureMode === "show") return !s.table?.rows?.length;
   if (!isPrimary(preset)) return true;
   if (hasNativeVisual(s)) return false;
@@ -71,6 +71,7 @@ function renderPrimarySlide({
   fitTitleSize,
   fitBulletSize,
   bulletsHeightIn,
+  taskTextPlan,
   theme,
 }) {
   if (s.type === "video" || s.shortcuts?.length) return false;
@@ -220,6 +221,16 @@ function renderPrimarySlide({
       ? String(s.title || "Learning objectives").toUpperCase()
       : s.title,
   );
+  if (s._taskText) {
+    const plan = taskTextPlan(s);
+    for (const row of plan.rows) {
+      text(row.value, row.x, row.y, row.w, row.h, row.size, {
+        fontSize: row.size, bold: row.bold, valign: "top", fit: undefined,
+      }, ++beat);
+    }
+    answerPanel();
+    return true;
+  }
   if (s.table?.rows?.length) {
     const t = s.table,
       focus = normalizeFocus(t.focus, t),

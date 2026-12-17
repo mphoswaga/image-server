@@ -3430,6 +3430,15 @@
           <button id="restartBtn" class="btn ghost">Start over</button>
         </div>
       </div>
+      <section id="slideOverflowReview" class="card wide" style="display:none;margin:12px 0;border-color:#c9a875" aria-labelledby="slideOverflowTitle">
+        <h2 id="slideOverflowTitle" class="card-title">Review additional slides</h2>
+        <p id="slideOverflowMessage" role="status"></p>
+        <p class="hint">The continuation cards are editable below. Accept the new slide count when you are happy with it. The additional cards do not require extra generation credits.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn accent" id="acceptSlideOverflow">Accept slide count</button>
+          <button type="button" class="btn ghost" id="reviewSlideOverflow">Review cards first</button>
+        </div>
+      </section>
       <div id="sequenceSlidesFlow" class="sequence-flow" aria-live="polite">
         <div class="sequence-flow-head"><div><div id="sequenceSlidesTitle" class="sequence-flow-title"></div><p id="sequenceSlidesNote" class="sequence-flow-note"></p></div></div>
         <div id="sequenceSlidesTabs" class="sequence-tabs"></div>
@@ -6035,8 +6044,60 @@
       return `<div class="slide" data-design="${primary?'primary':'classic'}" data-index="${i}" data-slide-type="${esc(s.type||'')}" data-assessment-phase-type="${esc(s.assessmentPhaseType||'')}" data-assessment-protected="${assessmentProtected?'true':'false'}">${thumb}<div class="body">${body}</div></div>`;
     }
     const BAND={ early:'Early grades · big colourful text', middle:'Middle grades · balanced', senior:'Senior grades · detailed' };
+    // Approval belongs to a deck and its actual count, including title and
+    // activity slides. Accepting a draft never starts another generation job.
+    const overflowApprovals=new Map();
+    function acceptedSlideCount(id){
+      try{return Math.max(overflowApprovals.get(id)||0,Number(sessionStorage.getItem('ls-slide-count-'+id))||0);}
+      catch{return overflowApprovals.get(id)||0;}
+    }
+    function approveSlideCount(id,count){
+      overflowApprovals.set(id,count);
+      try{sessionStorage.setItem('ls-slide-count-'+id,String(count));}catch{}
+    }
+    function overflowQuestion(o){
+      return `Some content needs more room. LessonScope prepared ${o.added} additional ${o.added===1?'slide':'slides'}, increasing the complete deck from ${o.original} to ${o.total} slides. Are you happy with ${o.total} slides?`;
+    }
+    function renderSlideOverflow(d){
+      const o=d?.slideOverflow,id=d?.deckId||currentDeckId;
+      const pending=!!o&&acceptedSlideCount(id)<o.total;
+      $('slideOverflowReview').style.display=pending?'':'none';
+      if(pending){
+        $('slideOverflowMessage').textContent=overflowQuestion(o);
+        $('acceptSlideOverflow').textContent='Accept '+o.total+' slides';
+      }
+    }
+    $('acceptSlideOverflow').onclick=()=>{
+      const d=lastDeckPreview,o=d?.slideOverflow;if(!o)return;
+      approveSlideCount(d.deckId||currentDeckId,o.total);
+      renderSlideOverflow(d);
+      toast('Accepted '+o.total+' slides.','ok');
+    };
+    $('reviewSlideOverflow').onclick=()=>{
+      const card=deckEl.querySelector('.slide');(card||deckEl).scrollIntoView({behavior:'smooth',block:'start'});
+    };
+    async function exportWithSlideReview(url){
+      const id=currentDeckId,edits=collectEdits(),initial=lastDeckPreview?.slideOverflow;
+      if(initial&&acceptedSlideCount(id)<initial.total){
+        if(!confirm(overflowQuestion(initial)))return null;
+        approveSlideCount(id,initial.total);renderSlideOverflow(lastDeckPreview);
+      }
+      const send=()=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits,approvedSlideCount:acceptedSlideCount(id)})});
+      let response=await send();
+      if(response.status===409){
+        const data=await response.clone().json().catch(()=>({}));
+        const o=data.slideOverflow;
+        if(o){
+          if(!confirm(overflowQuestion(o)))return null;
+          approveSlideCount(id,o.total);
+          response=await send();
+        }
+      }
+      return response;
+    }
     function renderDeck(d,{preserveResources=false}={}){
       lastDeckPreview=d;
+      renderSlideOverflow(d);
       syncDeckDesign(d);
       const purpose=d.lessonPurpose||(ctx&&ctx.lessonPurpose)||'lesson';
       if(sequenceMode()&&sequenceDecks.length){
@@ -6147,9 +6208,9 @@
       return e; }); }
     $('downloadBtn').addEventListener('click', async ()=>{
       if(!currentDeckId) return; const dl=$('downloadBtn'); dl.disabled=true; const orig=dl.innerHTML; dl.innerHTML='<span class="spinner"></span>Preparing…';
-      try{ const r=await fetch(`/api/download/${currentDeckId}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits:collectEdits()})}); if(!r.ok){const d=await r.json().catch(()=>({error:'Download failed'}));throw new Error(d.error);}
+      try{ const r=await exportWithSlideReview(`/api/download/${currentDeckId}`);if(!r)return; if(!r.ok){const d=await r.json().catch(()=>({error:'Download failed'}));throw new Error(d.error);}
         const blob=await r.blob(), url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=$('deckTitle').textContent+'.pptx'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      }catch(err){ toast(err.message); } dl.disabled=false; dl.innerHTML=orig;
+      }catch(err){ toast(err.message); }finally{dl.disabled=false; dl.innerHTML=orig;}
     });
     async function exportToGoogle(target){
       if(!currentDeckId) return;
@@ -6159,7 +6220,8 @@
       try{
         $('driveExportStatus').style.display='none';
         const endpoint=isSlides?'/api/google-slides/export/':'/api/google-drive/export/';
-        const r=await fetch(`${endpoint}${currentDeckId}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits:collectEdits()})});
+        const r=await exportWithSlideReview(`${endpoint}${currentDeckId}`);
+        if(!r){btn.disabled=false;btn.innerHTML=orig;return;}
         const d=await r.json().catch(()=>({error:isSlides?'Google Slides export failed':'Google Drive export failed'}));
         if(r.status===409 && d.needsConnection && d.connectUrl){
           toast('Connect Google Drive once, then export again.','ok');

@@ -63,3 +63,68 @@ test('export gate also protects ordinary task slides without alignment metadata'
 test('question and all problem data stay together in a full-width task slide',()=>{
  const {paginateSlides}=require('../generate'),{gradeProfile}=require('../grade');const s={...materializeTask(fixture()),type:'content'};s.bullets=[s.learnerTask.question,'Get bread','Spread jam','Eat','Get bread','Spread jam'];const pages=paginateSlides([s],gradeProfile('Grade 3').theme,null);assert.equal(pages.length,1);assert.equal(pages[0]._layout,'task');assert.deepEqual(pages[0].bullets,s.bullets);
 });
+
+const longActivity = () => materializeTask({
+  type: 'content', title: 'Group the examples',
+  learnerTask: {
+    required: true,
+    question: 'Read each example and decide whether it describes hardware, software or an input device.',
+    stimulus: [
+      'The keyboard sends letters and numbers to the computer when you type a message.',
+      'A photo app lets you look at, organise and change images on your tablet.',
+      'A mouse sends the computer information about the position of its pointer and your clicks.',
+      'A monitor shows a picture of your work, which you can see when the computer runs a program.',
+      'A drawing program uses instructions to change the colour and shape of marks on the screen.',
+    ],
+    answer: 'Private marking guidance for the teacher.',
+  },
+});
+
+test('valid long exercises export readable continuation cards with the question repeated', async()=>{
+  const {paginateSlides}=require('../generate'),{gradeProfile}=require('../grade'),{getPreset}=require('../slide-presets');
+  const {validateAlignedExport}=require('../lesson-deck-export'),{DOMParser}=require('@xmldom/xmldom');
+  const s=longActivity(),original=structuredClone(s);
+  assert.deepEqual(taskIssues(s),[]);
+  for(const presetId of ['primary-discovery','sage-split']){
+    const deck={grade:'Grade 2',presetId,slides:[s],images:[null]};
+    const theme=gradeProfile(deck.grade).theme,preset=getPreset(presetId);
+    const pages=paginateSlides(deck.slides,theme,preset);
+    assert.ok(pages.length>1);
+    assert.match(pages[1].title,/continued 2\//);
+    assert.deepEqual(pages.flatMap(p=>p.bullets.slice(1)),s.bullets.slice(1));
+    assert.ok(pages.every(p=>p.bullets[0]===s.bullets[0]));
+    assert.deepEqual(paginateSlides(pages,theme,preset).map(p=>p.title),pages.map(p=>p.title));
+    const buffer=await rebuildDeck(deck).write({outputType:'nodebuffer'});
+    validateAlignedExport(buffer,deck);
+    const zip=new Zip(buffer);
+    for(const [i,page] of pages.entries()){
+      const doc=new DOMParser().parseFromString(zip.file('ppt/slides/slide'+(i+1)+'.xml').asText(),'text/xml');
+      const shapes=Array.from(doc.getElementsByTagName('p:sp'));
+      for(const line of page.bullets){
+        const shape=shapes.find(sp=>Array.from(sp.getElementsByTagName('a:t')).map(n=>n.textContent).join('')===line);
+        assert.ok(shape,'Each problem line remains editable slide text');
+        assert.ok(Number(shape.getElementsByTagName('a:rPr')[0].getAttribute('sz'))>=1800);
+        const offset=shape.getElementsByTagName('a:off')[0], extent=shape.getElementsByTagName('a:ext')[0];
+        assert.ok(Number(offset.getAttribute('y'))+Number(extent.getAttribute('cy'))<=5.081*914400);
+      }
+      assert.doesNotMatch(zip.file('ppt/slides/slide'+(i+1)+'.xml').asText(),/Private marking guidance/);
+    }
+  }
+  assert.deepEqual(s,original);
+});
+
+test('an oversized edited paragraph retains its complete wording, with answers only at the end',async()=>{
+  const {paginateSlides}=require('../generate'),{gradeProfile}=require('../grade'),{getPreset}=require('../slide-presets');
+  const s=longActivity(),long=Array.from({length:250},(_,i)=>'item'+i+' information').join(' ');
+  s.bullets=[s.bullets[0],long];
+  s.reveal=['Review your classification.'];
+  const theme=gradeProfile('Grade 2').theme,preset=getPreset('primary-discovery');
+  const pages=paginateSlides([s],theme,preset);
+  assert.ok(pages.length>2);
+  assert.equal(pages.flatMap(p=>p.bullets).join(' ').replace(/\s+/g,' '),s.bullets.join(' '));
+  assert.ok(pages.slice(0,-1).every(p=>p.reveal.length===0));
+  assert.deepEqual(pages.at(-1).reveal,s.reveal);
+  const deck={grade:'Grade 2',presetId:preset.id,slides:[s],images:[null]};
+  const buffer=await rebuildDeck(deck).write({outputType:'nodebuffer'});
+  require('../lesson-deck-export').validateAlignedExport(buffer,deck);
+});

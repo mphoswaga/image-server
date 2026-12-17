@@ -187,3 +187,32 @@ test("a longer outage shows a useful message and the next click reconnects to th
   expect(keys).toHaveLength(4);
   expect(new Set(keys).size).toBe(1);
 });
+
+test("teacher reviews continuation cards and accepts the actual total without generating again", async ({page})=>{
+  await planPage(page);
+  const expanded={...result,deckId:"expanded-deck",slideCount:3,slideOverflow:{original:2,added:1,total:3},
+    slides:[...result.slides,{type:"content",title:"Classify the items (1/2)",bullets:["Which is hardware?","Keyboard"],image:null},
+      {type:"content",title:"Classify the items (continued 2/2)",bullets:["Which is hardware?","Paint application"],image:null}]};
+  let generations=0,exports=0;
+  await page.route("**/api/generate",r=>{generations++;return r.fulfill({json:expanded});});
+  await page.route("**/api/download/expanded-deck",r=>{
+    exports++;
+    expect(r.request().postDataJSON().approvedSlideCount).toBe(3);
+    return r.fulfill({contentType:"application/vnd.openxmlformats-officedocument.presentationml.presentation",body:"test download"});
+  });
+  await page.locator("#acceptBtn").click();
+  await expect(page.locator("#slideOverflowReview")).toBeVisible();
+  await expect(page.locator("#slideOverflowMessage")).toContainText("from 2 to 3 slides");
+  await expect(page.locator("#deck").locator(".slide")).toHaveCount(3);
+  await page.locator("#reviewSlideOverflow").click();
+  await expect(page.locator("#slideOverflowReview")).toBeVisible();
+  page.once("dialog",dialog=>dialog.dismiss());
+  await page.locator("#downloadBtn").click();
+  await expect(page.locator("#downloadBtn")).toBeEnabled();
+  expect(exports).toBe(0);
+  await page.locator("#acceptSlideOverflow").click();
+  await expect(page.locator("#slideOverflowReview")).toBeHidden();
+  await page.locator("#downloadBtn").click();
+  await expect.poll(()=>exports).toBe(1);
+  expect(generations).toBe(1);
+});

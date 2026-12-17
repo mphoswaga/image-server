@@ -1346,6 +1346,7 @@ function deckPreviewPayload(id, deck) {
     filename: deckFilename(deck),
     band: deck.band || null,
     slideCount: deck.slides.length,
+    slideOverflow: require('./slide-overflow').summary(deck.slides),
     teachingModelId: deck.teachingModelId || null,
     lessonPurpose: deck.lessonPurpose || 'lesson',
     context: deckContextPayload(deck),
@@ -2237,7 +2238,7 @@ app.post('/api/import/lesson-plan', requireAuth, upload.single('file'), requireU
     await capture(req, reservation, 'lessonscope.import_plan_to_slides', id);
     const filename = `${subject}-${topic}.pptx`.replace(/[^a-z0-9.\-]/gi, '_');
     res.json({
-      deckId: id, filename, presetId: presetId || 'ocean-classic', band: built.band, slideCount: built.slides.length, teachingModelId, sourceText: groundedPlanText,
+      deckId: id, filename, presetId: presetId || 'ocean-classic', band: built.band, slideCount: built.slides.length, slideOverflow: require('./slide-overflow').summary(built.slides), teachingModelId, sourceText: groundedPlanText,
       slides: built.slides.map((s, i) => previewEntry(s, built.images[i], presetId)),
     });
   } catch (err) {
@@ -5245,7 +5246,7 @@ async function generateDeckRequest(req, res) {
 
     const filename = `${subject}-${topic}.pptx`.replace(/[^a-z0-9.\-]/gi, '_');
     res.json({
-      deckId: id, filename, presetId: presetId || 'ocean-classic', band: built.band, slideCount: built.slides.length, teachingModelId, lessonPurpose, lessonSequence,
+      deckId: id, filename, presetId: presetId || 'ocean-classic', band: built.band, slideCount: built.slides.length, slideOverflow: require('./slide-overflow').summary(built.slides), teachingModelId, lessonPurpose, lessonSequence,
       weekPlanner: weekPlannerResult,
       slides: built.slides.map((s, i) => previewEntry(s, built.images[i], presetId)),
     });
@@ -5622,9 +5623,18 @@ function applyDeckEdits(deck, edits) {
   }
 }
 
-async function deckPptxBuffer(deck, edits) {
-  const candidate = deck.slides.some(s=>s.alignment || s.lessonReview) ? cloneWorkspaceValue(deck) : deck;
+async function deckPptxBuffer(deck, edits, review = null) {
+  const candidate = cloneWorkspaceValue(deck);
   applyDeckEdits(candidate, edits);
+  if (review) {
+    const pages = require('./generate').paginateSlides(candidate.slides, require('./grade').gradeProfile(candidate.grade).theme, require('./slide-presets').getPreset(candidate.presetId));
+    const needed = require('./slide-overflow').reviewForExport(deck.slides, pages, review.approvedSlideCount);
+    if (needed) {
+      const err = new Error('Review and accept the extra slides before exporting.');
+      err.slideOverflow = needed;
+      throw err;
+    }
+  }
   const pptx = rebuildDeck({ slides: candidate.slides, images: candidate.images, grade: candidate.grade, presetId: candidate.presetId || null });
   const buffer = safeAnimate(await pptx.write({ outputType: 'nodebuffer' }), candidate.band);
   require('./lesson-deck-export').validateAlignedExport(buffer, candidate);
@@ -5641,12 +5651,13 @@ app.post('/api/download/:id', requireAuth, async (req, res) => {
   const deck = decks.get(req.params.id);
   if (!deck) return res.status(404).json({ error: 'Deck not found or expired — generate it again.' });
   try {
-    const buffer = await deckPptxBuffer(deck, req.body.edits);
+    const buffer = await deckPptxBuffer(deck, req.body.edits, {approvedSlideCount:req.body.approvedSlideCount});
     const filename = deckFilename(deck);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buffer);
   } catch (err) {
+    if (err.slideOverflow) return res.status(409).json({error:err.message,slideOverflow:err.slideOverflow});
     console.error('Download/rebuild failed:', err.message);
     res.status(400).json({ error: err.message });
   }
@@ -5860,7 +5871,7 @@ async function exportDeckToGoogle(req, res, { convertToSlides = false } = {}) {
   }
   try {
     const filename = deckFilename(deck);
-    const buffer = await deckPptxBuffer(deck, req.body.edits);
+    const buffer = await deckPptxBuffer(deck, req.body.edits, {approvedSlideCount:req.body.approvedSlideCount});
     const file = await googleDrive.uploadPptx(req.userId, { filename, buffer, convertToSlides });
     audit.log(convertToSlides ? 'google_slides.export' : 'google_drive.export', { userId: req.userId, deckId: req.params.id, fileId: file.id, filename, ip: req.ip });
     res.json({
@@ -5875,6 +5886,7 @@ async function exportDeckToGoogle(req, res, { convertToSlides = false } = {}) {
       },
     });
   } catch (err) {
+    if (err.slideOverflow) return res.status(409).json({error:err.message,slideOverflow:err.slideOverflow});
     observability.recordFailure('export', { requestId: req.requestId, operation: convertToSlides ? 'google_slides' : 'google_drive', error: err.message });
     res.status(400).json({ error: err.message });
   }

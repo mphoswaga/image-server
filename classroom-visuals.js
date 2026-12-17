@@ -72,7 +72,7 @@ function questionWithoutRepeatedSequence(question, stimuli) {
   return result;
 }
 function displayVisual(s) {
-  if (s.assessmentProtected || s.assessmentPhaseType) return null;
+  if (s.assessmentProtected || s.assessmentPhaseType || s._taskText) return null;
   const bullets = clean(s.bullets);
   if (s.learnerTask?.required) {
     const stimuli = bullets.slice(1);

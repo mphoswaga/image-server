@@ -458,7 +458,7 @@ function paginateSlides(slides, t, preset) {
       const {youtube,...base}=slide;
       const explanation={...base,visual:{type:'none',items:[]},reveal:[],_layout:'primary-text'};
       out.push(...paginateSlides([explanation],t,preset).map(page=>({...page,_sourceIndex:sourceIndex})));
-      out.push({...base,title:base.title+' — diagram',bullets:[],example:'',_layout:'primary-diagram',_sourceIndex:sourceIndex});
+      out.push({...base,title:base.title+' — diagram',bullets:[],example:'',_layout:'primary-diagram',_overflowContinuation:true,_sourceIndex:sourceIndex});
       if(youtube)out.push({type:'video',title:youtube.title||'Lesson video',bullets:[],youtube,modelStage:slide.modelStage,modelStageLabel:slide.modelStageLabel,_sourceIndex:sourceIndex});
       return;
     }
@@ -473,11 +473,11 @@ function paginateSlides(slides, t, preset) {
     }
     if(slide.modelStage==='success_criteria'){
       const chunks=chunkBulletsForSlide(slide,{...t,playful:false,bulletSize:26,paraSpaceAfter:8},primary?'primary-task':'task');
-      chunks.forEach((bullets,i)=>out.push({...slide,bullets,title:slide.title+(i?' (continued)':''),_layout:'task',_sourceIndex:sourceIndex}));return;
+      chunks.forEach((bullets,i)=>out.push({...slide,bullets,title:slide.title+(i?' (continued)':''),_layout:'task',_overflowContinuation:!!slide._overflowContinuation||i>0,_sourceIndex:sourceIndex}));return;
     }
     if(slide.learnerTask?.required){
-      if(chunkBulletsForSlide(slide,{...t,playful:false,bulletSize:26,paraSpaceAfter:8},primary?'primary-task':'task').length>1)throw new Error('An activity question and its problem data need too much space. Shorten this task before exporting; it will not be split across slides.');
-      out.push({...slide,_layout:'task',_sourceIndex:sourceIndex});return;
+      out.push(...paginateTextTask(slide).map(page=>({...page,_sourceIndex:sourceIndex})));
+      return;
     }
     if (slide.type === 'video') {
       out.push({ ...slide, _layout: layoutForSlide(slide, position, rhythm), _sourceIndex: sourceIndex });
@@ -524,6 +524,7 @@ function paginateSlides(slides, t, preset) {
         layoutHint: continued || chunks.length > 1 ? 'TEXT_HEAVY' : slide.layoutHint,
         // Continuations keep their parent's layout: they were split to fit it.
         _layout: layout,
+        _overflowContinuation: !!slide._overflowContinuation || continued,
         _sourceIndex: sourceIndex,
       });
     });
@@ -631,6 +632,98 @@ function fitBulletSize(bullets, t, widthIn, heightIn, baseSize, leadEm) {
   return floor;
 }
 
+// Text activities share one measured full-width layout in both themes.
+// Budget the real height of each editable text box, including hard line
+// breaks, and reserve space for explicit answers before laying out the task.
+const TASK_TOP = 1.6, TASK_BOTTOM = 5.08, TASK_WIDTH = 9;
+const TASK_MIN = 18, TASK_GAP = .06;
+function taskTextPlan(slide) {
+  const bullets = (slide.bullets || []).filter(b => textLength(b));
+  const answers = require('./classroom-visuals').revealText(slide);
+  const answerHeight = answers.length > 1 ? 1.05 : .68;
+  const bottom = TASK_BOTTOM - (answers.length ? answerHeight + .15 : 0);
+  for (let size = 26; size >= TASK_MIN; size--) {
+    let y = TASK_TOP;
+    const rows = bullets.map((value,i) => {
+      const lines = String(value).split(/\r?\n/).reduce((n,line) =>
+        n + wrappedLineCount(line,TASK_WIDTH - INSET_X,size,0),0);
+      const h = lines * size * TITLE_LINE_EM / 72 + .08;
+      const row = {value,x:.5,y,w:TASK_WIDTH,h,size,bold:i===0};
+      y += h + TASK_GAP;
+      return row;
+    });
+    if (y - TASK_GAP <= bottom + 1e-8) return {rows,answers,answerHeight};
+  }
+  return null;
+}
+
+function paginateTextTask(slide) {
+  const base = {...slide,_layout:'task',_taskText:true,pictureMode:'hide'};
+  if (taskTextPlan(base)) return [base];
+  // Use larger full-width text rather than discarding problem data or making
+  // pupils read tiny text. Preserve each supplied item as a whole if possible.
+  const lines = (slide.bullets || []).filter(b => textLength(b)).map(String);
+  const question = lines[0] || '';
+  const answers = require('./classroom-visuals').revealText(base);
+  const fits = (bullets,reveal=[]) => !!taskTextPlan({...base,bullets,reveal});
+  const groups = [];
+  let current = [];
+  const append = line => {
+    if (current.length && !fits([...current,line])) {
+      groups.push(current); current=[];
+    }
+    if (fits([line])) {current.push(line);return;}
+    // An individual teacher-edited paragraph can exceed a whole page.
+    // Partition at whitespace, falling back to characters for a long token.
+    let rest=line;
+    while(rest.length) {
+      let lo=1,hi=rest.length;
+      while(lo<hi) {
+        const mid=Math.ceil((lo+hi)/2);
+        if(fits([rest.slice(0,mid)])) lo=mid; else hi=mid-1;
+      }
+      let end=lo;
+      if (end<rest.length) {
+        const boundary=rest.slice(0,end).search(/\s+\S*$/);
+        if(boundary>0) end=boundary;
+        // Never split a UTF-16 surrogate pair.
+        if(/[\uD800-\uDBFF]/.test(rest[end-1]) && end>1) end--;
+      }
+      const part=rest.slice(0,end);
+      if(current.length) groups.push(current);
+      current=[part];
+      rest=rest.slice(end);
+    }
+  };
+  // Keep the whole question with every group of stimuli when possible.
+  const repeatQuestion=lines.length>1 && question && lines.slice(1).every(line=>fits([question,line]));
+  if(repeatQuestion) {
+    current=[question];
+    for(const line of lines.slice(1)) {
+      if(!fits([...current,line])) {groups.push(current);current=[question];}
+      current.push(line);
+    }
+  } else {
+    lines.forEach(append);
+  }
+  if(current.length) groups.push(current);
+  // When the problem fits without its answer, keep it together. If answers
+  // cannot fit alongside the final group, reveal them on a separate page.
+  if(answers.length && !fits(groups.at(-1)||[],answers)) {
+    groups.push([]);
+  }
+  return groups.map((bullets,i)=>({
+    ...base,
+    title: (slide.title || 'Activity') + (groups.length > 1
+      ? (i ? ' (continued ' : ' (')+(i+1)+'/'+groups.length+')' : ''),
+    bullets,
+    _overflowContinuation:!!base._overflowContinuation||i>0,
+    reveal:i===groups.length-1?answers:[],
+    speakerNotes:slide.speakerNotes,
+    ...(i>0?{youtube:null}:{}),
+  }));
+}
+
 // Marker widths for the slide types that build their own bullet runs.
 const LEAD_NUMBERED = 1.4; // "1.  "
 const LEAD_GLYPH = 1.1;    // ▶ / ✓ plus its hanging indent
@@ -722,7 +815,7 @@ function renderSlide(pptx, slideData, imgPath, t, idx = 0, state = { photoN: 0 }
   const slide = pptx.addSlide();
   slide.background = { color: thm.bg };
   const accent = t.accent;
-  if (primaryDesign.isPrimary(preset) && primaryDesign.renderPrimarySlide({pptx,slide,s:slideData,imgPath,preset,index:idx,fitTitleSize,fitBulletSize,bulletsHeightIn,theme:t})) return;
+  if (primaryDesign.isPrimary(preset) && primaryDesign.renderPrimarySlide({pptx,slide,s:slideData,imgPath,preset,index:idx,fitTitleSize,fitBulletSize,bulletsHeightIn,taskTextPlan,theme:t})) return;
   if (slideData.table?.rows?.length) {
     slide.addNotes(slideData.speakerNotes || '');
     const table = slideData.table;
@@ -751,6 +844,18 @@ function renderSlide(pptx, slideData, imgPath, t, idx = 0, state = { photoN: 0 }
     slide.addImage({ ...imgSource, ...rest });
   };
 
+  if (slideData._taskText) {
+    const plan=taskTextPlan(slideData);
+    addTitle(slide,slideData.type==='objectives'?String(slideData.title||'Learning objectives').toUpperCase():slideData.title,{x:.5,y:.35,w:9,h:.9,fontFace:thm.font,fontSize:t.titleSize,bold:true,color:thm.primary,...(plan.answers.length?{objectName:'ls-primary-design'}:{})});
+    plan.rows.forEach(({value,x,y,w,h,size,bold},i)=>slide.addText(value,{
+      x,y,w,h,fontSize:size,fontFace:thm.font,color:thm.text,bold,margin:0,valign:'top',objectName:'ls-reveal-'+(i+1)+'-task'
+    }));
+    plan.answers.forEach((answer,i)=>slide.addText(answer,{
+      x:.5,y:5.1-plan.answerHeight+i*plan.answerHeight/plan.answers.length,w:9,h:plan.answerHeight/plan.answers.length,
+      fontSize:18,fontFace:thm.font,bold:true,color:thm.primary,margin:0,fit:'shrink',objectName:'ls-reveal-'+(plan.rows.length+i+1)+'-answer'
+    }));
+    return;
+  }
   if(slideData.learnerTask?.required||slideData.modelStage==='success_criteria'){
     addTitle(slide,slideData.modelStage==='success_criteria'?slideData.title.toUpperCase():slideData.title,{x:0.5,y:0.3,w:9,h:0.85,fontFace:thm.font,fontSize:t.titleSize,bold:true,color:thm.primary});
     addBullets(slide,slideData.bullets,{...t,playful:false,bulletSize:26,paraSpaceAfter:8},thm,multicolor,{x:0.5,y:1.3,w:9,h:3.9,fontFace:thm.font,fontSize:26,valign:'top',paraSpaceAfter:8});
