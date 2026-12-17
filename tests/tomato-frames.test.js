@@ -115,3 +115,78 @@ test("collision cells overlap a boundary and keep the first eligible player in r
   assert.ok(second.quiz?.tagged);
   assert.equal(owner.score, 20);
 });
+
+test("motion updates survive mass expiry, angle rounding, skipped hits and new shots", () => {
+  for (const gap of [1, 2, 3]) {
+    const s = launch(2, "tag"), p = s.players[1];
+    // Every heading, both sides of the rounding boundary, both types of shot.
+    s.shots = Array.from({length: 1024}, (_, i) => {
+      const alien = i >= 512;
+      const angle = (i % 256 + (i & 256 ? 0.4999 : -0.4999)) * Math.PI / 128;
+      return {
+        owner: alien ? 255 : 1, id: i + 2000, super: !alien && i % 2 === 0,
+        x: 1200 + (i % 31) / 31, y: 740 + (i % 27) / 27,
+        vx: Math.cos(angle) * (alien ? 320 : 660),
+        vy: Math.sin(angle) * (alien ? 320 : 660),
+        expires: i < 90 ? gap * 50 : 1250,
+      };
+    });
+    const previous = pack(s, p);
+    s.time += 50 * gap;
+    s.shots = s.shots.filter((b,i) => b.expires > s.time && i % 19 && (i < 150 || i > 154));
+    for (const b of s.shots) {
+      b.x += 0.05 * gap * b.vx;
+      b.y += 0.05 * gap * b.vy;
+    }
+    s.shots[5].y += 25; // signed 2-byte fallback
+    s.shots[7].x += 500; // literal fallback
+    s.shots.splice(21, 0, {...s.shots[3], id: 1234, expires: s.time + 1500});
+    p.ack = 16383;
+    p.ackAt = s.time;
+    const frame = pack(s, p);
+    const packet = received(encode(previous, frame, true));
+    assert.equal(new DataView(packet).getUint16(0,true), 65534);
+    assert.ok(packet.byteLength < frame.byteLength / 6);
+    assert.deepEqual(decode(previous, packet), frame);
+    assert.equal(decode(null, packet), null);
+    assert.equal(decode(frame, packet), null);
+    for (const length of [2, 8, 12, 39, packet.byteLength - 5, packet.byteLength - 1])
+      assert.equal(decode(previous, packet.slice(0, length)), null);
+    assert.deepEqual(decode(previous, received(encode(previous, frame))), frame);
+  }
+});
+
+test("stacked classroom bursts reconstruct exactly for pilots, teacher and spectators", () => {
+  const s = launch(30, "defense");
+  s.crates = [];
+  const viewers = [null, s.players[0], s.players[1], s.players[20]];
+  const history = new Map();
+  let before = 0, after = 0;
+  for (let tick = 0; tick < 240; tick++) {
+    for (const p of s.players) {
+      p.fireSpeed = p.firePower = 3;
+      p.speedUntil = p.powerUntil = p.shield = s.time + 10000;
+      if ((tick + p.id) % 4 === 0)
+        s.steer(p, { x: 0, y: 0, fire: true, angle: p.id + tick * 0.017, seq: tick + 1 });
+    }
+    if (tick === 50) s.players[20].lives = 0;
+    if (tick === 80) s.ask(s.players[0]);
+    if (tick === 102) s.answer(s.players[0], s.players[0].quiz.id, 0);
+    if (tick === 114) s.join("late", "Late");
+    s.tick();
+    if (tick % 2 || tick === 132) continue;
+    const snapshot = prepare(s);
+    for (const p of viewers) {
+      const now = snapshot(p);
+      const last = tick % 40 ? history.get(p) : null;
+      const packet = received(encode(last, now, true));
+      const next = decode(last, packet);
+      assert.deepEqual(next, now);
+      assert.ok(packet.byteLength <= now.byteLength);
+      history.set(p, next);
+      after += packet.byteLength;
+      before += encode(last, now).byteLength;
+    }
+  }
+  assert.ok(after < before * 0.6, { before, after });
+});

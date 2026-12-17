@@ -283,15 +283,18 @@ const ImpactFX = (() => {
     const hits = new Map();
     const gap = f.time - old.time;
     if (!old.shots.length || !f.defense || gap <= 0 || gap > 300) return hits;
-    const live = new Set(f.shots.map((b) => b.owner * 65536 + b.id));
+    if (!old.defense.enemies.length) return hits;
+    const live = new Set();
+    for (const b of f.shots)
+      if (b.owner !== 255) live.add(b.owner * 65536 + b.id);
     const enemies = old.defense.enemies.map((e) => ({
       e,
       next: f.defense.enemies.find((n) => n.id === e.id) || e,
     }));
     for (const b of old.shots) {
       if (b.owner === 255 || live.has(b.owner * 65536 + b.id)) continue;
-      const vx = Math.cos(b.angle) * 0.66,
-        vy = Math.sin(b.angle) * 0.66;
+      const vx = (b.dx ?? Math.cos(b.angle)) * 0.66,
+        vy = (b.dy ?? Math.sin(b.angle)) * 0.66;
       trace: for (let step = 50; step <= gap && step < b.ttl; step += 50) {
         for (const { e, next } of enemies) {
           // Do not draw a line across the arena during a Phantom teleport.

@@ -37,11 +37,12 @@ class Arena {
   }
   showTimers(p, watch) {
     const bar = document.getElementById("power");
-    bar.hidden = watch || !(p.boost || p.powerShield);
+    const hide = watch || !(p.boost || p.powerShield);
+    if (bar.hidden !== hide) bar.hidden = hide;
     if (bar.hidden) return;
     const set = (id, ms, name, level) => {
       const chip = document.getElementById(id);
-      chip.hidden = !ms;
+      if (chip.hidden !== !ms) chip.hidden = !ms;
       if (!ms) return;
       const text = name + " " + Math.ceil(ms / 1000) + "s";
       const label = chip.lastElementChild;
@@ -205,6 +206,7 @@ class Arena {
     image.onload = () => {
       c.clearRect(0, 0, width, height);
       c.drawImage(image, 0, 0, width, height);
+      if (key === "tomato") this.prepareGold(tile);
       if (bossIndex == null) return finish(true);
       // Each boss needs five hulls. Yield between bosses so the browser
       // can paint progress and handle input on slower classroom computers.
@@ -220,6 +222,20 @@ class Arena {
       else bake();
     };
     image.src = Arena.art(src);
+  }
+  // Draw the gold rim just once. The whole sprite spins together, with the
+  // original 46px tomato, 25px radius and 3px rim in game coordinates.
+  prepareGold(tile) {
+    const gold = document.createElement("canvas");
+    gold.width = gold.height = 112;
+    const c = gold.getContext("2d");
+    c.strokeStyle = "#ffe34d";
+    c.lineWidth = 6;
+    c.beginPath();
+    c.arc(56, 56, 50, 0, Math.PI * 2);
+    c.stroke();
+    c.drawImage(tile, 10, 10, 92, 92);
+    this.assets.gold = gold;
   }
   loadFleet() {
     if (this.assets.fleet0) return;
@@ -439,9 +455,9 @@ class Arena {
       // Match each predicted tomato to its server ID. Do not draw a second
       // tomato or rewind the first one when a delayed confirmation arrives.
       if (this.ghosts.length) {
-        const owned = new Map(
-          f.shots.filter((b) => b.owner === me.id).map((b) => [b.id, b]),
-        );
+        const owned = new Map();
+        for (const shot of f.shots)
+          if (shot.owner === me.id) owned.set(shot.id, shot);
         this.ghosts = this.ghosts.filter((b) => {
           const seen = owned.get(b.id);
           if (seen) {
@@ -1050,14 +1066,18 @@ class Arena {
         );
     }
     // Retain IDs past visual expiry so a late snapshot cannot resurrect a throw.
-    if (this.ghosts.length)
-      this.ghosts = this.ghosts.filter((b) => t - b.at < 3000);
+    // Ghosts are appended in throw order. Avoid allocating a new array on
+    // every animation frame while holding fire.
+    let expired = 0;
+    while (expired < this.ghosts.length && t - this.ghosts[expired].at >= 3000) expired++;
+    if (expired) this.ghosts.splice(0, expired);
     const trails = !this.reduced && f.shots.length <= (focus ? 120 : 60);
+    const frameAge = Math.min(110, t - this.received);
     for (let i = 0; i < f.shots.length + this.ghosts.length; i++) {
       const b =
         i < f.shots.length ? f.shots[i] : this.ghosts[i - f.shots.length];
       if (b.local || (b.at != null && t - b.at >= 1500)) continue;
-      const age = b.at != null ? t - b.at : Math.min(110, t - this.received);
+      const age = b.at != null ? t - b.at : frameAge;
       const dx = (b.dx ??= Math.cos(b.angle)),
         dy = (b.dy ??= Math.sin(b.angle));
       const travel = age * (b.owner === 255 ? 0.32 : 0.66);
@@ -1088,14 +1108,12 @@ class Arena {
         c.lineTo(x - 24 * dx, y - 24 * dy);
         c.stroke();
       }
-      if (b.super) arc(x, y, 25, "#ffe34d");
-      img(
-        "tomato",
-        x,
-        y,
-        b.super ? 46 : 26,
-        rich && trails ? b.angle + t * 0.007 : 0,
-      );
+      const spin = rich && trails ? b.angle + t * 0.007 : 0;
+      if (b.super && this.assets.gold) img("gold", x, y, 56, spin);
+      else {
+        if (b.super) arc(x, y, 25, "#ffe34d");
+        img("tomato", x, y, b.super ? 46 : 26, spin);
+      }
     }
     this.fx.paint(c, f, t, this);
     if (this.bursts.length)

@@ -835,3 +835,30 @@ test("a pilot can stack real crate answers alongside old tabs in a mixed room", 
   assert.equal(frame.players[id].powerMs, 9950);
   assert.ok(frame.players[id].speedMs < 9950);
 });
+
+test("motion compression is negotiated per tab and resets after a delayed frame", (t) => {
+  const { decode } = require("../public/tomato/frames");
+  const { connect, advance, host } = classroom(t, 2, "tag", null, false);
+  const old = connect("Old", 2), current = connect("Current", 3);
+  host.input({ type: "start" });
+  for (const peer of [old, current])
+    peer.input({type: "move", x: 0, y: 0, angle: 0.25, fire: true, seq: 11});
+  advance(6);
+  for (const [peer, marker] of [[old, 65535], [current, 65534]]) {
+    const [first, ...rest] = peer.frames;
+    let base = first;
+    assert.equal(unpack(base).players.length, 4);
+    for (const packet of rest) {
+      const bytes = packet.slice().buffer;
+      assert.equal(new DataView(bytes).getUint16(0, true), marker);
+      base = decode(base, bytes);
+      assert.equal(unpack(base).ack, 11);
+    }
+  }
+  current.bufferedAmount = 1000;
+  advance(10);
+  current.bufferedAmount = 0;
+  advance(2);
+  assert.ok(current.frames.at(-1) instanceof ArrayBuffer);
+  assert.equal(unpack(current.frames.at(-1)).ack, 11);
+});

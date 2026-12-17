@@ -18,7 +18,8 @@
   const weaponMs = 10000, maxLevel = 3;
   // These intervals are whole server ticks. Prediction and simulation use the
   // same firing pattern and fit the four IDs reserved by each input sequence.
-  const cooldown = (level = 0) => [reloadMs, 300, 250, 200][level];
+  const intervals = [reloadMs, 300, 250, 200];
+  const cooldown = (level = 0) => intervals[level];
   const patterns = [
     [[0, 0]],
     [[0, -13], [0, 13]],
@@ -391,12 +392,14 @@
           const shots = volley(p, shot.angle, p.firePower);
           p.thrown += shots.length;
           let id = shot.seq * 4;
-          for (const b of shots)
-            this.shots.push({
-              ...b,
-              id: shot.seq ? id++ : ++this.serial,
-              expires: this.time + 1500,
-            });
+          for (const b of shots) {
+            // Velocity is constant for the entire flight. Quantise once, but
+            // keep the original vector for authoritative hit detection.
+            b.heading = Math.round((Math.atan2(b.vy, b.vx) * 128) / Math.PI);
+            b.id = shot.seq ? id++ : ++this.serial;
+            b.expires = this.time + 1500;
+            this.shots.push(b);
+          }
         }
         if (this.time >= p.nextQuiz && this.time >= p.boost) {
           this.ask(p);

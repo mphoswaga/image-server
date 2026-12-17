@@ -323,14 +323,15 @@ function register({
         ws.send(raw);
         continue;
       }
-      const packet = ticks >= ws.refreshAt ? raw : encode(ws.baseFrame, raw);
+      const packet = ticks >= ws.refreshAt ? raw : encode(ws.baseFrame, raw, ws.compactMotion);
       ws.send(packet);
       if (packet === raw) ws.refreshAt = ticks + 40;
       ws.baseFrame = raw;
     }
   }
   function connect(ws, { room, student, teacher, frameVersion }) {
-    ws.stacks = frameVersion === 2;
+    ws.compactMotion = frameVersion === 3;
+    ws.stacks = frameVersion === 2 || ws.compactMotion;
     ws.compact = frameVersion === 1 || ws.stacks;
     ws.refreshAt = 0;
     const s = room.match;

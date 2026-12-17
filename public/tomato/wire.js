@@ -60,6 +60,8 @@
       }
     }
     const all = new Uint8Array(full);
+    // Only scratch indices are shared. Every viewer still gets private bytes.
+    const indices = [];
     return (viewer) => {
       if (!viewer?.lives) return full;
       if (s.defense && !viewer.quiz &&
@@ -69,7 +71,7 @@
         copy.set(all);
         return acknowledge(new DataView(copy.buffer), viewer);
       }
-      const selected = visible(s, viewer);
+      const selected = visible(s, viewer, indices);
       const buffer = new ArrayBuffer(offset + 9 * selected.length + 4);
       new Uint8Array(buffer).set(prefix);
       const out = new DataView(buffer);
@@ -85,8 +87,8 @@
       return acknowledge(out, viewer);
     };
   }
-  function visible(s, viewer) {
-    const selected = [];
+  function visible(s, viewer, selected = []) {
+    selected.length = 0;
     if (viewer.quiz) return selected;
     for (let i = 0; i < s.shots.length; i++) {
       const b = s.shots[i];
@@ -176,7 +178,7 @@
       word(b.y);
       word(b.id);
       byte(b.owner);
-      byte(Math.round((Math.atan2(b.vy, b.vx) * 128) / Math.PI));
+      byte(b.heading ?? Math.round((Math.atan2(b.vy, b.vx) * 128) / Math.PI));
       byte(((b.expires - s.time) / 50) | (b.super ? 128 : 0));
     }
     if (viewer) {
@@ -185,9 +187,12 @@
     }
     return buffer;
   }
-  function decodeTTL(b) {
-    return { ttl: (b & 127) * 50, super: !!(b & 128) };
-  }
+  // Each wire heading has exactly one velocity direction. Share it across
+  // snapshots instead of evaluating sine and cosine on the first paint.
+  const headings = Array.from({ length: 256 }, (_, i) => {
+    const angle = (i * Math.PI) / 128;
+    return { angle, dx: Math.cos(angle), dy: Math.sin(angle) };
+  });
   function unpack(buffer) {
     const d = new DataView(buffer);
     let at = 0;
@@ -255,14 +260,14 @@
       if (value & 49152) crate.kind = value & 32768 ? "repair" : "shield";
       return crate;
     });
-    const shots = Array.from({ length: k }, () => ({
-      x: word(),
-      y: word(),
-      id: word(),
-      owner: byte(),
-      angle: (byte() * Math.PI) / 128,
-      ...decodeTTL(byte()),
-    }));
+    const shots = new Array(k);
+    for (let i = 0; i < k; i++) {
+      const x = word(), y = word(), id = word(), owner = byte();
+      const { angle, dx, dy } = headings[byte()];
+      const flags = byte();
+      shots[i] = { x, y, id, owner, angle, dx, dy,
+        ttl: (flags & 127) * 50, super: !!(flags & 128) };
+    }
     const ack = at + 4 <= buffer.byteLength ? word() : 0;
     const ackAt = ack ? word() * 50 : 0;
     return { time, left, defense, players, crates, shots, ack, ackAt };

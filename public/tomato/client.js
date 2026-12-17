@@ -717,7 +717,7 @@ async function connect(action) {
       body: JSON.stringify({
         action,
         ...settings,
-        frameVersion: typeof TagFrames === "undefined" ? 0 : 2,
+        frameVersion: typeof TagFrames === "undefined" ? 0 : 3,
         rosterId: $("rosters").value,
       }),
       signal: globalThis.AbortSignal?.timeout?.(20000),
