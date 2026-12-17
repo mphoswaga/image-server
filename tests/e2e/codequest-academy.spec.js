@@ -9,15 +9,38 @@ test('all grades are real paths, and the Grade 3 bridge links to the original to
  await expect(page.locator('.mission-card').filter({hasText:'Trace and predict'}).locator('a')).toHaveAttribute('href','/practical-practice.html?activity=codequest&grade=3&topic=reef');
 });
 test('build a multi-action repeat and keep the draft and verified progress on reload',async({page})=>{
- await page.emulateMedia({reducedMotion:'reduce'});await open(page,4,'repeat-patrol');await add(page,'Repeat');await page.getByLabel('Repeat count').selectOption('4');await page.locator('.nested .target').click();await add(page,'Move forward');await add(page,'Turn right');await run(page);
+ await page.emulateMedia({reducedMotion:'reduce'});await open(page,4,'repeat-patrol');await add(page,'Repeat');await page.getByLabel('Repeat count').selectOption('4');await add(page,'Move forward');await add(page,'Turn right');await run(page);
  await expect(page.locator('#board')).toHaveAttribute('aria-label',/Explorer at B2, facing right/);await page.reload();await expect(page.locator('.nested .block-list > li.block')).toHaveCount(2);await expect(page.locator('#missionStatus')).toContainText('Complete');await page.getByRole('button',{name:'← Learning path'}).click();await expect(page.locator('#progressLabel')).toHaveText('1 of 4 missions complete');
 });
 test('both conditional branches are tested and replayable; mobile editor stays inside viewport',async({page})=>{
- await page.emulateMedia({reducedMotion:'reduce'});await open(page,4,'safe-passage');await add(page,'If / otherwise');await page.locator('.nested').filter({hasText:'If true'}).locator('.target').click();await add(page,'Move forward');await page.locator('.nested').filter({hasText:'Otherwise'}).locator('.target').click();await add(page,'Set beacon');await run(page);
+ await page.emulateMedia({reducedMotion:'reduce'});await open(page,4,'safe-passage');await page.getByRole('button',{name:'Rock ahead'}).click();
+ await expect(page.locator('#scenarioHint')).toContainText('rock blocks');
+ await add(page.locator('.nested').first(),'Move forward');await add(page.locator('.nested').last(),'Set beacon');await run(page);
  await expect(page.locator('#testResults li')).toHaveCount(2);await expect(page.locator('#lampText')).toHaveText('On');await page.locator('#testResults li').first().getByRole('button',{name:'Replay'}).click();await expect(page.locator('#lampText')).toHaveText('Off');await expect(page.locator('#board')).toHaveAttribute('aria-label',/Explorer at C3/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
 test('independent events and a counter persist across inputs, with a before/after prediction check',async({page})=>{
- await page.emulateMedia({reducedMotion:'reduce'});await open(page,4,'count-cargo');await add(page,'Set counter');await page.locator('.script').filter({hasText:'When a signal arrives'}).locator('.script-header .target').click();await add(page,'Change counter');await run(page);await expect(page.locator('#counter')).toHaveText('3');
+ await page.emulateMedia({reducedMotion:'reduce'});await open(page,4,'count-cargo');await add(page.locator('.script').first(),'Set counter');await add(page.locator('.script').last(),'Change counter');await run(page);await expect(page.locator('#counter')).toHaveText('3');
  await open(page,3,'predict-edit');await page.getByLabel('Final square of original program').selectOption('3,1');await page.getByLabel('Final square of edited program').selectOption('1,1');await page.getByRole('button',{name:'Check predictions'}).click();await expect(page.locator('#result')).toContainText('Correct!');
+});
+test('a wrong turn can be diagnosed, switched to a starter, undone and recovered after reload',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await open(page,4,'safe-passage');
+ await page.getByRole('button',{name:'Remove If / otherwise'}).click();
+ await add(page,'Turn left');await add(page,'Move forward');await page.locator('#run').click();
+ await expect(page.locator('#result')).toContainText('B2');
+ await expect(page.locator('#testResults li')).toHaveCount(2);
+ await page.locator('#tryStarter').click();await expect(page.locator('.nested')).toHaveCount(2);
+ await page.locator('#undo').click();await page.reload();
+ await expect(page.getByRole('button',{name:'Remove Turn left'})).toBeVisible();
+});
+test('introductory route leaves the working mission untouched',async({page})=>{
+ await open(page,4,'safe-passage');
+ await page.getByRole('button',{name:'How to play'}).click();
+ const tour=page.getByRole('dialog');
+ for(const op of ['Move forward','Turn left','Move forward'])await add(tour,op);
+ await tour.getByRole('button',{name:/Run my code/}).click();
+ await tour.getByRole('button',{name:'Finish'}).click();
+ await expect(page.locator('#missionStatus')).toBeEmpty();
+ await expect(page.locator('.nested .block')).toHaveCount(0);
 });

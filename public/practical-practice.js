@@ -30,7 +30,7 @@
     document.getElementById('intro').textContent = grade === 3
       ? 'Predict, plan and improve your code. Start at Moderate or choose another level. Practice is unmarked.'
       : 'Start with simple steps, then fix bugs and try Repeat. Choose any level and test as often as you like. Practice is unmarked.';
-    const names = ['Easy','Moderate','Complicated'];
+    const names = ['Easy','Moderate','Challenge'];
     for (const topic of CodeQuestStrands.practice(grade)) {
       const { title, label: skill, prompt, start } = topic;
       const levels = codePracticeIslands[topic.id];
@@ -46,6 +46,16 @@
       const label = element('strong');
       const rules = element('div'); rules.className = 'voyage-rules';
       const board = element('div');
+      const drafts=new Map();
+      const progress=element('div');progress.className='island-progress';
+      function updateProgress(){
+        progress.replaceChildren(...levels.map((task,i)=>{
+          const step=element('button',(completed.has(i)?'✓ ':'')+task.name);
+          step.type='button';step.setAttribute('aria-pressed',String(i===Number(difficulty.value)));
+          step.onclick=()=>{if(i!==Number(difficulty.value))show(i);};
+          return step;
+        }));
+      }
       const result = element('p'); result.className = 'feedback'; result.setAttribute('role','status');
       const next = element('button'); next.className = 'check';
       const difficulty = element('select');
@@ -53,10 +63,10 @@
       levels.forEach((task, index) => difficulty.add(new Option(names[index] + ' · ' + task.name, index)));
       difficulty.onchange = () => show(Number(difficulty.value));
       panel.prepend(label, difficulty);
-      panel.append(rules,board,result,next);
+      panel.append(progress,rules,board,result,next);
       function show(index) {
         difficulty.value = String(index);
-        const task = levels[index];
+        const task = levels[index];updateProgress();
         label.textContent = names[index] + ' · ' + task.name;
         panel.querySelector('.instructions').textContent = task.instructions;
         rules.replaceChildren(element('strong',task.repeat));
@@ -72,20 +82,22 @@
             budget.textContent = count + ' used' + (count > task.limit ? ' · over limit' : '');
           }
         }
-        reset(task.starter);
-        AssessmentCodeQuest.mount(board,{...task,targetBlocks:task.limit},null,reset,program=>{
+        reset(drafts.get(index)??task.starter);
+        AssessmentCodeQuest.mount(board,{...task,homePractice:true,targetBlocks:task.limit},drafts.get(index)??null,program=>{drafts.set(index,program);reset(program);},program=>{
           const outcome = checkPracticeVoyage(task,program);
           if (outcome.complete) {
-            completed.add(index);
+            completed.add(index);updateProgress();
             try { localStorage.setItem(progressKey(index),'1'); } catch {}
           }
           result.textContent = outcome.message + (outcome.complete && completed.size === levels.length ? ' All three levels complete.' : '');
-          next.hidden = !outcome.complete || index === levels.length - 1;
+          next.hidden = !outcome.complete;
+          const pending=[index+1,index+2,index+3].map(i=>i%levels.length).find(i=>!completed.has(i));
+          next.textContent=pending===undefined?'Back to learning path →':'Continue to '+names[pending];
+          next.onclick=()=>{if(pending===undefined){location.href=academy.href;return;}show(pending);board.scrollIntoView({block:'start'});};
         });
-        next.textContent = 'Continue to '+(names[index+1] || '');
-        next.onclick = () => {show(index+1);panel.scrollIntoView({block:'start'});};
       }
-      show(start);
+      const resume=[start,(start+1)%3,(start+2)%3].find(i=>!completed.has(i));
+      show(resume??start);
     }
   } else if (mode === 'data') {
     document.title = 'Grade 3 data practice · LessonScope';

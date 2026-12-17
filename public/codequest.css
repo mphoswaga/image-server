@@ -181,3 +181,12 @@ body{background:radial-gradient(ellipse at 15% 5%,#bce8dc 0,transparent 45%),rad
 @media(max-width:550px){#final.awards-stage{min-height:480px}#final.awards-stage #podium .victoryCaptain strong{font-size:16px}}
 @media(prefers-reduced-motion:reduce){#final.awards-stage #podium .pirate.portrait{animation:none!important}}
 @media(min-width:1000px){#final.awards-stage{padding-top:18px;padding-bottom:18px}#final.awards-stage #podium .pirate.portrait{width:135px;height:150px}#final.awards-stage #podium [data-rank="1"]{padding-bottom:35px}#final.awards-stage #podium [data-rank="2"]{padding-bottom:20px}#final.awards-stage #podium .victoryCaptain{gap:8px}#final.awards-stage>p{margin:8px 0}}
+
+/* Show the rules before a teacher opens a lobby. No extra elements in the timed editor. */
+#setup .setupGuide,#lobby .duelGuide{display:flex;align-items:center;gap:15px;flex-wrap:wrap;background:#f1f8f8;color:#153f50;border-radius:14px;padding:16px;width:100%;box-sizing:border-box}
+#setup .setupGuide>div,#lobby .duelGuide>div{flex:1 1 180px}
+#setup .setupGuide p,#lobby .duelGuide p{margin:4px 0;font-size:.94rem;line-height:1.45;color:#315766}
+#setup .duelRules{width:100%}#setup .duelRules summary{cursor:pointer;font-weight:bold}
+#setup label{min-width:0}#setup select{max-width:100%}
+#lobby .duelGuide{margin-top:16px;align-items:start;text-align:left}
+#lobby .duelGuide[hidden]{display:none}

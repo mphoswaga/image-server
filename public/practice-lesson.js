@@ -66,7 +66,8 @@
       }
     };
     video.onplay = () => tutorials.forEach(other => { if (other !== tutorial) other.video.pause(); });
-    box.querySelector('button').onclick = () => { box.open = false; summary.focus(); };
+    box.querySelector('button').onclick = () => { box.open = false; summary.focus();
+      if(mode==='codequest')panel.querySelector('.project-codequest-frame')?.scrollIntoView({block:'start'}); };
   }
   function sync() {
     const single = tutorials.filter(t => !t.panel.hidden).length === 1;

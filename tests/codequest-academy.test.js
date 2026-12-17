@@ -42,3 +42,20 @@ test('protection against unknown operations, arbitrary script names, excessive n
 test('events preserve state within one run, restart resets it, no program or scenario mutation',()=>{
  const p=solutions['smart-beacon'],m=lab('smart-beacon'),original=structuredClone([p,m]);const result=C.run(p,m.scenarios[1],m.allowed);assert.deepEqual(result.snapshots.map(s=>[s.counter,s.lamp]),[[0,false],[1,false],[2,false],[3,true],[0,false],[1,false]]);assert.deepEqual([p,m],original);assert.deepEqual(C.run(p,m.scenarios[1],m.allowed),result);
 });
+const Guide=require('../public/codequest-guide');
+test('each lab has help, and the new starter does not solve either branch for the learner',()=>{
+ for(const m of [...Curr.labs,Curr.sandbox])assert.ok(Guide.hint(m,{start:[],signal:[]}).length>15,m.id);
+ const m=lab('safe-passage'),p=Guide.starter();
+ assert.equal(C.check(m,p).complete,false);
+ assert.match(Guide.hint(m,p),/clear path/);
+ p.start[0].body.push(b('move'));assert.match(Guide.hint(m,p),/rock/);
+ p.start[0].otherwise.push(lamp(true));assert.equal(C.check(m,p).complete,true);
+ assert.equal(Guide.starter().start[0].body.length,0);
+ assert.deepEqual(m.scenarios.map((_,i)=>Guide.caseName(m,i)),['Clear path','Rock ahead']);
+});
+test('specific feedback for the turn-left screenshot and wrong signal counts',()=>{
+ const m=lab('safe-passage'),bad=C.check(m,{start:[b('left'),b('move')]});
+ assert.match(Guide.explain(m,bad.runs[0],0,bad.message),/left.*up.*B2.*C3/);
+ const count=lab('count-cargo'),r=C.check(count,{start:[set(0)],signal:[change(2)]});
+ assert.match(Guide.explain(count,r.runs[0],0,r.message),/signal 1.*2.*1/);
+});
