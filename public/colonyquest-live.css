@@ -1254,3 +1254,29 @@ h2 {
   display: flex;
   visibility: visible;
 }
+
+#meadowLoading:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  position: fixed;
+  z-index: 1000;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, 92vw);
+  padding: .9rem 1.15rem;
+  border-radius: 18px;
+  background: #fff9df;
+  box-shadow: 0 6px 30px #183d3130;
+  pointer-events: none;
+}
+#meadowLoading img { object-fit: contain; }
+#meadowLoading div { flex: 1; }
+#meadowProgress { display: block; width: 100%; margin-top: .35rem; accent-color: var(--green); }
+#devices { margin-block: .55rem; }
+#devices summary { cursor: pointer; font-weight: 800; }
+#deviceList { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+#deviceList span { padding: .28rem .55rem; border-radius: .6rem; background: #ffedba; }
+#deviceList [data-device="ready"] { background: #d4f6dd; }
+#deviceList [data-device="offline"] { background: #fce0ce; }

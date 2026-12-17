@@ -529,7 +529,7 @@ class ColonyMatch {
       }))
       .sort((a, b) => b.strength - a.strength);
   }
-  snapshot(playerId = null, teacher = false, now = Date.now(), sharedPlayers = null, watchId = null) {
+  snapshot(playerId = null, teacher = false, now = Date.now(), sharedPlayers = null, watchId = null, studentWorkId = null) {
     const s = this.state,
       p = this.player(playerId),
       q = s.questions[s.round];
@@ -616,7 +616,8 @@ class ColonyMatch {
           }
         : null,
     };
-    if (teacher) snapshot.studentWork = this.active().filter(p => !p.npc).map(p => {
+    if (teacher) snapshot.studentWork = this.active()
+      .filter(p => !p.npc && (studentWorkId === null || studentWorkId === p.id)).map(p => {
       const round = s.pacing === 'individual' ? p.round || 0 : s.round;
       const question = s.questions[round];
       return {id:p.id, name:p.name, phase:p.teacherPaused?'paused':p.phase || s.phase,

@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/colonyquest-live.css?v=15" />
     <link rel="stylesheet" href="/learning-report.css" />
     <script defer src="/learning-report.js"></script>
+    <script defer src="/colonyquest-frames.js"></script>
     <script defer src="/colonyquest-core.js?v=19"></script>
     <script defer src="/colony-presentation.js?v=2"></script>
     <script defer src="/colonyquest-live-story.js?v=5"></script>
@@ -21,6 +22,10 @@
 <script defer src="/colonyquest-celebration.js?v=5"></script>
 <link rel="stylesheet" href="/colony-voices.css?v=1"><link rel="stylesheet" href="/colony-presentation.css?v=1"><link rel="stylesheet" href="/colonyquest-raid-story.css?v=3"></head>
   <body>
+    <div id="meadowLoading" role="status">
+      <img src="/assets/colonyquest/pip-worker.webp" alt="" width="55" height="55">
+      <div><b>Preparing the meadow</b><progress id="meadowProgress" value="0" max="6" aria-label="Loading colony artwork"></progress></div>
+    </div>
     <header class="topbar">
       <a href="/" class="brand"
         >🐜 <span>ColonyQuest<small>COLONY RIVALS · INDIVIDUAL MULTIPLAYER</small></span></a
@@ -67,6 +72,10 @@
             ><button id="resume">Resume</button><button id="end">End game</button>
           </div>
         </div>
+        <details id="devices" class="panel">
+          <summary id="deviceCount">Class devices</summary>
+          <div id="deviceList"></div>
+        </details>
         <input id="joinLink" aria-label="Learner join link" readonly />
         <div class="host-story">
           <span id="hostSeason"></span><b id="hostQuestion"></b><span id="hostTimer" class="clock"></span>

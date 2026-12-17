@@ -27,7 +27,12 @@
     stopped = false,
     retries = 0,
     lastReceived = Date.now(),
-    lastDuelState = 0,
+    lastStateAt = 0,
+    lastSyncAt = 0,
+    lostAt = 0,
+    deviceStatus = 'loading',
+    frame = null,
+    reconnectTimer = null,
     lastBeep = '',
     actionCue = null,
     watchingId = null,duelView=null;
@@ -104,7 +109,7 @@
   async function request(suffix = '', body) {
     const response = await fetch(api + suffix, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(host ? {'X-Colony-Watch': watchedStudent || '-'} : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(10000),
     });
@@ -171,7 +176,10 @@
     }
   }
   function hideRaidStory() {
-    if (raidStory) raidStory.node.hidden = true;
+    if (raidStory) {
+      raidStory.audio.pause();
+      raidStory.node.hidden = true;
+    }
     document.body.classList.remove('raid-story-active');
   }
   function clock() {
@@ -243,6 +251,9 @@
   }
   function setState(next) {
     const prior = state;
+    if (next.phase !== 'lobby') $('meadowLoading').hidden = true;
+    if (next.world?.rainOccurred || next.story?.key?.startsWith('birds'))
+      window.warmColonyFootstep?.();
     state = next;
     offset = next.serverNow - Date.now();
     if (!host) {
@@ -294,6 +305,14 @@
     renderKey = '';
     renderLearner();
   }
+  // Comparing browser-serialized innerHTML causes needless replacement when
+  // quotes, whitespace or inline styles are normalized during parsing.
+  const markup = new WeakMap();
+  function replaceMarkup(node, html) {
+    if (markup.get(node) === html) return;
+    node.innerHTML = html;
+    markup.set(node, html);
+  }
   function renderLearner() {
     const s = state,
       p = s.me;
@@ -318,7 +337,7 @@
           `<span><i aria-hidden="true">${icon}</i><b>${value}</b> <small>${label.toLowerCase()}</small></span>`,
       )
       .join('');
-    if ($('resources').innerHTML !== resources) $('resources').innerHTML = resources;
+    replaceMarkup($('resources'), resources);
     const world = s.world || {};
     const goal = !world.dryOccurred
       ? {
@@ -353,11 +372,12 @@
             };
     const ready = goal.value >= goal.target;
     const wallName = ColonyQuestCore.fortification(c).name;
-    const survival = `<div class="nest-level"><img src="/assets/colonyquest/guardian.webp" alt=""><span>${esc(wallName)} nest<small>${ColonyQuestCore.colonyRooms(c).length} ${ColonyQuestCore.colonyRooms(c).length === 1 ? 'room' : 'rooms'} · Level ${c.defense + 1} walls</small></span></div>
+    const roomCount = ColonyQuestCore.colonyRooms(c).length;
+    const survival = `<div class="nest-level"><img src="/assets/colonyquest/guardian.webp" alt=""><span>${esc(wallName)} nest<small>${roomCount} ${roomCount === 1 ? 'room' : 'rooms'} · Level ${c.defense + 1} walls</small></span></div>
       <div class="survival-goal ${ready ? 'ready' : ''}"><b>${world.stompOccurred ? '✦ Adventure complete' : goal.icon + ' ' + goal.title}</b>
       <div class="survival-meter" role="progressbar" aria-label="${esc(goal.title)}" aria-valuenow="${Math.min(goal.value, goal.target)}" aria-valuemin="0" aria-valuemax="${goal.target}"><i style="width:${Math.min(100, (goal.value / goal.target) * 100)}%"></i></div>
       <small>${world.stompOccurred ? 'Your colony braved the meadow' : `${Math.min(goal.value, goal.target)} / ${goal.target} ${goal.unit}${ready ? ' · Ready ✓' : ''}`}</small></div>`;
-    if ($('survival').innerHTML !== survival) $('survival').innerHTML = survival;
+    replaceMarkup($('survival'), survival);
     const ownStanding = s.players.find((x) => x.id === p.id);
     const leaders = s.players.slice(0, 4);
     if (ownStanding && !leaders.some((x) => x.id === p.id)) leaders[3] = ownStanding;
@@ -368,7 +388,7 @@
           `<span class="${x.id === p.id ? 'own-colony' : ''}"><b>${s.players.findIndex((player) => player.id === x.id) + 1}. ${esc(x.id === p.id ? 'Your colony' : x.name)}</b><strong>${x.strength}</strong> pts<i style="width:${Math.max(2, (x.strength / best) * 100)}%"></i></span>`,
       )
       .join('');
-    if ($('rivals').innerHTML !== rivalsHTML) $('rivals').innerHTML = rivalsHTML;
+    replaceMarkup($('rivals'), rivalsHTML);
     // Only show explanatory banners during the gap between questions.
     $('survival').hidden = s.phase !== 'upgrade';
     $('event').hidden = s.phase !== 'reveal';
@@ -570,8 +590,50 @@
       $('explanation').textContent = s.question.explanation || '';
     }
   }
+  function sendDevice() {
+    if (frame && socket?.readyState === WebSocket.OPEN)
+      socket.send(JSON.stringify({type:'device', matchId:frame.state.id, status:deviceStatus}));
+  }
+  // The lobby can register a device immediately. Slow or missing artwork never
+  // holds a class start, a running question or a reconnect behind a loading screen.
+  async function prepareMeadow() {
+    const images = window.ColonyHabitatImages || [];
+    const progress = $('meadowProgress');
+    let failed = !images.length;
+    const finish = status => {
+      deviceStatus = status;
+      $('meadowLoading').hidden = true;
+      sendDevice();
+    };
+    const limit = setTimeout(() => finish('limited'), 5000);
+    await Promise.all(images.map(async image => {
+      try {
+        if (image.decode) await image.decode();
+        else if (!image.complete) await new Promise((resolve, reject) => {
+          image.addEventListener('load', resolve, {once:true});
+          image.addEventListener('error', reject, {once:true});
+        });
+        if (!image.naturalWidth) failed = true;
+      } catch { failed = true; }
+      progress.value++;
+    }));
+    clearTimeout(limit);
+    finish(failed ? 'limited' : 'ready');
+  }
+  function requestState() {
+    if (!state || socket?.readyState !== WebSocket.OPEN || Date.now() - lastSyncAt < 1200) return;
+    lastSyncAt = Date.now();
+    socket.send(JSON.stringify({type:'syncState', matchId:state.id}));
+  }
+  function reconnectAfter(ms) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connect, ms);
+  }
   async function connect() {
+    reconnectTimer = null;
     if (stopped) return;
+    frame = null;
+    lastSyncAt = lostAt = 0;
     $('connection').textContent = 'Connecting…';
     document.body.classList.add('offline');
     syncMusic();
@@ -585,25 +647,44 @@
       );
       const openingSocket = socket;
       const openingTimeout = setTimeout(() => {
-        if (openingSocket.readyState === WebSocket.CONNECTING) openingSocket.close();
+        if (socket === openingSocket && !frame) openingSocket.close();
       }, 15000);
       socket.onopen = () => {
-        clearTimeout(openingTimeout);
         lastReceived = Date.now();
-        openingSocket.send(JSON.stringify({ type: 'auth', token: ticket.token }));
+        openingSocket.send(JSON.stringify({ type: 'auth', token: ticket.token, frames: window.ColonyFrames ? 1 : 0, device:'loading' }));
       };
       socket.onmessage = (event) => {
         if (socket !== openingSocket) return;
         lastReceived = Date.now();
-        const msg = JSON.parse(event.data);
+        let msg;
+        try {
+          msg = JSON.parse(event.data);
+          if (msg.type === 'state' || msg.type === 'patch') {
+            const next = window.ColonyFrames ? ColonyFrames.receive(frame, msg) : msg;
+            if (!next?.state?.me || !Array.isArray(next.state.players)) throw Error('Incomplete state');
+            frame = next;
+            msg = { type:'state', state:next.state };
+          }
+        } catch {
+          if (!state) return openingSocket.close();
+          frame = null;
+          if (!lostAt) lostAt = Date.now();
+          document.body.classList.add('offline');
+          $('connection').textContent = 'Restoring your colony…';
+          requestState();
+          return;
+        }
         if (msg.type === 'state') {
-          lastDuelState = Date.now();
+          clearTimeout(openingTimeout);
+          lostAt = 0;
+          lastStateAt = Date.now();
           const wasOffline = document.body.classList.contains('offline');
           document.body.classList.remove('offline');
           $('connection').textContent = msg.state.preview ? (msg.state.duel?'Practice duel vs computer':'Practice vs 10 computer colonies') : msg.state.solo ? 'You vs Computer colony' : 'Connected';
           error('');
           retries = 0;
           setState(msg.state);
+          if (wasOffline) sendDevice();
           if (wasOffline && pending) socket.send(JSON.stringify(pending));
           if (wasOffline && watchingId && msg.state.phase === 'spectating') socket.send(JSON.stringify({type:'watch',matchId:msg.state.id,target:watchingId}));
         }
@@ -616,6 +697,8 @@
       };
       socket.onclose = (e) => {
         clearTimeout(openingTimeout);
+        if (socket !== openingSocket) return;
+        frame = null;
         document.body.classList.add('offline');
         syncMusic();
         renderKey = '';
@@ -631,8 +714,7 @@
           return;
         }
         $('connection').textContent = 'Reconnecting…';
-        setTimeout(
-          connect,
+        reconnectAfter(
           Math.min(8000, 700 * 2 ** Math.min(retries++, 4)) + Math.random() * 400,
         );
       };
@@ -650,7 +732,7 @@
       }
       $('connection').textContent = 'Waiting for teacher';
       error(e.message);
-      setTimeout(connect, 3000);
+      reconnectAfter(2800 + Math.random() * 600);
     }
   }
   async function showReport() {
@@ -729,14 +811,29 @@
       error(e.message);
     }
   }
+  function devicePanel(players) {
+    const devices = players.filter(p => !p.npc);
+    const labels = {ready:'Ready', limited:'Some artwork unavailable', loading:'Loading artwork',
+      offline:'Disconnected', connected:'Connected · readiness unknown'};
+    const status = p => p.connected ? p.device || 'connected' : 'offline';
+    const ready = devices.filter(p => status(p) === 'ready').length;
+    const title = 'Class devices · ' + ready + '/' + devices.length + ' ready';
+    if ($('deviceCount').textContent !== title) $('deviceCount').textContent = title;
+    const list = $('deviceList');
+    if (!list.parentElement.open) return;
+    const rows = devices.map(p => '<span data-device="' + esc(status(p)) + '">' +
+      esc(p.name) + ' · ' + labels[status(p)] + '</span>').join('');
+    replaceMarkup(list, rows);
+  }
+
   let hostBusy = false,
     hostPolling = false,
     hostRevision = 0,
     hostSignature = '';
   async function refreshHost() {
-    if (hostBusy || hostPolling) return;
+    if (hostBusy || hostPolling || (document.hidden && hostRoomLoaded)) return;
     hostPolling = true;
-    const revision = hostRevision;
+    const revision = hostRevision, requestedStudent = watchedStudent;
     try {
       const data = await request();
       if (revision === hostRevision && !hostBusy) {
@@ -751,6 +848,7 @@
       }
     } finally {
       hostPolling = false;
+      if (requestedStudent !== watchedStudent) refreshHost();
     }
   }
   let watchedStudent = '';
@@ -760,9 +858,9 @@
       panel = document.createElement('section'); panel.id = 'studentWork'; panel.className = 'colony-card';
       panel.innerHTML = '<h2>Watch a student live</h2><label>Student <select id="studentWorkSelect"></select></label><p>Updates every few seconds · teacher view only</p><div id="studentWorkDetail"></div>';
       $('leaderboard').before(panel);
-      $('studentWorkSelect').onchange = e => { watchedStudent = e.target.value; renderStudentWork(state); };
+      $('studentWorkSelect').onchange = e => { watchedStudent = e.target.value; renderStudentWork(state); refreshHost(); };
     }
-    const rows = s.studentWork || [], select = $('studentWorkSelect');
+    const rows = s.players.filter(p => !p.npc), select = $('studentWorkSelect');
     const signature = JSON.stringify(rows.map(p => [p.id,p.name]));
     if (select.dataset.signature !== signature) {
       select.dataset.signature = signature;
@@ -770,10 +868,10 @@
     }
     if (!rows.some(p => p.id === watchedStudent)) watchedStudent = '';
     select.value = watchedStudent;
-    const p = rows.find(p => p.id === watchedStudent), detail = $('studentWorkDetail');
-    if (!p) { detail.textContent = 'Select a learner to see their questions, answers and colony actions.'; return; }
+    const p = s.studentWork?.find(p => p.id === watchedStudent), detail = $('studentWorkDetail');
+    if (!p) { markup.delete(detail); detail.textContent = watchedStudent ? 'Loading student work…' : 'Select a learner to see their questions, answers and colony actions.'; return; }
     const html = `<h3>${esc(p.name)} · ${p.connected ? 'Connected' : 'Reconnecting'} · ${esc(p.phase)}</h3><p><b>Question ${p.round+1}:</b> ${esc(p.question)}</p><p>${p.options.map(esc).join(' · ')}</p><p>🌾 Food ${p.colony.food} · 🐜 Workers ${p.colony.workers} · 🛡 Soldiers ${p.colony.soldiers}</p><h3>Submitted answers (${p.answers.length})</h3><div style="max-height:320px;overflow:auto">${p.answers.slice().reverse().map(a => `<p><b>${a.round+1}. ${esc(a.question)}</b><br>${esc(a.answer)} — ${a.correct ? '✓ Correct' : 'Incorrect · expected '+esc(a.expected)}</p>`).join('') || 'No answers submitted yet.'}</div><h3>Recent colony actions</h3><p>${p.upgrades.map(u => esc(u.key)+' (question '+(u.round+1)+')').join(' · ') || 'No upgrades yet.'}</p>`;
-    if (detail.innerHTML !== html) detail.innerHTML = html;
+    replaceMarkup(detail, html);
   }
   function renderHost(data) {
     if (!Array.isArray(data.classes) || !Array.isArray(data.rosterIds) ||
@@ -842,19 +940,22 @@
     $('projectedQuestion').textContent = $('hostQuestion').textContent;
     $('projectedCount').textContent = $('hostCount').textContent;
     if(s.phase==='story'&&s.story?.key==='intro')storyReader.attach($('hostQuestion'),'colony-'+openingChapter(s.story.elapsed).index);else $('hostQuestion').classList.remove('spoken-story');
-    $('leaderboard').innerHTML =
+    devicePanel(s.players);
+    const leaderboard =
       s.players
         .map(
           (p, i) =>
-            `<article class="colony-card ${p.answered ? 'answered' : ''}"><strong>${i + 1}. ${esc(p.name)}</strong><div class="mini-ants">🐜 ${'🏡'.repeat(Math.min(4, p.rooms))}</div><b>${p.strength}</b> colony points<small>🌾 ${p.food} · 🐜 ${p.workers} · 🛡 ${p.soldiers}</small><small>${p.teacherPaused ? 'Paused by teacher' : s.phase === 'story' ? 'Meadow adventure' : !p.connected ? 'Reconnecting…' : s.pacing === 'individual' ? p.finished ? '✓ Finished · watching' : `${p.practice ? 'Practice' : 'Question'} ${p.questionNumber}/${s.total} · ${p.stage === 'upgrade' ? 'Choosing upgrade' : p.stage === 'reveal' ? 'Colony in action' : 'Answering'}` : p.answered ? '✓ Answer saved' : 'Thinking…'}</small>${s.pacing === 'individual' && ['answer','paused'].includes(s.phase) && !p.npc && !p.finished ? `<button type="button" data-player-pause="${esc(p.id)}" data-paused="${!p.teacherPaused}">${p.teacherPaused ? 'Resume learner' : 'Pause learner'}</button>` : ''}</article>`,
+            `<article class="colony-card ${p.answered ? 'answered' : ''}"><strong>${i + 1}. ${esc(p.name)}</strong><div class="mini-ants">🐜 ${'🏡'.repeat(Math.min(4, p.rooms))}</div><b>${p.strength}</b> colony points<small>🌾 ${p.food} · 🐜 ${p.workers} · 🛡 ${p.soldiers}</small><small>${p.teacherPaused ? 'Paused by teacher' : s.phase === 'story' ? 'Meadow adventure' : !p.connected ? 'Reconnecting…' : s.phase === 'lobby' ? 'In lobby' : s.pacing === 'individual' ? p.finished ? '✓ Finished · watching' : `${p.practice ? 'Practice' : 'Question'} ${p.questionNumber}/${s.total} · ${p.stage === 'upgrade' ? 'Choosing upgrade' : p.stage === 'reveal' ? 'Colony in action' : 'Answering'}` : p.answered ? '✓ Answer saved' : 'Thinking…'}</small>${s.pacing === 'individual' && ['answer','paused'].includes(s.phase) && !p.npc && !p.finished ? `<button type="button" data-player-pause="${esc(p.id)}" data-paused="${!p.teacherPaused}">${p.teacherPaused ? 'Resume learner' : 'Pause learner'}</button>` : ''}</article>`,
         )
         .join('') ||
       '<article class="colony-card"><strong>Waiting for your learners</strong><p>Share the learner link above.</p></article>';
+    replaceMarkup($('leaderboard'), leaderboard);
     renderStudentWork(s);
     renderActivity(s);
-    $('attendance').innerHTML =
+    const attendance =
       data.attendance.map((p) => `<span>${p.joined ? '✓' : '○'} ${esc(p.name)}</span>`).join('') ||
       '<p>Learners appear here when they join.</p>';
+    replaceMarkup($('attendance'), attendance);
   }
   let hostRoomLoaded = false;
   function updateOpenButton() {
@@ -862,7 +963,10 @@
     $('open').disabled = hostBusy || !hostRoomLoaded || !classChosen;
     $('open').title = !hostRoomLoaded ? 'Loading class list…' : !classChosen ? 'Choose a class to open the lobby.' : '';
   }
+  prepareMeadow();
   if (host) {
+    $('devices').ontoggle = () => { if (state) devicePanel(state.players); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshHost(); });
     updateOpenButton();
     $('classes').addEventListener('change', updateOpenButton);
     $('leaderboard').addEventListener('click', async event => {
@@ -932,19 +1036,28 @@
     connect();
     setInterval(() => {
       if (socket?.readyState === WebSocket.OPEN) {
-        const staleDuel = state?.duel && state.phase !== 'ended'
-          && Date.now() - lastDuelState > 6000;
-        socket.send(JSON.stringify(staleDuel ? { type: 'syncState', matchId: state.id } : { type: 'ping' }));
+        const active = state && !['lobby','paused','ended'].includes(state.phase);
+        const age = Date.now() - lastStateAt;
+        if (frame && active && age > 18000) return socket.close();
+        // A missed start or resume otherwise looks like a healthy idle lobby.
+        const idleCheck = frame && !active && state.phase !== 'ended' && age > 20000;
+        if (lostAt && Date.now() - lostAt > 8000) return socket.close();
+        if (idleCheck || lostAt || (frame && active && age > 6000)) requestState();
+        else socket.send(JSON.stringify({ type:'ping' }));
         // Retry the same idempotent choice if its acknowledgement was lost.
-        if (pending && Date.now() - pending.sentAt >= 5000) {
+        if (frame && pending && Date.now() - pending.sentAt >= 5000) {
           pending.sentAt = Date.now();
           socket.send(JSON.stringify(pending));
         }
         if (Date.now() - lastReceived > 18000) socket.close();
       }
     }, 5000);
-    window.addEventListener('online', () => {
-      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
-    });
+    function restore() {
+      if (stopped || document.hidden) return;
+      if (reconnectTimer) reconnectAfter(Math.random() * 400);
+      else if (frame) requestState();
+    }
+    window.addEventListener('online', restore);
+    document.addEventListener('visibilitychange', restore);
   }
 })();

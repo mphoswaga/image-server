@@ -2,6 +2,7 @@
   'use strict';
 
   const core = window.ColonyQuestCore;
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   const $ = id => document.getElementById(id);
   const gameId = location.pathname.split('/').filter(Boolean).pop();
   const testMode = new URLSearchParams(location.search).get('test') === '1';
@@ -120,7 +121,8 @@
     try {
       const response = await fetch(`/api/game/${encodeURIComponent(gameId)}/colonyquest${path}${testMode ? '?test=1' : ''}`, { ...options, signal: controller.signal });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || 'ColonyQuest could not connect.');
+      if (!response.ok) throw Object.assign(new Error(body.error || 'ColonyQuest could not connect.'), {status:response.status});
+      if (path === '/session' && ['PUT','DELETE'].includes(options.method) && body?.ok !== true) throw new Error('Save was not confirmed.');
       return body;
     } finally {
       clearTimeout(timeout);
@@ -299,19 +301,32 @@
     return config;
   }
 
-  function saveLocal() {
-    try { localStorage.setItem(localKey, JSON.stringify({ at: Date.now(), session })); } catch {}
+  function saveLocal(snapshot = JSON.stringify(session)) {
+    try {
+      localStorage.setItem(localKey, '{"at":' + Date.now() + ',"session":' + snapshot + '}');
+      return true;
+    } catch { return false; }
   }
 
   function clearLocal() {
     try { localStorage.removeItem(localKey); } catch {}
   }
 
-  let pendingSave = null, savingState = false;
+  let pendingSave = null, savingState = false, retryTimer = null, retries = 0;
+  let deletingSession = false, localSaved = false;
+  function cancelRetry() {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  function retrySave() {
+    if (retryTimer && session && !deletingSession) saveState();
+  }
   function saveState() {
-    if (!session) return Promise.resolve(false);
-    saveLocal();
-    pendingSave = JSON.parse(JSON.stringify(session));
+    if (!session || deletingSession) return Promise.resolve(false);
+    cancelRetry();
+    // Serialize once. The local backup and the queued request hold identical data.
+    pendingSave = JSON.stringify(session);
+    localSaved = saveLocal(pendingSave);
     $('saveIndicator').textContent = 'Saving...';
     if (savingState) return saveChain;
     savingState = true;
@@ -319,17 +334,37 @@
       let saved = false;
       try {
         while (pendingSave) {
-          const snapshot = pendingSave; pendingSave = null;
+          const snapshot = pendingSave;
+          pendingSave = null;
           try {
-            await request('/session', {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({session:snapshot})});
+            await request('/session', {method:'PUT',headers:{'Content-Type':'application/json'},body:'{"session":' + snapshot + '}'});
             saved = true;
-          } catch { saved = false; }
+            retries = 0;
+          } catch (error) {
+            saved = false;
+            if (!pendingSave && !deletingSession && session &&
+                (!error.status || error.status === 429 || error.status >= 500)) {
+              retryTimer = setTimeout(retrySave, Math.min(30000, 2000 * 2 ** Math.min(retries++, 4)));
+            }
+          }
         }
-        $('saveIndicator').textContent = saved ? 'Saved' : 'Saved on this computer';
+        $('saveIndicator').textContent = saved ? 'Saved' : localSaved ? 'Saved on this computer' : 'Unable to save';
         return saved;
       } finally { savingState = false; }
     })();
     return saveChain;
+  }
+  async function discardSession() {
+    if (deletingSession) throw Error('Please wait for the current reset to finish.');
+    deletingSession = true;
+    cancelRetry();
+    try {
+      await saveChain;
+      await request('/session', {method:'DELETE'});
+      session = null;
+      retries = 0;
+      clearLocal();
+    } finally { deletingSession = false; }
   }
 
   function freshestSession(serverSession) {
@@ -440,11 +475,7 @@
     try {
       await rendererShutdown;
       await saveChain.catch(() => {});
-      if (session) {
-        await request('/session', { method: 'DELETE' });
-        session = null;
-        clearLocal();
-      }
+      if (session) await discardSession();
       await saveSetup();
       resetMatchRuntime();
       winnerCelebrationPlayed = false;
@@ -566,7 +597,7 @@
     clearTimeout(worldStoryTimer);
     button.disabled = true;
     button.textContent = label;
-    const wait = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 2500 : Math.max(3500, duration / (actionCamera ? ACTION_SPEED : 1) + 650);
+    const wait = motionPreference.matches ? 2500 : Math.max(3500, duration / (actionCamera ? ACTION_SPEED : 1) + 650);
     worldStoryTimer = setTimeout(() => {
       worldStoryTimer = null;
       if (worldStoryAction !== expectedAction || $('worldStory').classList.contains('hidden')) return;
@@ -691,17 +722,23 @@
   }
   function drawColonyFeedback() {
     if (!scene || !session) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = motionPreference.matches;
     for (const [id, view] of colonyViews) {
       const cue = colonyFeedback.get(id);
+      if (!cue || cue.until <= feedbackClock) {
+        if (view.feedbackText?.visible) {
+          view.feedbackArt.clear();
+          view.feedbackText.setVisible(false);
+        }
+        continue;
+      }
       if (!view.feedbackArt?.active) {
         view.feedbackArt = scene.add.graphics().setDepth(15);
         view.feedbackText = scene.add.text(0, 0, '', { fontFamily: 'Arial', fontSize: '12px', fontStyle: 'bold', color: '#fff1bd', backgroundColor: '#183f35', padding: { x: 8, y: 5 }, wordWrap: { width: Math.max(100, view.zone.w - 35) }, align: 'center' }).setOrigin(.5).setDepth(16);
       }
       const art = view.feedbackArt;
       art.clear();
-      view.feedbackText.setVisible(!!cue && cue.until > feedbackClock);
-      if (!cue || cue.until <= feedbackClock) continue;
+      view.feedbackText.setVisible(true);
       const site = view.sites[cue.site] || view.sites.nursery;
       const pulse = reduced ? 0 : Math.sin(feedbackClock / 180) * 3;
       art.lineStyle(3, cue.good ? 0xb5f2c7 : 0xefb56b, .85);
@@ -719,7 +756,7 @@
     if (!agent.jobArt) { agent.jobArt = scene.add.graphics(); agent.add(agent.jobArt); }
     const g = agent.jobArt; g.clear();
     if (!active || !job) return;
-    const p = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? .5 : (Math.sin(feedbackClock / 230 + (agent.getData('workerIndex') || 0)) + 1) / 2;
+    const p = motionPreference.matches ? .5 : (Math.sin(feedbackClock / 230 + (agent.getData('workerIndex') || 0)) + 1) / 2;
     if (job === 'stocking') { g.fillStyle(0xf4cb63); g.fillEllipse(12, 4 - p * 13, 8, 5); }
     else if (job === 'building') {
       g.lineStyle(3, 0xc29251); g.lineBetween(10, 3, 14 + p * 4, -12 + p * 9);
@@ -868,7 +905,7 @@
     playTone(correct ? 'correct' : 'wrong');
     // Keep the answer feedback long enough to read, then move on without
     // asking the teacher to dismiss a second message every turn.
-    window.setTimeout(() => commitOutcome().catch(error => toast(error.message)), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 180 : 1100);
+    window.setTimeout(() => commitOutcome().catch(error => toast(error.message)), motionPreference.matches ? 180 : 1100);
   }
 
   async function commitOutcome() {
@@ -1194,7 +1231,7 @@
       if (session && session.phase === 'event' && lastGameplayEvent() === event) await nextTurn();
     };
     if (!animate || !scene) { if(animate)raidResultSound(event.success); return finish(); }
-    const gentleRaid = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const gentleRaid = motionPreference.matches;
     const home = colonyViews.get(attacker.id), away = colonyViews.get(defender.id);
     if (!home || !away) return finish();
     setOverlay(null);
@@ -1489,7 +1526,7 @@
         updateWorld();
         focusColony(team.id, eventScene.site);
         const duration = playWorldEvent(event.key, team.id);
-        await new Promise(resolve => setTimeout(resolve, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? duration : duration / ACTION_SPEED + 650));
+        await new Promise(resolve => setTimeout(resolve, motionPreference.matches ? duration : duration / ACTION_SPEED + 650));
         if (!session || session.phase === 'paused' || session.phase === 'ended') return;
         replaceWorldStory({
           kicker: `${eventScene.speaker} reports back`,
@@ -1539,7 +1576,7 @@
     updateWorld();
     if (rainLeadIn && scene) {
       playWorldEvent('heavy-rain');
-      await new Promise(resolve => setTimeout(resolve, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 6000));
+      await new Promise(resolve => setTimeout(resolve, motionPreference.matches ? 1200 : 6000));
     }
     if (stomp && scene) playHumanFootsteps();
     else showFinal();
@@ -1550,7 +1587,7 @@
     if (scene) scene.cameras.main.setScroll(0, 0);
     $('gameScreen').classList.add('human-crossing');
     $('worldViewport').scrollTo({ top: 0, behavior: 'auto' });
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = motionPreference.matches;
     const width = scene.scale.width;
     const height = scene.scale.height;
     const groundY = Math.min(height * .34, 225);
@@ -1925,6 +1962,9 @@
       scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
       scene: {
         preload() {
+          this.load.on('progress', fraction => {
+            if (fraction > 0) $('eventText').textContent = 'Loading the ants and their world… ' + Math.round(100 * fraction) + '%';
+          });
           this.load.image('cq-world', ASSETS.world);
           this.load.image('cq-world-dry', ASSETS.dryWorld);
           this.load.spritesheet('cq-bird', '/assets/colonyquest/meadow-bird-atlas.webp', { frameWidth: 512, frameHeight: 512 });
@@ -1937,9 +1977,10 @@
         },
         update(time, delta) {
           if (!session || document.hidden) return;
-          this.tweens.timeScale = session.phase === 'paused' ? 0 : actionCamera && !growthPresentation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? ACTION_SPEED : 1;
+          this.tweens.timeScale = session.phase === 'paused' ? 0 : actionCamera && !growthPresentation && !motionPreference.matches ? ACTION_SPEED : 1;
           this.time.paused = session.phase === 'paused';
-          if (session.phase !== 'paused') feedbackClock += delta;
+          if (session.phase === 'paused') return;
+          feedbackClock += delta;
           updateForagingWorkers(delta);
           drawColonyFeedback();
           updateBirdFlight();
@@ -1963,10 +2004,10 @@
           if (time - (this.lastBirdHUD || 0) > 500) { this.lastBirdHUD = time; updateBirdPanel(); }
           if (reports.some(r => r.gathered || r.eaten)) {
             updateHUD(); refreshRewardAvailability(); saveLocal();
-            this.children.list.forEach(child => {
-              const id = child.getData?.('foodTeamId');
-              if (id) child.setText(`Pantry · ${session.teams.find(t => t.id === id)?.food || 0} food`);
-            });
+            for (const team of session.teams) {
+              const tag = colonyViews.get(team.id)?.pantryTag;
+              if (tag?.active) tag.setText(`Pantry · ${team.food || 0} food`);
+            }
           }
           if (time - (this.lastEconomySave || 0) > 5000 && ['question','reward'].includes(session.phase)) { this.lastEconomySave = time; saveState(); }
         },
@@ -2026,7 +2067,7 @@
     container.cargo = cargo;
     container.carriesFood = carriesFood;
     paintLegs();
-    if (animateLegs && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (animateLegs && !motionPreference.matches) {
       const baseScaleX = sprite.scaleX, baseScaleY = sprite.scaleY;
       const motion = scene.tweens.add({ targets: gait, phase: gait.phase + Math.PI * 2, duration: 1100, repeat: -1,
         onUpdate: () => {
@@ -2322,6 +2363,7 @@
       }
       drawTunnel(graphics, [junction, room], 12, material);
     }
+    let pantryTag = null;
     for (const room of rooms) {
       const newRoom = room === rooms.at(-1) && session.phase === 'event' && lastEvent?.key === 'upgrade-expansion' && lastEvent.teamId === team.id;
       const roomGraphics = scene.add.graphics().setDepth(1);
@@ -2356,7 +2398,7 @@
       const egg = team.eggs?.[0];
       const detail = room.kind === 'food' ? ` · ${team.food} food` : room.kind === 'guard' ? ` · ${Math.min(8, Math.max(0, team.soldiers - guards.indexOf(room) * 8))} soldiers` : room.kind === 'nursery' ? egg ? ` · egg: ${Math.max(1, egg.roundsLeft)} rounds` : ` · level ${team.queenLevel}` : '';
       const tag = chamberTag(room.x, room.y - roomHeight / 2 - 3, room.label + detail, zone.w);
-      if (room.kind === 'food') tag.setData('foodTeamId', team.id);
+      if (room.kind === 'food') pantryTag = tag;
       tag.setInteractive({ useHandCursor: true }).on('pointerdown', pointer => {
         if (pointer.event?.target === game.canvas) toast(core.roomBenefit(room));
       });
@@ -2443,11 +2485,11 @@
       const lastEvent = lastGameplayEvent();
       if (index === team.soldiers - 1 && session.phase === 'event' && lastEvent?.key === 'upgrade-soldiers' && lastEvent.teamId === team.id) revealRecruit(soldier);
     }
-    colonyViews.set(team.id, { zone, graphics, dome, ants, queen, rooms, center: nursery, sites, labels: [title, subtitle] });
+    colonyViews.set(team.id, { zone, graphics, dome, ants, queen, pantryTag, rooms, center: nursery, sites, labels: [title, subtitle] });
   }
 
   function revealRecruit(ant) {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (motionPreference.matches) return;
     ant.setScale(.2).setAlpha(.35);
     scene.tweens.add({ targets: ant, scaleX: 1, scaleY: 1, alpha: 1, duration: 850, ease: 'Sine.easeOut' });
   }
@@ -2501,7 +2543,7 @@
       const camera = scene.cameras.main;
       if (upgrade || !$('worldStory').classList.contains('hidden')) {
         actionCamera = true;
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reduced = motionPreference.matches;
         scene.tweens.timeScale = reduced || growthPresentation ? 1 : ACTION_SPEED;
         scene.time.timeScale = reduced || growthPresentation ? 1 : ACTION_SPEED;
         // Frame the room above the story banner, including space for dialogue.
@@ -2598,7 +2640,7 @@
     fitWorldImage('cq-world', worldWidth, height);
     const dryLayer = scene.textures.exists('cq-world-dry') ? fitWorldImage('cq-world-dry', worldWidth, height).setDepth(-29).setAlpha(previousBlend) : null;
     if (dryLayer) {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dryLayer.setAlpha(targetBlend); scene.seasonBlend = targetBlend; }
+      if (motionPreference.matches) { dryLayer.setAlpha(targetBlend); scene.seasonBlend = targetBlend; }
       else scene.tweens.add({ targets: dryLayer, alpha: targetBlend, duration: 1800, onUpdate: () => { scene.seasonBlend = dryLayer.alpha; } });
     }
     $('worldViewport').dataset.season = core.seasonStage(session);
@@ -2670,7 +2712,7 @@
     const stage = session.birdStage;
     const duration = stage === 'warning' ? 8000 : stage === 'attack' ? 10000 : 8000;
     const elapsed = duration - session.birdStageMs;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = motionPreference.matches;
     for (const actor of scene.birdActors) {
       const { bird, shadow, creature, seed, team, index, x, zone } = actor;
       if (!bird.active) continue;
@@ -2758,7 +2800,7 @@
       wordWrap: { width: width - 18 }, align: 'center',
     }).setOrigin(.5, 1).setDepth(30).setStroke('#fff9e8', 2);
     const pointer = scene.add.triangle(x, y + 6, 0, 0, 14, 0, 7, 9, 0xfff9e8, 1).setOrigin(.5, 0).setDepth(29);
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!motionPreference.matches) {
       bubble.setScale(.75).setAlpha(.2);
       pointer.setAlpha(.2);
       scene.tweens.add({ targets: [bubble, pointer], alpha: 1, scaleX: 1, scaleY: 1, duration: 260, ease: 'Back.easeOut' });
@@ -2775,7 +2817,7 @@
   function moveActionActor(actor, points, duration, onComplete) {
     if (!scene || !actor || !points.length) return;
     actor.setPosition(points[0].x, points[0].y);
-    if (actionCamera && !growthPresentation && !trackedActionActor && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (actionCamera && !growthPresentation && !trackedActionActor && !motionPreference.matches) {
       trackedActionActor = actor;
       const camera = scene.cameras.main;
       camera.panEffect.reset();
@@ -2956,7 +2998,7 @@
     if (!scene) return 250;
     const view = colonyViews.get(teamId);
     const team = session.teams.find(item => item.id === teamId);
-    if (!view || !team || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 250;
+    if (!view || !team || motionPreference.matches) return 250;
     const site = view.sites.nursery;
     const palette = core.TEAM_COLORS[team.colorIndex];
     playAntSound('hatch');
@@ -2990,7 +3032,7 @@
 
   function lightningStrike(withThunder = true, intensity = 1) {
     if (!scene) return;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = motionPreference.matches;
     const width = scene.scale.width;
     const height = scene.scale.height;
     const strikeX = width * (.2 + Math.random() * .6);
@@ -3025,7 +3067,7 @@
 
   function addRainField(count, intensity = 1) {
     if (!scene) return;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = motionPreference.matches;
     const width = scene.scale.width;
     const height = scene.scale.height;
     const floor = Math.min(225, height * .34);
@@ -3099,7 +3141,7 @@
     const width = scene.scale.width;
     const sun = scene.add.circle(width * .66, 45, 27, 0xffec9a, .75).setDepth(-2);
     scene.add.circle(width * .66, 45, 43, 0xffd071, .15).setDepth(-2);
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = motionPreference.matches;
     if (!reduced) {
       scene.tweens.add({ targets: sun, alpha: .45, scale: 1.15, duration: 2400, yoyo: true, repeat: -1 });
       for (let i = 0; i < 9; i++) {
@@ -3114,7 +3156,7 @@
     const progress = turnProgress();
     if (session.seasonRules && (!session.rainOccurred || session.birdStage !== 'rain')) return;
     if (!session.seasonRules && progress < .42) return;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = motionPreference.matches;
     const width = scene.scale.width;
     const height = scene.scale.height;
     const veil = scene.add.rectangle(width / 2, height / 2, width, height, 0x162c3c, Math.min(.3, .07 + progress * .2)).setScrollFactor(0).setDepth(10);
@@ -3137,7 +3179,7 @@
     const spider = scene.add.container(point.x, point.y).setDepth(24).setScale(scale);
     const creature = scene.add.sprite(0, -8, 'cq-spider', 0).setDisplaySize(120, 120);
     spider.add(creature);
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!motionPreference.matches) {
       let elapsed = 0;
       let previousX = spider.x;
       const animate = (_time, delta) => {
@@ -3165,7 +3207,7 @@
     if (key === 'predator') {
       const shadow = scene.add.ellipse(entrance.x + view.zone.w * .4, entrance.y - 4, 64, 12, 0x14201b, .3).setDepth(10);
       worldEventPresentation.push(shadow);
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) scene.tweens.add({ targets: shadow, x: entrance.x + 35, scaleX: 1.25, duration: 1800, ease: 'Sine.easeOut' });
+      if (!motionPreference.matches) scene.tweens.add({ targets: shadow, x: entrance.x + 35, scaleX: 1.25, duration: 1800, ease: 'Sine.easeOut' });
       const spider = createMeadowSpider({ x: entrance.x + Math.min(78, view.zone.w * .3), y: entrance.y - 35 }, .72);
       worldEventPresentation.push(spider);
       scene.tweens.add({ targets: spider, x: spider.x - 12, y: spider.y + 4, angle: 3, duration: 720, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -3199,7 +3241,7 @@
   }
 
   function playSpiderSwarm() {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = motionPreference.matches;
     const camera = scene.cameras.main, width = camera.width, height = camera.height;
     const swarm = [];
     // Show the actual loss at its source, not only in the resource counters.
@@ -3251,7 +3293,7 @@
     const view = colonyViews.get(teamId) || colonyViews.values().next().value;
     const team = session.teams.find(item => item.id === teamId) || currentTeam();
     const palette = team ? core.TEAM_COLORS[team.colorIndex] : core.TEAM_COLORS[0];
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = motionPreference.matches;
     if (key === 'predator' && lastGameplayEvent()?.beforeTeams) return playSpiderSwarm();
     if (reducedMotion && key !== 'heavy-rain') return 2500;
     if (key === 'heavy-rain') {
@@ -3639,12 +3681,13 @@
     try { await saveSetup(); showNotice('Setup saved.'); }
     catch (error) { showNotice(error.message); }
   });
+  window.addEventListener('online', retrySave);
   $('startBtn').addEventListener('click', startNewMatch);
   $('resumeBtn').addEventListener('click', () => enterGame().catch(error => showNotice(error.message)));
   $('discardBtn').addEventListener('click', async () => {
     if (!confirm('Discard the saved ColonyQuest match and arrange new teams?')) return;
-    try { await request('/session', { method: 'DELETE' }); } catch {}
-    session = null; clearLocal(); renderSetup();
+    try { await discardSession(); renderSetup(); }
+    catch (error) { showNotice(error.message); }
   });
   $('answers').addEventListener('click', event => {
     const button = event.target.closest('[data-choice]');
@@ -3675,7 +3718,8 @@
       updateHUD();
       button.disabled = true;
       const saved = await saveState();
-      $('deductStatus').textContent = `${amount} ${resource} deducted from ${team.name}.${saved ? ' Saved.' : ' Saved on this computer; server save will retry.'} Answer marks unchanged.`;
+      const status = saved ? 'Saved.' : localSaved ? 'Saved on this computer.' : 'Unable to save.';
+      $('deductStatus').textContent = `${amount} ${resource} deducted from ${team.name}. ${status} Answer marks unchanged.`;
     } catch (error) { $('deductStatus').textContent = error.message; }
     finally { deductionPending = false; button.disabled = session?.phase === 'ended'; }
   });
@@ -3725,8 +3769,8 @@
   $('endGameBtn').addEventListener('click', () => { if (confirm('End ColonyQuest for the whole class and show the results?')) finishMatch().catch(error => toast(error.message)); });
   $('backToSetupBtn').addEventListener('click', leaveGameForSetup);
   $('playAgainBtn').addEventListener('click', async () => {
-    try { await request('/session', { method: 'DELETE' }); } catch {}
-    session = null; clearLocal(); leaveGameForSetup();
+    try { await discardSession(); leaveGameForSetup(); }
+    catch (error) { toast(error.message); }
   });
   document.addEventListener('keydown', event => {
     if ($('questionOverlay').classList.contains('hidden') || answerLocked) return;

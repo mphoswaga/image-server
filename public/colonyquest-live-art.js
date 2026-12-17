@@ -3,6 +3,7 @@
   'use strict';
   const load = (name) => {
     const image = new Image();
+    image.decoding = 'async';
     image.src = '/assets/colonyquest/' + name + '.webp';
     return image;
   };
@@ -17,6 +18,7 @@
     bird: load('meadow-bird-atlas'),
     spider: load('meadow-spider-atlas'),
   };
+  window.ColonyHabitatImages = [art.meadow, art.soil, art.chamber, art.queen, art.worker, art.guard];
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mix = (a, b, t) => a + (b - a) * t;
@@ -76,7 +78,8 @@
       this.spriteBuilds = 0;
       this.spritePixels = 0;
       this.stopped = false;
-      this.raf = requestAnimationFrame((t) => this.draw(t));
+      this.onFrame = time => this.draw(time);
+      this.raf = requestAnimationFrame(this.onFrame);
     }
     destroy() {
       this.stopped = true;
@@ -103,7 +106,7 @@
         this.effects = [];
         this.seen.clear();
         this.roomBirths.clear();
-        this.layoutTransition = null;
+        this.layoutTransition = this.settledLayout = null;
         this.displayedRooms = null;
         this.clock = 0;
         this.dryFade = Number(!!state?.world?.dryOccurred && !state?.world?.rainOccurred);
@@ -328,6 +331,12 @@
       const bottom = h < 350 ? 30 : 70;
       const depth = Math.max(100, h - surface - bottom);
       const definitions = this.rooms(colony);
+      // Geometry is independent of ants, stock levels, weather and timers.
+      const duel = !!this.state?.duel;
+      const signature = [w, h, duel, colony.pantryBuilt, colony.barracksBuilt,
+        colony.barracksAnnexes, colony.workerLodges, colony.expansionRooms, colony.territory].join(':');
+      if (this.settledLayout?.signature === signature) return this.settledLayout;
+      this.settledLayout = null;
       const visible = definitions.slice(0, 19);
       const rows = 1 + Math.ceil((visible.length - 1) / 2);
       const floorHeight = depth / Math.max(2, rows);
@@ -344,7 +353,7 @@
       const smartboard = this.state?.duel && window.ColonyHabitatLayout?.fit(visible,w,h);
       if(smartboard)rooms.splice(0,rooms.length,...smartboard.rooms);
       this.canvas.dataset.habitatView=smartboard?'smartboard':'individual';
-      const signature = w + ':' + h + ':' + visible.map((room) => room.id).join(',');
+
       if (this.layoutTransition?.signature !== signature) {
         this.layoutTransition = {
           signature,
@@ -360,8 +369,9 @@
         if (before && moving < 1)
           for (const key of ['x', 'y', 'rx', 'ry']) room[key] = mix(before[key], room[key], moving);
       }
-      this.displayedRooms = rooms.map((room) => ({ ...room }));
-      return {
+      this.displayedRooms = rooms;
+      const geometry = {
+        signature,
         w,
         h,
         surface:smartboard?smartboard.surface:surface,
@@ -371,6 +381,8 @@
         pantry: rooms.find((r) => r.kind === 'food') || rooms[0],
         size: smartboard?smartboard.size:clamp(Math.min(w / 15, depth / 5), 19, 64),
       };
+      if (moving === 1 || !this.layoutTransition.before.size) this.settledLayout = geometry;
+      return geometry;
     }
     tunnel(path, width, progress = 1) {
       const c = this.ctx;
@@ -919,7 +931,7 @@
       c.restore();
     }
     workerJourney(i, g, colony) {
-      const repair = this.effects.findLast((effect) => effect.kind === 'repair');
+      const repair = i === 0 && this.effects.findLast((effect) => effect.kind === 'repair');
       if (i === 0 && repair && this.state?.story?.key !== 'rain') {
         const p = clamp((this.clock - repair.start) / repair.duration, 0, 1);
         const target = g.pantry;
@@ -1097,12 +1109,10 @@
         (e) => ['expansion', 'defense'].includes(e.kind) && this.clock - e.start < 7000,
       );
       const hatch = this.effects.findLast((e) => ['workers', 'hatch'].includes(e.kind));
-      this.workers = Array.from({ length: Math.min(24, Math.max(0, colony.workers ?? 1)) }, (_, i) =>
-        this.workerJourney(i, g, colony),
-      );
-      for (const worker of this.workers.filter(
-        (a) => !(building && a.id === 0) && !(hatch && a.id === this.workers.length - 1),
-      ))
+      this.workers.length = Math.min(24, Math.max(0, Math.floor(colony.workers ?? 1)));
+      for (let i = 0; i < this.workers.length; i++) {
+        const worker = this.workers[i] = this.workerJourney(i, g, colony);
+        if ((building && i === 0) || (hatch && i === this.workers.length - 1)) continue;
         this.ant(
           worker.x,
           worker.y,
@@ -1114,6 +1124,7 @@
           !['gathering', 'unloading', 'tending', 'nursing', 'building', 'stocking'].includes(worker.job),
           worker.job,
         );
+      }
       // Guards patrol the entrance rather than shuffling in one fixed line.
       const guards = Math.min(8, Math.max(0, (colony.soldiers || 0) - (colony.raidAway || 0)));
       const recruit = this.effects.findLast((e) => e.kind === 'soldiers');
@@ -1458,7 +1469,7 @@
     }
     draw(t) {
       if (this.stopped) return;
-      this.raf = requestAnimationFrame((time) => this.draw(time));
+      this.raf = requestAnimationFrame(this.onFrame);
       if (document.hidden) { this.last = t; return; }
       // Keep game clocks time-based while capping decorative painting at 30fps.
       const duelProfile=!!this.state?.duel;
@@ -1466,11 +1477,25 @@
       const fps=duelProfile&&this.isRival&&!activeMoment?20:30;
       const interval = this.reduced ? 100 : 1000 / fps;
       if(duelProfile&&this.renderScale>1){this.renderScale=1;this.canvas.dataset.renderQuality='classroom';}
-      this.canvas.dataset.targetFps=String(this.reduced?10:fps);
+      const target = String(this.reduced ? 10 : fps);
+      if (this.canvas.dataset.targetFps !== target) this.canvas.dataset.targetFps = target;
       if (t - this.lastPaint < interval - 1) return;
       this.lastPaint = t;
       const dt = clamp(t - this.last, 0, 100);
       this.last = t;
+      const running = this.state &&
+        !['paused','ended','lobby'].includes(this.state.phase) &&
+        !['intro','results'].includes(this.state.duel?.stage) &&
+        !document.body.classList.contains('offline');
+      if (running) this.clock += dt;
+      // Skip layout reads and canvas allocations while an overlay covers both habitats.
+      if (!this.overview && document.body.classList.contains('raid-story-active')) {
+        if (!this.covered) this.raidMoment?.clear();
+        this.covered = this.needsPaint = true;
+        return;
+      }
+      this.covered = false;
+      if (!running && !this.needsPaint && t - (this.lastStaticPaint || 0) < 500) return;
       const paintStarted = performance.now();
       const canvas = this.canvas,
         c = this.ctx,
@@ -1483,16 +1508,6 @@
         canvas.height = Math.round(h * dpr);
       }
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const running =
-        this.state &&
-        !['paused', 'ended', 'lobby'].includes(this.state.phase) &&
-        !['intro','results'].includes(this.state.duel?.stage) &&
-        !document.body.classList.contains('offline');
-      if (running) this.clock += dt;
-      // The fullscreen raid story covers the habitats; keep their clocks but skip hidden painting.
-      if (!this.overview && document.body.classList.contains('raid-story-active')) { this.raidMoment?.clear(); this.needsPaint = true; return; }
-      // Static states need a refresh for newly loaded assets, not continuous animation.
-      if (!running && !this.needsPaint && t - (this.lastStaticPaint || 0) < 500) return;
       this.lastStaticPaint = t;
       this.needsPaint = false;
       this.frameCount++;
@@ -1534,9 +1549,11 @@
           c.translate(w/2,h/2);c.scale(zoom,zoom);c.translate(-focusX,-focusY);
         }
       }
-      this.canvas.dataset.buildZoom = zoom.toFixed(2);
-
-      this.canvas.dataset.raidZoom = zoom.toFixed(2);
+      const zoomText = zoom.toFixed(2);
+      if (this.canvas.dataset.buildZoom !== zoomText) {
+        this.canvas.dataset.buildZoom = zoomText;
+        this.canvas.dataset.raidZoom = zoomText;
+      }
       this.background(w, h, this.overview ? h * 0.65 : g.surface);
       if (this.overview) {
         for (let i = 0; i < 10; i++)
@@ -1583,14 +1600,14 @@
       }
       if (!this.overview) this.evidenceMoment(g);
       if (this.state?.story) window.ColonyStoryCanvas?.draw(this, g);
-      else this.canvas.dataset.story = '';
+      else if (this.canvas.dataset.story) this.canvas.dataset.story = '';
       c.restore();
       const duel = this.effects.findLast(e=>e.kind==='raid' && this.clock-e.start<e.duration);
       this.raidMoment?.pause(!running);
       if(duel && !['ended','lobby'].includes(this.state?.phase))this.raidMoment?.update(duel.event,(this.clock-duel.start)/duel.duration);
       else this.raidMoment?.clear();
       this.effects = this.effects.filter((e) => this.clock - e.start < e.duration);
-      if (!this.effects.length) this.canvas.dataset.action = '';
+      if (!this.effects.length && this.canvas.dataset.action) this.canvas.dataset.action = '';
       this.paintCost = this.paintCost * .9 + (performance.now() - paintStarted) * .1;
       if (this.frameCount > 30 && this.paintCost > 18 && this.renderScale > 1) {
         this.renderScale = 1;

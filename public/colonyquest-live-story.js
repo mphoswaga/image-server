@@ -6,12 +6,21 @@
     pip: 'pip-worker.webp',
     queen: 'queen.webp',
     guard: 'guardian.webp',
-    shoe: 'human-leg-shoe.png',
+
   })) {
     const image = new Image();
     image.src = '/assets/colonyquest/' + file;
     images[key] = image;
   }
+  // This large image is used only in the late footstep encounter.
+  function warmFootstep() {
+    if (images.shoe) return;
+    const image = images.shoe = new Image();
+    image.decoding = 'async';
+    image.fetchPriority = 'low';
+    image.src = '/assets/colonyquest/human-leg-shoe.png';
+  }
+  window.warmColonyFootstep = warmFootstep;
   const clamp = (n) => Math.max(0, Math.min(1, n));
   const lerp = (a, b, t) => a + (b - a) * t;
   const oval = (c, x, y, rx, ry, fill, stroke) => {
@@ -251,6 +260,7 @@
         }
         scene.sprite(images.guard, w * 0.48, ground - size * 0.26, size);
       } else if (story.key === 'footsteps-warning' || story.key === 'footsteps') {
+        warmFootstep();
         const warning = story.key === 'footsteps-warning';
         const shade = warning ? 0.15 + 0.15 * Math.sin(t * 3) : 0.25;
         c.fillStyle = `rgba(30,36,37,${shade})`;

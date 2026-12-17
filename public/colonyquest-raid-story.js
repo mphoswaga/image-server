@@ -54,7 +54,7 @@
    if(this.audio.paused&&!this.audio.ended&&!this.playPending){this.playPending=true;this.audio.play().catch(()=>{}).finally(()=>{this.playPending=false;if(this.node.hidden||!this.enabled||document.hidden)this.audio.pause();});}
 
   }
-  hide(){this.audio.pause();this.audio.currentTime=0;this.node.hidden=true;this.phase=null;this.eventId=null;document.body.classList.remove('raid-story-active');}
+  hide(){if(this.node.hidden)return;this.audio.pause();this.audio.currentTime=0;this.node.hidden=true;this.phase=null;this.eventId=null;document.body.classList.remove('raid-story-active');}
  }
  root.ColonyRaidStory=ColonyRaidStory;
 })(window);

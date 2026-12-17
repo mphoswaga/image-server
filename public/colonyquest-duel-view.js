@@ -218,7 +218,7 @@ window.ColonyDuelView = class {
     const signature = JSON.stringify([
       d.round,
       d.stage,
-      d.leaderboard,
+      d.leaderboard.slice(0, 10),
       d.pairs?.map((p) => [p.names, p.raid?.startedAt, p.queue?.at]),
     ]);
     if (this.key !== signature) {
@@ -344,7 +344,9 @@ window.ColonyDuelView = class {
       deadline = ["intro", "results"].includes(d.stage)
         ? d.stageUntil
         : d.deadline,
-      seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+      seconds = d.stage === "lobby" || !Number.isFinite(deadline)
+        ? (d.minutes || 3) * 60
+        : Math.max(0, Math.ceil((deadline - now) / 1000));
     this.el("[data-clock]").textContent = paused
       ? "Paused"
       : d.stage === "closing"

@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const { WebSocketServer } = require('ws');
 const { DATA_DIR } = require('./storage');
+const { transmit } = require('./public/colonyquest-frames');
 const { send, decode } = require('./fishquest-transport');
 const { ColonyMatch, ACTIVE } = require('./colonyquest-multiplayer');
 const DIR = path.join(DATA_DIR, 'colonyquest-multiplayer');
@@ -205,11 +206,24 @@ function createColonyQuestMultiplayer({
       );
     return [...histories.get(gameId)].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
   }
-  function payload(game, match) {
+  function payload(game, match, req) {
+    // Legacy dashboards still request every detail. New ones select at most one player.
+    const watch = req.get('X-Colony-Watch') ?? null;
+    const view = match?.snapshot(null, true, Date.now(), null, null, watch) || null;
+    if (view) {
+      const statuses = new Map();
+      for (const peer of groups.get(game.id) || []) {
+        if (!peer.replaced && peer.readyState === 1 && peer.identity.matchId === view.id)
+          statuses.set(peer.playerId, peer.deviceStatus);
+      }
+      for (const player of view.players) {
+        if (!player.npc) player.device = statuses.get(player.id) || (player.connected ? 'connected' : 'offline');
+      }
+    }
     const selected = match?.state.rosterIds || games.getRosterIds(game).map(String);
     return {
       title: game.lessonTitle,
-      match: match?.snapshot(null, true) || null,
+      match: view,
       classes: classes(game).map((c) => ({ id: c.id, name: c.name, count: c.students.length })),
       rosterIds: selected,
       attendance: classes(game)
@@ -258,7 +272,7 @@ function createColonyQuestMultiplayer({
   const route = '/api/game/:id/colonyquest-live';
   app.get(route, requireAuth, (req, res) => {
     const g = owner(req, res);
-    if (g) res.json(payload(g, getMatch(g.id)));
+    if (g) res.set('Cache-Control','private, no-store').json(payload(g, getMatch(g.id), req));
   });
   app.post(route + '/open', requireAuth, async (req, res) => {
     const g = owner(req, res);
@@ -269,7 +283,7 @@ function createColonyQuestMultiplayer({
         ids = Array.isArray(req.body?.rosterIds) ? [...new Set(req.body.rosterIds.map(String))] : assigned;
       if (assigned.length && !ids.length) throw Error('Choose a class for this game.');
       if (ids.some((id) => !assigned.includes(id))) throw Error('Choose a class assigned to this game.');
-      res.json(payload(g, await openMatch(g, { rosterIds: ids,duels:req.body.duels===true,duelMinutes:req.body.duelMinutes??3,gameMinutes:req.body.gameMinutes??15,teamMode:req.body.teamMode||'balanced',teamNames:req.body.teamNames||['Sun colony','Moon colony'] })));
+      res.json(payload(g, await openMatch(g, { rosterIds: ids,duels:req.body.duels===true,duelMinutes:req.body.duelMinutes??3,gameMinutes:req.body.gameMinutes??15,teamMode:req.body.teamMode||'balanced',teamNames:req.body.teamNames||['Sun colony','Moon colony'] }), req));
     } catch (e) {
       res.status(409).json({ error: e.message });
     }
@@ -282,7 +296,7 @@ function createColonyQuestMultiplayer({
         if (req.body.matchId !== m.state.id) throw Error('Refresh this game before changing a learner.');
         m.pausePlayer(req.body.playerId, req.body.paused);
       });
-      res.json(payload(g, getMatch(g.id)));
+      res.json(payload(g, getMatch(g.id), req));
     } catch (e) { res.status(409).json({error:e.message}); }
   });
   for (const command of ['start', 'skipStory', 'pause', 'resume', 'end'])
@@ -292,7 +306,7 @@ function createColonyQuestMultiplayer({
       try {
         await mutate(g.id, (m) => m[command]());
         if (command === 'end') await enqueue(g.id, () => finalize(g.id, getMatch(g.id)));
-        res.json(payload(g, getMatch(g.id)));
+        res.json(payload(g, getMatch(g.id), req));
       } catch (e) {
         res.status(409).json({ error: e.message });
       }
@@ -370,6 +384,9 @@ function createColonyQuestMultiplayer({
   }
   function broadcastNow(key) {
     if (!groups.get(key)?.size) return;
+    // A previous broadcast timer can fire while the next batch is still saving.
+    // Do not expose the speculative answers if that write later rolls back.
+    if (queues.has(key)) { broadcast(key); return; }
     const match = matches.get(key);
     if (!match) return;
     const game = games.getGame(match.state.gameId),
@@ -382,7 +399,7 @@ function createColonyQuestMultiplayer({
           ws.close(4003, 'Your access to this room changed');
           continue;
         }
-        send(ws, { type: 'state', state: match.snapshot(ws.playerId, false, now, players, ws.watchId) });
+        transmit(ws, match.snapshot(ws.playerId, false, now, players, ws.watchId), send, false, now);
       }
   }
   function attach(server) {
@@ -407,7 +424,7 @@ function createColonyQuestMultiplayer({
         ws.alive = true;
       });
       ws.on('error', () => {});
-      const timer = setTimeout(() => ws.close(4003, 'Please join the game again'), 5000);
+      const timer = setTimeout(() => ws.close(4010, 'Joining took too long'), 12000);
       timer.unref();
       ws.on('message', async (raw) => {
         const receivedAt = Date.now(),
@@ -416,6 +433,8 @@ function createColonyQuestMultiplayer({
         if (!ws.playerId) {
           if (message.type !== 'auth' || ws.authenticating) return;
           ws.authenticating = true;
+          ws.colonyFrames = message.frames === 1;
+          ws.deviceStatus = message.device === 'loading' ? 'loading' : 'connected';
           try {
             const claim = jwt.verify(message.token, jwtSecret);
             if (claim.type !== 'colonyquest-live') throw Error('Wrong ticket');
@@ -462,7 +481,7 @@ function createColonyQuestMultiplayer({
                 old.close(4002, 'Opened on another device');
               }
             groups.get(ws.key).add(ws);
-            send(ws, { type: 'state', state: m.snapshot(ws.playerId) });
+            transmit(ws, m.snapshot(ws.playerId), send, true);
           } catch {
             ws.close(4003, 'Please join the room again');
           }
@@ -472,7 +491,7 @@ function createColonyQuestMultiplayer({
           send(ws, { type: 'pong' });
           return;
         }
-        if (!['answer', 'upgrade', 'watch', 'skipStory', 'syncState'].includes(message.type)) return;
+        if (!['answer', 'upgrade', 'watch', 'skipStory', 'syncState', 'device'].includes(message.type)) return;
         if (!ws.commandWindow || receivedAt - ws.commandWindow > 1000) {
           ws.commandWindow = receivedAt;
           ws.commandCount = 0;
@@ -486,12 +505,17 @@ function createColonyQuestMultiplayer({
             m = getMatch(ws.key, ws.gameId);
           if (!g || !m || (!ws.identity.preview && !eligible(g, m, ws.identity)))
             throw Error('Your access to this room has changed.');
+          if (message.type === 'device') {
+            if (message.matchId === m.state.id && ['loading', 'ready', 'limited'].includes(message.status))
+              ws.deviceStatus = message.status;
+            return;
+          }
           if (message.type === 'syncState') {
             // Wait for in-flight answers to commit before returning their state.
             await enqueue(ws.key, () => {
               if (!ws.replaced && m.state.id === message.matchId &&
                   (ws.identity.preview || eligible(g, m, ws.identity))) {
-                send(ws, { type: 'state', state: m.snapshot(ws.playerId, false, Date.now(), null, ws.watchId) });
+                transmit(ws, m.snapshot(ws.playerId, false, Date.now(), null, ws.watchId), send, true);
               }
             });
             return;
@@ -502,7 +526,7 @@ function createColonyQuestMultiplayer({
               throw Error('Finish your questions before watching another colony.');
             if(message.target && !m.active().some(p=>p.id===message.target)) throw Error('Choose a colony in this room.');
             ws.watchId=message.target || null;
-            send(ws, {type:'state',state:m.snapshot(ws.playerId,false,Date.now(),null,ws.watchId)});
+            transmit(ws, m.snapshot(ws.playerId, false, Date.now(), null, ws.watchId), send, true);
             return;
           }
           await mutateChoice(ws.key, (match) => {
@@ -515,7 +539,7 @@ function createColonyQuestMultiplayer({
               match.answer(ws.playerId, message.round, message.choice, receivedAt);
             else match.upgrade(ws.playerId, message.round, message.key, message.target, receivedAt);
           });
-          send(ws, { type: 'state', state: getMatch(ws.key, ws.gameId).snapshot(ws.playerId) });
+          transmit(ws, getMatch(ws.key, ws.gameId).snapshot(ws.playerId), send);
           send(ws, { type: 'ack', commandId: message.commandId, accepted: true });
         } catch (e) {
           send(ws, { type: 'ack', commandId: message.commandId, accepted: false, error: e.message });

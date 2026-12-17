@@ -331,6 +331,7 @@ app.use((req, res, next) => {
 // same root-relative relpaths, so an image URL resolves from whichever has it.
 require('./fishquest-board-assets').registerFishBoardAssets(app);
 require('./tomato-tag').registerPage(app);
+const colonyPages = require('./colonyquest-assets').registerColonyAssets(app);
 app.use(express.static(MEDIA_DIR));
 app.get('/fishquest-client.js', (req, res) => {
   res.set('Cache-Control', 'no-store, max-age=0');
@@ -6951,9 +6952,10 @@ const moonquestStore = require('./moonquest-routes').installMoonQuest(app, {
   requireAuth, sessionSecret, roster, studentAccount, learnerPickerEntries, studentHandle, optionalStudentSession,
   joinLimiter, generationLimiter, uploadLimiter, reserve, capture, release, declareFree, costOf,
 });
-app.get('/colonyquest-live/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'colonyquest-live.html')));
-app.get('/colonyquest-live-play/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'colonyquest-live.html')));
-app.get('/colonyquest/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'colonyquest.html')));
+
+app.get('/colonyquest-live/:id', colonyPages.live);
+app.get('/colonyquest-live-play/:id', colonyPages.live);
+app.get('/colonyquest/:id', colonyPages.board);
 
 // Student assignment page (worksheet/exit-ticket/quiz online submission).
 app.get('/assignment/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'assignment.html')));

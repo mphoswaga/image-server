@@ -89,7 +89,7 @@ async function fixture(t, id, { withFish = false, individual = false } = {}) {
     if (fishWss) await new Promise((r) => fishWss.close(r));
     await new Promise((r) => server.close(r));
   });
-  async function join(student = 'S0', token = null) {
+  async function join(student = 'S0', token = null, frames = 0) {
     const m = live.getMatch(id),
       ws = new WebSocket(base.replace('http', 'ws') + '/ws/colonyquest-live');
     sockets.push(ws);
@@ -98,12 +98,15 @@ async function fixture(t, id, { withFish = false, individual = false } = {}) {
     ws.on('message', (raw) => {
       const msg = JSON.parse(raw);
       ws.messages.push(msg);
-      if (msg.type === 'state') ws.states.push(msg.state);
+      if (msg.type === 'state' || msg.type === 'patch') {
+        ws.baseline = require('../public/colonyquest-frames').receive(ws.baseline, msg);
+        ws.states.push(ws.baseline.state);
+      }
     });
     await once(ws, 'open');
     ws.send(
       JSON.stringify({
-        type: 'auth',
+        type: 'auth', frames,
         token:
           token ||
           jwt.sign(
@@ -506,4 +509,45 @@ test("a duel learner can request the current question without restarting the roo
   assert.equal(current.me.id, previous.me.id);
   assert.equal(current.deadline, previous.deadline);
   assert.deepEqual(current.question, previous.question);
+});
+
+for (const duels of [false, true]) test('mixed clients and selected work with duels=' + duels, async t => {
+  const f = await fixture(t, 'mixed-' + duels, {individual:true});
+  const m = await f.live.openMatch(f.game, {rosterIds:['classA'],duels});
+  const modern = await f.join('S0', null, 1), old = await f.join('S1');
+  await until(() => modern.states.length && old.states.length);
+  const matchId = m.state.id, player = modern.states.at(-1).me.id;
+  modern.send(JSON.stringify({type:'device',matchId,status:'ready'}));
+  await f.live.mutate(f.game.id, match => {
+    match.state.storyVersion = 0;
+    match.start(Date.now() - (duels ? 5001 : 0));
+    match.tick(Date.now());
+  });
+  await until(() => modern.states.at(-1).phase === 'answer' && old.states.at(-1).phase === 'answer');
+  modern.send(JSON.stringify({type:'answer',matchId,choice:0,round:0,commandId:'one'}));
+  await until(() => modern.messages.some(msg => msg.type === 'ack' && msg.accepted));
+  assert.equal(modern.states.at(-1).phase, 'upgrade');
+  assert.ok(modern.messages.some(msg => msg.type === 'patch'));
+  assert.ok(!old.messages.some(msg => msg.type === 'patch'));
+  const dashboard = async watch => (await (await fetch(f.api,{headers:{'X-Colony-Watch':watch}})).json()).match;
+  const summary = await dashboard('-');
+  assert.equal(summary.players.find(p => p.id === player).device, 'ready');
+  assert.deepEqual(summary.studentWork, []);
+  const selected = await dashboard(player);
+  assert.equal(selected.studentWork.length, 1);
+  assert.equal(selected.studentWork[0].answers[0].choice, 0);
+  assert.equal(old.states.at(-1).studentWork, undefined);
+  assert.equal(old.states.at(-1).question.correctIndex, undefined);
+  assert.ok(!old.states.at(-1).players.some(p => p.device));
+  const full = modern.messages.filter(m => m.type === 'state').length;
+  modern.send(JSON.stringify({type:'syncState',matchId}));
+  await until(() => modern.messages.filter(m => m.type === 'state').length > full);
+  assert.equal(modern.states.at(-1).me.choice, 0);
+  modern.terminate();
+  await until(() => !m.player(player).connected);
+  const back = await f.join('S0', null, 1);
+  await until(() => back.states.length);
+  assert.equal(back.messages[0].type,'state');
+  assert.equal(back.states[0].me.choice,0);
+  assert.equal(m.player(player).answers.length,1);
 });

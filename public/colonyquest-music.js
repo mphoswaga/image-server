@@ -17,7 +17,7 @@
     constructor(onTrack = () => {}) {
       this.media = document.createElement('audio');
       this.media.hidden = true;
-      this.media.preload = 'auto';
+      this.media.preload = 'none';
       this.media.dataset.colonyMusic = 'true';
       this.media.volume = 0.3;
       document.body.appendChild(this.media);
@@ -27,7 +27,7 @@
       this.blocked = false;
       this.failed = new Set();
       this.onTrack = onTrack;
-      this.selectTrack();
+      // Learner devices never play the class soundtrack. Do not even attach a URL.
       this.media.addEventListener('ended', () => {
         this.failed.clear();
         this.next();
@@ -79,6 +79,7 @@
     }
     setActive(active) {
       this.active = !!active;
+      if (this.active && !this.media.hasAttribute('src')) this.selectTrack();
       this.sync();
     }
     setVolume(volume) {

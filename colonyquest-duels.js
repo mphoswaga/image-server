@@ -425,7 +425,7 @@ target && !target.removed
       } else begin(this, now);
     }
   };
-  P.snapshot = function (id, teacher, now, sharedPlayers, watchId) {
+  P.snapshot = function (id, teacher, now, sharedPlayers, watchId, studentWorkId) {
     const out = base.snapshot.call(
         this,
         id,
@@ -433,6 +433,7 @@ target && !target.removed
         now,
         sharedPlayers,
         watchId,
+        studentWorkId,
       ),
       d = this.state.duels;
     if (!d) return out;
