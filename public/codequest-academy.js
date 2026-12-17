@@ -3,6 +3,15 @@
  const G=CodeQuestGuide,C=CodeQuestLab, curriculum=CodeQuestCurriculum,$=id=>document.getElementById(id);
  const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
  const button=(text,handler,cls='secondary')=>{const b=node('button',text,cls);b.type='button';b.onclick=handler;return b;};
+ const Finn=window.CaptainFinn;
+ const greeting=Finn.create(()=>{
+  const next=curriculum.path(grade).find(m=>!done(m));
+  const tips=['My arrow shows which way I’ll move. Try Learn to play!',next?'Your next Grade '+grade+' adventure is “'+next.title+'”.':'All missions complete! Try building your own route in Open workshop.','Turn left or right to change where I face. My boots stay on the same square!'];
+  $('finnTip').textContent=tips[tip++%tips.length];
+ });
+ let tip=0;
+ greeting.setAttribute('aria-label','Ask Captain Finn for a tip');
+ $('meetFinn').replaceWith(greeting);
  const mem=new Map();
  const read=key=>{try{return localStorage.getItem(key)??mem.get(key)??null;}catch{return mem.get(key)??null;}};
  const write=(key,value)=>{mem.set(key,value);try{localStorage.setItem(key,value);}catch{}};
@@ -16,6 +25,8 @@
  function initial(){const p=new URLSearchParams(location.search),g=Number(p.get('grade'));grade=curriculum.grades.includes(g)?g:2;const id=p.get('mission'),m=id==='sandbox'?curriculum.sandbox:curriculum.path(grade).find(l=>l.id===id&&l.kind!=='island');if(m)open(m,false);else hub(false);}
  function hub(update=true){stop();lesson=null;$('hub').hidden=false;$('workshop').hidden=true;if(update)setURL(null);renderHub();}
  function renderHub(){
+  tip=0;$('finnTip').textContent='Ahoy! I’m Captain Finn. Tap me for a tip or choose your grade below.';
+  Finn.react(greeting,'hello');
   $('grades').replaceChildren();for(const g of curriculum.grades){const b=button('',()=>{grade=g;hub();},'');b.append(node('b','Grade '+g),node('span',curriculum.gradeInfo[g].name));b.setAttribute('aria-current',String(grade===g));$('grades').append(b);}
   const info=curriculum.gradeInfo[grade],path=curriculum.path(grade),count=path.filter(done).length;
   const upcoming=path.find(m=>!done(m));
@@ -71,7 +82,7 @@
   setupBoard(m.scenarios[0],0);if(m.kind==='predict')renderPrediction();else renderEditor();window.scrollTo({top:0,behavior:'instant'});
  }
  function clearFeedback(text){$('result').className='result';$('result').textContent=text;$('testResults').replaceChildren();$('next').hidden=true;}
- function result(text,kind){$('result').className='result'+(kind?' '+kind:'');$('result').textContent=text;}
+ function result(text,kind){if(kind&&actor)Finn.react(actor.firstChild,kind);$('result').className='result'+(kind?' '+kind:'');$('result').textContent=text;}
  function getList(path){return path.reduce((obj,key)=>obj[key],program);}
  function isTarget(path){return JSON.stringify(target)===JSON.stringify(path);}
  function blockCount(list){return list.reduce((n,b)=>n+1+blockCount(b.body||[])+blockCount(b.otherwise||[]),0);}
@@ -146,10 +157,14 @@
   boardScene=s;visited=new Set();const board=$('board'),size=s.size||5;board.style.gridTemplateColumns=`repeat(${size},minmax(0,1fr))`;board.replaceChildren();for(let y=0;y<size;y++)for(let x=0;x<size;x++){const tile=node('div',undefined,'tile');tile.dataset.cell=`${x},${y}`;tile.append(node('small',coordinates(x,y)));if((s.rocks||[]).some(r=>r[0]===x&&r[1]===y)){const rock=node('img');rock.src='/assets/codequest/rock.svg';rock.alt='';tile.append(rock);}if(!(G.safe(lesson)&&index===1)&&s.expect?.x===x&&s.expect?.y===y)tile.classList.add('flag');
    if(s.visits?.some(([a,b])=>a===x&&b===y))tile.classList.add('checkpoint');
    if(x===size-1&&y===0&&lesson.allowed.includes('lamp')){const beacon=node('span',undefined,'scene-beacon');beacon.setAttribute('aria-hidden','true');beacon.append(node('i'),node('i'),node('i'));tile.append(beacon);}board.append(tile);}
-  actor=node('div',undefined,'explorer');actor.style.width=actor.style.height=100/size+'%';const avatar=node('img');avatar.src='/assets/codequest/assessment-pirate.svg';avatar.alt='';actor.append(avatar,node('span','→','facing'));board.append(actor);
+  actor=node('div',undefined,'explorer');actor.style.width=actor.style.height=100/size+'%';$('finnAdvice').textContent='Tap Finn to check the path ahead.';
+  const avatar=Finn.create(()=>{
+   if(running)return false;
+   $('finnAdvice').textContent=Finn.ahead(avatar,size,(x,y)=>(s.rocks||[]).some(([a,b])=>a===x&&b===y));
+  });actor.append(avatar,node('span','→','facing'));board.append(actor);
   const [x,y,d]=s.start||[0,2,1];draw({x,y,d,lamp:!!s.lamp,counter:s.counter??0,signal:null});$('scenarioLabel').textContent=lesson.kind==='sandbox'?'Free play':lesson.kind==='predict'?'Predict first':`Test ${index+1} of ${lesson.scenarios.length}`;$('scenarioHint').textContent=G.safe(lesson)?(index?'The rock blocks C3. Stay on B3 and switch on the lighthouse.':'Start on B3 facing right. The flag is one step away on C3.'):s.expect?.x!==undefined&&s.expect?.y!==undefined? (s.visits?.length?'Visit the four ringed squares. The flag marks the final square.':'The flag marks the required final square. The arrow shows the explorer’s direction.'):'Use the beacon and counter to observe the program’s output.';
  }
- function draw(frame){const size=boardScene.size||5;actor.style.left=frame.x*100/size+'%';actor.style.top=frame.y*100/size+'%';actor.lastChild.textContent=['↑','→','↓','←'][frame.d];$('lamp').classList.toggle('on',frame.lamp);$('board').querySelector('.scene-beacon')?.classList.toggle('on',frame.lamp);$('lampText').textContent=frame.lamp?'On':'Off';$('counter').textContent=String(frame.counter);$('signal').textContent=frame.signal?frame.signal[0].toUpperCase()+frame.signal.slice(1):'None';$('board').setAttribute('aria-label',`Explorer at ${coordinates(frame.x,frame.y)}, facing ${['up','right','down','left'][frame.d]}; beacon ${frame.lamp?'on':'off'}; counter ${frame.counter}.`);if(frame.op==='move'){const key=`${frame.x},${frame.y}`;if(!visited.has(key)){visited.add(key);$('board').querySelector(`[data-cell="${key}"]`)?.classList.add('visited');}}
+ function draw(frame){Finn.show(actor.firstChild,frame,240);if(frame.op)$('finnAdvice').textContent='Tap Finn to check the path ahead.';const size=boardScene.size||5;actor.style.left=frame.x*100/size+'%';actor.style.top=frame.y*100/size+'%';actor.lastChild.textContent=['↑','→','↓','←'][frame.d];$('lamp').classList.toggle('on',frame.lamp);$('board').querySelector('.scene-beacon')?.classList.toggle('on',frame.lamp);$('lampText').textContent=frame.lamp?'On':'Off';$('counter').textContent=String(frame.counter);$('signal').textContent=frame.signal?frame.signal[0].toUpperCase()+frame.signal.slice(1):'None';$('board').setAttribute('aria-label',`Explorer at ${coordinates(frame.x,frame.y)}, facing ${['up','right','down','left'][frame.d]}; beacon ${frame.lamp?'on':'off'}; counter ${frame.counter}.`);if(frame.op==='move'){const key=`${frame.x},${frame.y}`;if(!visited.has(key)){visited.add(key);$('board').querySelector(`[data-cell="${key}"]`)?.classList.add('visited');}}
   $('scripts').querySelectorAll('.active').forEach(el=>el.classList.remove('active'));
   if(frame.op==='then'||frame.op==='otherwise'){
    const selected=[...frame.path,frame.op==='then'?'body':'otherwise'].join('-');
@@ -222,7 +237,7 @@
   ];
   const scene={size:3,start:[0,2,1]},steps=[];
   let generation=0,avatar;
-  function position(f){
+  function position(f){Finn.show(avatar.firstChild,f,320);
    avatar.style.left=f.x*100/3+'%';avatar.style.top=f.y*100/3+'%';
    avatar.lastChild.textContent=['↑','→','↓','←'][f.d];
    board.setAttribute('aria-label','Pirate at '+coordinates(f.x,f.y)+'. Flag at B2.');
@@ -243,7 +258,10 @@
   board.style.gridTemplateColumns='repeat(3,1fr)';
   for(let i=0;i<9;i++)board.append(node('div',undefined,'tile'+(i===4?' flag':'')));
   avatar=node('div',undefined,'explorer');avatar.style.width=avatar.style.height='33.333%';
-  const img=node('img');img.src='/assets/codequest/assessment-pirate.svg';img.alt='';
+  const img=Finn.create(()=>{
+   if(steps.length===0)$('tourHint').textContent='I’m on A3. Choose Move forward to take me right to B3.';
+   else if(steps.length<3)instruct();
+  });
   avatar.append(img,node('span','→','facing'));board.append(avatar);
   $('how').onclick=$('introTour').onclick=()=>{if(running)return;reset();dialog.showModal();};
   $('tourClose').onclick=()=>dialog.close();dialog.onclose=()=>generation++;
@@ -255,7 +273,7 @@
     position(f);$('tourHint').textContent=C.ops[f.op].name+' · '+coordinates(f.x,f.y);
     await new Promise(resolve=>setTimeout(resolve,750));if(generation!==token)return;
    }
-   $('tourHint').textContent='You reached the flag! In a mission, add blocks in order and test them. You can change your steps and try again.';
+   Finn.react(img,'success');$('tourHint').textContent='You reached the flag! In a mission, add blocks in order and test them. You can change your steps and try again.';
    $('tourRun').textContent='Finish';$('tourRun').disabled=false;
   };
  }

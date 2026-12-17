@@ -137,8 +137,22 @@ function makeIsland(el,m,variant='captain',avatar=avatarFor(state?.me)){if(!m.ch
   tile.setAttribute('aria-label', 'Row '+(y+1)+', column '+(x+1)+': lookout flag');
   tile.append(flag);
 }
-el.append(tile);}const pirate=document.createElement('div');pirate.className='pirate';setVariant(pirate,variant,avatar);pirate.innerHTML=pirateMarkup();el.append(pirate);voyage?.board(el,m);frame(el,{x:m.start[0],y:m.start[1],d:m.start[2],carrying:false},false);}
-function frame(el,f,success){const key=[f.x,f.y,f.d,f.carrying,f.event,f.block,success].join(':');if(el._frameKey===key)return;el._frameKey=key;el.dataset.action=f.event||'';const p=el.querySelector('.pirate');if(!p)return;p.style.gridColumn = (f.x + 1) + ' / span 1';p.style.gridRow = (f.y + 1) + ' / span 1';p.dataset.facing=['north','east','south','west'][f.d];p.setAttribute('role','img');p.setAttribute('aria-label','Pirate facing '+['up','right','down','left'][f.d]);p.querySelector('small').textContent=['↑','→','↓','←'][f.d];p.classList.toggle('carrying',f.carrying);p.classList.toggle('blocked',f.event==='blocked');voyage?.step(el,f,success,el.id!=='island');el.classList.toggle('success',success);const tiles=el.children,land=tiles[f.y*el._mission.size+f.x];if(land?.classList.contains('tile'))land.classList.add('trail');const chest=tiles[el._mission.chest[1]*el._mission.size+el._mission.chest[0]];if(chest){if(f.x===el._mission.chest[0]&&f.y===el._mission.chest[1])el._treasureRevealed=true;const show=!f.carrying&&(!el._mission.hideTreasure||el._treasureRevealed);const text=show?'💰':'';if(chest.textContent!==text)chest.textContent=text;chest.classList.toggle('treasure',show);chest.classList.toggle('treasure-collected',!!f.carrying);}}
+el.append(tile);}const pirate=document.createElement('div');pirate.className='pirate';setVariant(pirate,variant,avatar);if(assessment?.practice && window.CaptainFinn){
+ let advice=$('islandAdvice');
+ if(!advice){
+  advice=document.createElement('div');advice.id='islandAdvice';advice.setAttribute('role','status');
+  $('testResult').before(advice);
+ }
+ advice.textContent='Tap Finn to check the path ahead.';
+ const finn=CaptainFinn.create(()=>{
+  const hint=CaptainFinn.ahead(finn,m.size,(x,y)=>C.at(m.water,x,y)||C.at(m.rocks,x,y));
+  advice.textContent=hint;
+ });
+ pirate.append(finn,document.createElement('small'));
+}else pirate.innerHTML=pirateMarkup();el.append(pirate);voyage?.board(el,m);frame(el,{x:m.start[0],y:m.start[1],d:m.start[2],carrying:false},false);}
+function frame(el,f,success){const key=[f.x,f.y,f.d,f.carrying,f.event,f.block,success].join(':');if(el._frameKey===key)return;el._frameKey=key;el.dataset.action=f.event||'';const p=el.querySelector('.pirate');if(!p)return;p.style.gridColumn = (f.x + 1) + ' / span 1';p.style.gridRow = (f.y + 1) + ' / span 1';p.dataset.facing=['north','east','south','west'][f.d];const finn=p.querySelector('.finn');
+ if(finn){if(f.event)$('islandAdvice').textContent='Tap Finn to check the path ahead.';CaptainFinn.show(finn,f,440);if(success)CaptainFinn.react(finn,'success');}
+ p.setAttribute('role',finn?'group':'img');p.setAttribute('aria-label','Pirate facing '+['up','right','down','left'][f.d]);p.querySelector('small').textContent=['↑','→','↓','←'][f.d];p.classList.toggle('carrying',f.carrying);p.classList.toggle('blocked',f.event==='blocked');voyage?.step(el,f,success,el.id!=='island');el.classList.toggle('success',success);const tiles=el.children,land=tiles[f.y*el._mission.size+f.x];if(land?.classList.contains('tile'))land.classList.add('trail');const chest=tiles[el._mission.chest[1]*el._mission.size+el._mission.chest[0]];if(chest){if(f.x===el._mission.chest[0]&&f.y===el._mission.chest[1])el._treasureRevealed=true;const show=!f.carrying&&(!el._mission.hideTreasure||el._treasureRevealed);const text=show?'💰':'';if(chest.textContent!==text)chest.textContent=text;chest.classList.toggle('treasure',show);chest.classList.toggle('treasure-collected',!!f.carrying);}}
 function drawOwn(){if(state&&!meta.teacher)makeIsland($('island'),mission(),training?'captain':variantFor(state.me));}
 function apply(d){meta=d;if(settingUp&&d.state?.phase==='ended'){state=null;render();return;}const oldState=state;state=d.state;
  if (state && oldState?.id===state.id && state.round===oldState.round && state.phase!=='build' && state.phase!=='paused') {

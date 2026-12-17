@@ -1,0 +1,15 @@
+button.finn,button.finn:hover,button.finn:active{
+ display:block;position:relative;flex:none;width:100%;height:auto;aspect-ratio:1;
+ background:transparent url('/assets/codequest/finn.webp') 0 80% / 1000% 600% no-repeat;
+ margin:0;padding:0;border:none;border-radius:30%;min-height:0;box-shadow:none;pointer-events:auto;cursor:pointer;touch-action:manipulation
+}
+button.finn:focus-visible{outline:3px solid #ffbd36;outline-offset:-3px}
+button.finn:hover{filter:drop-shadow(0 0 3px #fff9ad)}
+.intro button.finn{width:clamp(88px,17vw,188px);filter:drop-shadow(0 7px 6px #09223088)}
+.intro button.finn:hover{filter:drop-shadow(0 0 9px #ffda8380)}
+.intro #finnTip{max-width:46ch;color:#e2f9f5}
+.explorer .facing,.pirate .finn+small{pointer-events:none;z-index:2}
+.pirate .finn+small{color:white;background:#123846;padding:2px 4px}
+#finnAdvice{font-weight:600;color:#155768;margin:.55rem 0}
+@media(prefers-reduced-motion:reduce){.island .pirate:has(.finn){animation:none!important;transition:none!important}}
+#islandAdvice{font-size:13px;font-weight:700;line-height:1.35;color:#135d66;margin-top:6px}

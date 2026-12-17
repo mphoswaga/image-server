@@ -24,7 +24,7 @@
       'If two more children vote for Puzzles, update its total to 5 before comparing. Check what changed and what the question asks.'],
 
   ] : [
-    ['Give your pirate clear instructions', 'An algorithm is an ordered set of instructions. Your pirate reads the blocks from top to bottom, then down the next column.', '<div class="lesson-example"><img class="lesson-pirate" src="/assets/codequest/assessment-pirate.svg" alt="Your pirate"><b>Start → Move → Move → Collect</b><p>This code reaches a chest two squares straight ahead and collects it.</p></div>',
+    ['Give your pirate clear instructions', 'An algorithm is an ordered set of instructions. Your pirate reads the blocks from top to bottom, then down the next column.', '<div class="lesson-example"><img class="lesson-pirate" src="/assets/codequest/finn-hello.webp" alt="Your pirate"><b>Start → Move → Move → Collect</b><p>This code reaches a chest two squares straight ahead and collects it.</p></div>',
       'Move goes one square in the direction the pirate is facing. Collect works when the pirate is standing on the chest.'],
     ['Turn first. Then move.', 'Turn left and Turn right change the direction the pirate faces. A turn stays on the same square.', chips(['Facing up ↑','Turn right ↱','Now facing right →','Move one square →']),
       'Plan from the pirate’s point of view. When the pirate faces right, turning left points it up.'],
