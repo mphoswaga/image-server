@@ -57,6 +57,7 @@ const Battle = (() => {
     osc.stop(at + 1.2);
   }
   function mute() {
+    Lantern.stopVoice();
     for (const a of rage) a.pause();
   }
   let nova;
@@ -146,7 +147,18 @@ const Battle = (() => {
     $("salute").hidden=true;
     $("results").querySelector(".particles")?.remove();
   }
-  function celebrate(m){
+  document.getElementById("previewEnd").onclick=()=>{
+    Mission.stopPreview();
+    director.unlock();
+    Lantern.home({},()=>{},i=>music(i,false,true),()=>{},true);
+  };
+  function homecoming(m){
+    Lantern.home(m, spoken=>celebrate(m,spoken), i=>music(i,false,true), ()=>{
+      if(m.you<0 && !arena.muted && !document.hidden)victory?.play().catch(()=>{});
+    });
+    if(nova && $("homecoming").open)$("homecoming").append(nova);
+  }
+  function celebrate(m,spoken=false){
     const success=m.defense ? (m.squads?m.squads.some(g=>g.won):m.defense.won)
       :m.squads?m.squads.some(g=>g.score):m.players.some(p=>p.score);
     if(!success || !m.w)return;
@@ -155,11 +167,11 @@ const Battle = (() => {
       const rank=1+pilots.filter(p=>p.score>sorted[i]).length;
       if(rank<=3&&sorted[i]>0)row.dataset.medal=["🥇","🥈","🥉"][rank-1];
     });
-    const line="Brilliant flying, "+(className||"pilots")+"! Captain Sol here. You've made the whole fleet proud!";
+    const line="Brilliant flying, "+(className||m.sectionCode||"pilots")+"! Captain Sol here. You've made the whole fleet proud!";
     $("salute").textContent=line;
     $("salute").hidden=false;
     burst($("results"));
-    if(m.you<0 && victory)saluteTimer=setTimeout(()=>{
+    if(!spoken && m.you<0 && victory)saluteTimer=setTimeout(()=>{
       if(!arena.muted && !document.hidden && !$("results").hidden)victory?.play().catch(()=>{});
     },m.squads?6100:3050);
   }
@@ -196,6 +208,7 @@ const Battle = (() => {
       i = d.stage - 1;
     const order = $("order");
     if (!b) {
+      Lantern.call(f,null);
       if (voiced === i && voiced >= 0 && !rage[i].paused) rage[i].pause();
       if (d.burst && !old?.defense?.burst && old?.defense?.stage === d.stage &&
         f.time >= old.time && f.time - old.time <= 600 &&
@@ -257,6 +270,7 @@ const Battle = (() => {
         " more correct " +
         (d.barrier === 1 ? "answer" : "answers");
     if (d.rage && f.time < until) hint = "“" + taunts[i] + "”";
+    hint=Lantern.call(f,b,a.warning,d.rage && f.time<until,hint);
     if (order.textContent !== hint) order.textContent = hint;
     order.hidden = false;
   }
@@ -312,7 +326,7 @@ const Battle = (() => {
     c.restore();
   }
   return {
-    setVictory,clearFinal,celebrate,
+    setVictory,clearFinal,celebrate,homecoming,
     update,
     paint,
     reset,

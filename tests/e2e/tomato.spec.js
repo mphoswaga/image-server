@@ -719,3 +719,22 @@ test("Earth Defenders previews the same entrances and reactions as the game and 
   await expect(page.locator("#castQuote")).toHaveText("");
   await expect(page.locator("#voiceNote")).toBeVisible();
 });
+
+test("The Last Lantern preview closes without opening a match or revealing scores", async ({page})=>{
+  await page.goto("/tomato/?demo=1");
+  await expect(page.locator("#previewEnd")).toBeHidden();
+  await page.getByRole("button", {name:"Earth Defenders"}).click();
+  await page.getByRole("button", {name:"Preview ending"}).click();
+  await expect(page.locator("#lanternEnd")).toBeVisible();
+  await expect(page.locator("#homeTitle")).toHaveText(/last lantern|window|City/i);
+  await page.getByRole("button",{name:"Close preview"}).click();
+  await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("#heroes")).toBeHidden();
+  await expect(page.locator("#game")).toBeHidden();
+  await page.click("#open");
+  await page.click("#start");
+  await expect(page.locator("#lanternOpen")).toBeVisible();
+  await page.click("#skip");
+  await expect(page.locator("#nightEarth")).toBeVisible();
+  await expect(page.locator("#lanternOpen")).toBeHidden();
+});

@@ -24,6 +24,9 @@
     <link rel="stylesheet" href="squads.css" />
     <script defer src="squads.js"></script>
     <script defer src="command.js"></script>
+    <link rel="stylesheet" href="lantern.css" />
+    <script defer src="lantern.js"></script>
+    <script defer src="cinema.js"></script>
     <script defer src="battle.js"></script>
     <script defer src="lobby-music.js"></script>
     <script defer src="client.js"></script>
@@ -114,11 +117,12 @@
             earn a squad shield.
           </p>
           <fieldset id="castPreview" hidden>
-            <legend>Preview boss voices <span>AI-generated</span></legend>
+            <legend>Preview the story <span>AI-generated</span></legend>
             <div>
               <select aria-label="Boss" id="castChoice"></select>
               <button type="button" id="listenIntro">Entrance</button>
               <button type="button" id="listenRage">Reaction</button>
+              <button type="button" id="previewEnd">Preview ending</button>
             </div>
             <output id="castQuote" aria-live="polite"></output>
           </fieldset>
@@ -181,6 +185,7 @@
       </section>
       <section hidden id="briefing">
         <div class="viewport">
+          <canvas id="lanternOpen" hidden aria-hidden="true"></canvas>
           <div class="sunrise"></div>
           <img
             class="flagship"
@@ -208,8 +213,9 @@
         <div hidden id="waiting">
           Sector complete · Watching the other squads finish
         </div>
-        <div id="missionBar" hidden></div>
+        <div id="missionBar" hidden><canvas id="nightEarth" width="112" height="112" aria-hidden="true"></canvas><span id="missionLabel"></span></div>
         <div id="arrival" class="veil" hidden>
+          <canvas id="lanternGate" hidden aria-hidden="true"></canvas>
           <div id="bossPlace"></div>
           <div class="gate">
             <div id="bossArt">
@@ -317,6 +323,7 @@
         <div id="countIn" aria-hidden="true"><b>3</b><b>2</b><b>1</b></div>
         <h1 id="winner"></h1>
         <div id="podium"></div>
+        <p id="heroes" hidden></p>
         <p id="salute" hidden></p>
         <div id="awards" hidden></div>
         <div id="finishActions" hidden>
@@ -331,6 +338,11 @@
         </div>
       </section>
     </main>
+    <dialog id="homecoming" aria-labelledby="homeTitle">
+      <canvas id="lanternEnd" hidden aria-hidden="true"></canvas>
+      <div class="filmTitle"><strong id="homeTitle"></strong><p id="homeText"></p></div>
+      <button id="showScores">Show scores →</button>
+    </dialog>
     <div id="status" role="alert" hidden></div>
   </body>
 </html>

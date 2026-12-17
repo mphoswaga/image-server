@@ -156,6 +156,7 @@ choose("lives", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0]);
 choose("controls", ["keyboard", "mouse"]);
 choose("minutes", [3, 5, 8]);
 function setup(m) {
+  if(typeof Lantern!=="undefined") Lantern.reset();
   Command.reset();
   Battle.reset();
   Battle.clearFinal();
@@ -281,6 +282,7 @@ const lines = [
 let captionTimer, deadline;
 function briefing(ms, host) {
   show("briefing");
+  if(arena.room.defense) Lantern.opening(ms,score);
   const script =
     captain?.lines || (arena.room.defense ? Mission.briefing : lines);
   document.querySelector("#briefing h2").textContent = arena.room.defense
@@ -302,6 +304,7 @@ function briefing(ms, host) {
   update();
 }
 function stopBriefing() {
+  if(captionTimer) Lantern.stopFilm();
   clearInterval(captionTimer);
   captionTimer = null;
   score.pause();
@@ -383,6 +386,7 @@ function room(m) {
   const wasWaiting = arena.room?.waiting;
   if (m.phase === "lobby") Command.reset();
   arena.room = m;
+  Lantern.sync(m,fresh);
   Mission.sync(m);
   if (m.defense) {
     arena.loadFleet();
@@ -424,7 +428,8 @@ function room(m) {
   if (m.phase === "ended") {
     if (m.defense?.won && !wasWaiting) Battle.destroy(4);
     results(m);
-    Battle.celebrate(m);
+    if(Lantern.saved(m)) Battle.homecoming(m);
+    else Battle.celebrate(m);
     return;
   }
   if (m.phase === "lobby") {

@@ -901,6 +901,8 @@ class Arena {
           continue;
         }
         c.globalAlpha = e.flags & 2 ? 0.13 : e.id >= 40 ? 0.55 : 1;
+        if (!e.id && f.defense.stage === 5 && f.defense.rage)
+          Lantern.eclipse(c, x, y, f, this.quiet || this.reduced);
         this.fx.drawEnemy(
           c,
           e,

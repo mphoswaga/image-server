@@ -86,6 +86,20 @@ tracks.captain = {
     [20.75, "Keep that lantern shining. Ready, Aurora? Let's go!"],
   ],
 };
+// Shared, cached pilot warnings. A missing recording leaves the caption intact.
+for (const [id, line] of Object.entries({
+  charge: "He's charging! Move sideways!",
+  beam: "Watch the beam! Fly clear!",
+  vortex: "Stay clear of the vortex!",
+  shield: "Answer together! Break that shield!",
+})) {
+  tracks["sol_" + id] = {
+    voice: tracks.captain.voice,
+    character: tracks.captain.character + " Quick radio warning. Speak clearly in two seconds.",
+    seconds: 3.2,
+    lines: [[0.04, line]],
+  };
+}
 const words = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 async function record(text, track) {
   const options = {

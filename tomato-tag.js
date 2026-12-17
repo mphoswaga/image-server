@@ -132,6 +132,7 @@ function register({
         const code = classCode(
           classes.find((r) => r.id === room.rosterId)?.name,
         );
+        room.sectionCode = code;
         if (code)
           recordClass(code, !!match.defense, (ready, done) => {
             if (rooms.get(g.id) !== room || match.phase === "ended") return;
@@ -198,6 +199,7 @@ function register({
         h: s.h,
         players: rosters.get(s),
         code: room.code,
+        sectionCode: room.sectionCode,
         lives: s.lives,
         minutes: s.minutes,
         controls: s.controls,

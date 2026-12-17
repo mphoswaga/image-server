@@ -8,31 +8,31 @@ const Mission = (() => {
       "Swarm Queen",
       "Lunar Outpost",
       "A little fleet, guarding one tiny spark? Swarm, bring me the light of Earth!",
-      "The school lantern has caught the Queen’s eye. Break through her swarm.",
+      "The Queen’s moon lost its sun. She wants our lantern to warm her hive.",
     ],
     [
       "Titan Crusher",
       "Mars Gate",
       "Your shield is made of starlight. My fists are made of moons!",
-      "The lantern sends a warning from Mars. Slip between the shockwaves.",
+      "Titan built Mars Gate for his sleeping family. He wants our light to wake them.",
     ],
     [
       "The Phantom",
       "Saturn’s Rings",
       "You guard the gates. But I am the shadow, already inside.",
-      "A shadow slips through the rings. Look for the Phantom’s outline.",
+      "The Phantom lost his shadow in the rings. He needs our light to find it.",
     ],
     [
       "Storm Emperor",
       "Jupiter Station",
       "Listen to the thunder, pilots! My storm will open the final gate!",
-      "The last gate is cracking. Dodge the forks of lightning.",
+      "Once a rainmaker, the Emperor wants the spark to power a storm that never ends.",
     ],
     [
       "World Devourer",
       "Earth Orbit",
       "I swallowed a thousand suns. What makes your little Earth so bright?",
-      "One window glows below. Keep the lantern lit. Bring the whole fleet home.",
+      "He swallowed a thousand suns to escape the dark. He still fears one little flame.",
     ],
   ];
   for (const [i, chapter] of chapters.entries()) {
@@ -202,6 +202,7 @@ const Mission = (() => {
       if (scene) {
         clearInterval(timer);
         cancelAnimationFrame(portraitFrame);
+        Lantern.stopFilm();
         voice.pause();
         scene = 0;
         playing = false;
@@ -212,6 +213,7 @@ const Mission = (() => {
     }
     const running = m.phase === "play";
     if (scene === d.stage && playing === running) return;
+    Lantern.gate(d, running);
     arena.release();
     $("health").close();
     $("bossPortrait").alt = chapters[d.stage - 1][0];
@@ -266,7 +268,7 @@ const Mission = (() => {
       Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     const label =
       (boss
-        ? chapters[d.stage - 1][0] + " " + boss.health + "%"
+        ? (d.stage===5 && d.rage ? "Eclipse form" : chapters[d.stage - 1][0]) + " " + boss.health + "%"
         : d.stage
           ? "Gate secured"
           : "Scout wave") +
@@ -276,8 +278,9 @@ const Mission = (() => {
       next +
       " " +
       clock;
-    if ($("missionBar").textContent === label) return;
-    $("missionBar").textContent = label;
+    Lantern.update(frame,boss);
+    if ($("missionLabel").textContent === label) return;
+    $("missionLabel").textContent = label;
     $("missionBar").style.setProperty("--hp", (boss ? boss.health : 0) + "%");
   }
   return {
