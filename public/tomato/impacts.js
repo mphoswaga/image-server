@@ -342,6 +342,7 @@ const ImpactFX = (() => {
       this.kick = null;
       this.reaction = null;
       this.gaze = 0;
+      this.volleyAt = -Infinity;
       this.lastBreak = -Infinity;
       this.nextSound = 0;
     }
@@ -451,6 +452,9 @@ const ImpactFX = (() => {
           }
         }
         this.gaze += (target - this.gaze) * 0.32;
+        if(d.stage===1 && now-this.volleyAt>650 && f.shots.some(b=>
+          b.owner===255 && (b.x-boss.x)**2+(b.y-boss.y)**2<75**2))
+          this.volleyAt=now;
       }
       let cue;
       for (const p of f.players) {
@@ -613,8 +617,15 @@ const ImpactFX = (() => {
         c.translate(x-size/2,y-size*.385);
         c.scale(size/600,size*.77/460);
         const talking=d.rage && arena && !e.id && (!this.reaction || t-this.reaction.at>520);
+        const clock=arena.frame.time+Math.min(90,Math.max(0,t-arena.received));
+        const attack=FleetRules.pattern(d.stage,clock,d.rage);
+        attack.end=d.stage===2?4700:d.rage?6500:5400;
+        attack.phantom=!!(e.flags&2);
+        attack.guard=!!(e.flags&4);
+        attack.clone=e.id>=40;
+        attack.volleyAge=t-this.volleyAt;
         BossArt.draw(c,state.rig,damage,t,hp,e.id?null:this.reaction,this.gaze,
-          talking ? Battle.speech() : 0);
+          talking ? Battle.speech() : 0,false,true,attack);
         c.restore();
       } else {
       c.drawImage(

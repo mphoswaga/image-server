@@ -129,6 +129,7 @@
             <div>
               <select aria-label="Boss" id="castChoice"></select>
               <button type="button" id="previewOrigin">Preview film</button>
+              <button type="button" id="testReactions">Test reactions</button>
               <button type="button" id="listenIntro">Entrance</button>
               <button type="button" id="listenRage">Reaction</button>
               <button type="button" id="previewEnd">Preview ending</button>
@@ -348,6 +349,16 @@
         </div>
       </section>
     </main>
+    <dialog id="reactionStudio" aria-label="Test boss reactions">
+      <div><select aria-label="Choose a boss"></select><button id="closeStudio">Close</button></div>
+      <canvas width="900" height="520" aria-label="Animated boss"></canvas>
+      <output aria-live="polite"></output>
+      <div>
+        <button id="tryHit">Hit</button><button id="breakPart">Break armour</button>
+        <button id="tryAttack">Attack</button><button id="trySpeech">Speak</button>
+        <button id="tryReset">Reset</button>
+      </div>
+    </dialog>
     <dialog id="originPreview" aria-labelledby="bossName"></dialog>
     <dialog id="homecoming" aria-labelledby="homeTitle">
       <canvas id="lanternEnd" hidden aria-hidden="true"></canvas>

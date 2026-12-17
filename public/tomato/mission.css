@@ -148,3 +148,19 @@ body:has(#originPreview[open]) {overflow:hidden}
   font-size: 15px;
   min-height: 1.5em;
 }
+#reactionStudio {
+  width:min(92vw,840px); max-height:94dvh; padding:18px; color:white;
+  border:1px solid #556393; border-radius:22px; background:#0d1230;
+}
+#reactionStudio::backdrop {background:#020617dc}
+#reactionStudio>div {display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+#reactionStudio select {flex:1;min-width:140px}
+#reactionStudio button,#reactionStudio select {font-size:16px;padding:10px 14px;box-shadow:none}
+#reactionStudio>div:last-child button {flex:1 1 auto}
+#reactionStudio #tryHit {color:#061a29;background:#8dffdc}
+#reactionStudio canvas {
+  display:block;width:100%;height:auto;max-height:58dvh;object-fit:contain;cursor:crosshair;
+  margin:14px auto;border-radius:16px;background:radial-gradient(ellipse,#35447d77,transparent 72%),var(--sky,url(space.svg)) center/cover;
+}
+#reactionStudio output {display:block;text-align:center;min-height:2.4em;color:#c5ddff}
+#reactionStudio canvas {position:static;inset:auto;transform:none;max-width:100%;pointer-events:auto}

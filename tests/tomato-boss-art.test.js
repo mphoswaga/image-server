@@ -45,3 +45,27 @@ test("Faces react continuously through damage and speech",()=>{
     }
   }
 });
+test("Boss anticipation and release follow each attack window",()=>{
+  for(const i of [1,3,4]){
+    const at=cycle=>art.direction(i,0,false,{cycle,end:i===1?4700:5400});
+    assert.equal(at(2700).focus,1);
+    assert.equal(at(2700).release,0);
+    assert.equal(at(3300).release,1);
+    assert.equal(at(5100).release,i===1?0:1);
+    assert.equal(at(6000).release,0);
+  }
+  assert.equal(art.direction(0,0,false,{guard:true}).pride,.85);
+  assert.equal(art.direction(2,0,false,{phantom:true}).release,1);
+});
+test("Origin performances follow story events and give way to a hit",()=>{
+  assert.equal(art.direction(0,8,true).worry,1);
+  assert.equal(art.direction(1,6,true).focus,1);
+  assert.equal(art.direction(2,15,true).pride,1);
+  assert.equal(art.direction(3,13.1,true).release,1);
+  assert.equal(art.direction(4,10,true).release,1);
+  for(let i=0;i<5;i++){
+    const p=art.act(i,art.pose(i,20100,40,{at:20090,side:1}),true);
+    assert.equal(p.release,0);
+    assert.ok(Object.values(p).every(Number.isFinite));
+  }
+});
