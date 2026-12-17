@@ -20,12 +20,14 @@
     <link rel="stylesheet" href="projector.css" />
     <script defer src="projector.js"></script>
     <link rel="stylesheet" href="mission.css" />
+    <script defer src="origin-script.js"></script>
     <script defer src="mission.js"></script>
     <link rel="stylesheet" href="squads.css" />
     <script defer src="squads.js"></script>
     <script defer src="command.js"></script>
     <link rel="stylesheet" href="lantern.css" />
     <script defer src="lantern.js"></script>
+    <script defer src="origins.js"></script>
     <script defer src="cinema.js"></script>
     <script defer src="battle.js"></script>
     <script defer src="lobby-music.js"></script>
@@ -117,7 +119,7 @@
             <strong>Earth Defenders · 16 minutes of play</strong>Independent
             squads. A missed answer after a hit costs one life in limited games. The last pilot can keep fighting. The first boss arrives after one minute.
             Four more arrive three minutes apart. The game freezes for each
-            10-second entrance. On regular questions, a streak of three unlocks
+            25-second origin film. Teachers can skip each film for everyone. On regular questions, a streak of three unlocks
             triple throws and five unlocks super tomatoes. Everyone answers correctly to
             earn a squad shield.
           </p>
@@ -125,6 +127,7 @@
             <legend>Preview the story <span>AI-generated</span></legend>
             <div>
               <select aria-label="Boss" id="castChoice"></select>
+              <button type="button" id="previewOrigin">Preview film</button>
               <button type="button" id="listenIntro">Entrance</button>
               <button type="button" id="listenRage">Reaction</button>
               <button type="button" id="previewEnd">Preview ending</button>
@@ -221,18 +224,15 @@
         <div id="missionBar" hidden><canvas id="nightEarth" width="112" height="112" aria-hidden="true"></canvas><span id="missionLabel"></span></div>
         <div id="arrival" class="veil" hidden>
           <canvas id="lanternGate" hidden aria-hidden="true"></canvas>
-          <div id="bossPlace"></div>
-          <div class="gate">
-            <div id="bossArt">
-              <img id="bossPortrait" alt="" />
-              <canvas id="bossFace" width="600" height="460" aria-hidden="true"></canvas>
+          <header>
+            <div><div id="bossPlace"></div><h1 id="bossName"></h1></div>
+            <div class="filmActions">
+              <span id="returnTime"></span>
+              <button type="button" id="hear" hidden>Play voice</button>
+              <button type="button" id="skipOrigin" hidden>Skip film</button>
             </div>
-          </div>
-          <h1 id="bossName"></h1>
-          <p id="bossLine"></p>
-          <p id="bossStory"></p>
-          <div id="returnTime"></div>
-          <button id="hear" hidden>Play voice</button>
+          </header>
+          <div class="subtitles"><div id="bossStory"></div><p id="bossLine"></p></div>
         </div>
         <div id="hud">
           <div id="identity"></div>
@@ -347,6 +347,7 @@
         </div>
       </section>
     </main>
+    <dialog id="originPreview" aria-labelledby="bossName"></dialog>
     <dialog id="homecoming" aria-labelledby="homeTitle">
       <canvas id="lanternEnd" hidden aria-hidden="true"></canvas>
       <div class="filmTitle"><strong id="homeTitle"></strong><p id="homeText"></p></div>

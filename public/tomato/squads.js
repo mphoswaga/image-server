@@ -79,6 +79,29 @@
     for (const g of s.groups) g.tick();
     if (s.groups.every((g) => g.phase === "ended")) s.phase = "ended";
   }
+  // End on the ordinary spawn tick so guards, shields and the first packet
+  // are identical to natural playback. Ignore stale or duplicated commands.
+  function skipOrigin(s, stage) {
+    if (s.phase !== "play" || !Number.isInteger(stage)) return false;
+    const active = (s.groups || [s]).filter(g => g.phase === "play");
+    if (!active.length || !active.every(g =>
+      g.defense?.stage === stage && g.defense.remaining > 50)) return false;
+    for (const g of active) g.defense.remaining = 50;
+    return true;
+  }
+  // A teacher may be following a finished squad when the next film starts.
+  // Keep the results and shield values local, but broadcast the active film.
+  function defenseStatus(s, g) {
+    const status = g.defense?.status();
+    if (status && g.phase === "ended" && s.phase !== "ended") {
+      const active = s.groups?.find(other => other.phase === "play")?.defense;
+      if (active?.remaining) {
+        status.stage = active.stage;
+        status.remaining = active.remaining;
+      }
+    }
+    return status;
+  }
   function record(p) {
     return {
       name: p.name,
@@ -159,6 +182,8 @@
     arena,
     join,
     tick,
+    skipOrigin,
+    defenseStatus,
     record,
     summary,
     previews,

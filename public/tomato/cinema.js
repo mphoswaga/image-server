@@ -64,10 +64,6 @@ const Lantern = (() => {
       LanternArt.opening(c,quiet?at:t,arena.assets,quiet?null:voice);
     });
   }
-  function gate(d,running) {
-    const elapsed=(FleetRules.duration-d.remaining)/1000;
-    film('lanternGate',elapsed,(c,t,quiet)=>LanternArt.gate(c,d.stage,quiet?2:t),!running);
-  }
   function stopVoice(){
     if(radio)radio.pause();
     radio=null;
@@ -187,23 +183,25 @@ const Lantern = (() => {
     get('showScores').onclick=finish;
     sheet.oncancel=e=>{e.preventDefault();finish();};
     if(!sheet.showModal){after(false);return;}
+    arena.loadFleet();
     sheet.showModal();
     // Let the existing damaged-hull break play above the sky first.
     film('lanternEnd',0,(c,time,quiet)=>{
       const t=Math.max(0,time-(preview?0:1.65));
-      const shot=t<1.6?0:t<4.1?1:t<9.3?2:3;
-      LanternArt.ending(c,quiet?[0,3.3,7.5,10.7][shot]:t);
-      const words=['The last lantern','One window at a time','City by city',name+' saved Earth!'][shot];
+      const shot=t<1.6?0:t<4.1?1:t<9.3?2:t<14.3?3:4;
+      if(shot===3) Origins.reunion(c,quiet?4.6:t-9.3,arena.assets);
+      else LanternArt.ending(c,quiet?[0,3.3,7.5,0,10.7][shot]:t-(shot===4?5:0));
+      const words=['The last lantern','One window at a time','City by city','A light for everyone',name+' saved Earth!'][shot];
       if(title.textContent!==words){
         title.textContent=words;
-        copy.textContent=['The spark is still there.','The school lights the street.','Look how far your light has travelled!', 'HEROES OF EARTH   ✦   AURORA FLEET'][shot];
+        copy.textContent=['The spark is still there.','The school lights the street.','Look how far your light has travelled!', 'Even our rivals can light their homes.', 'HEROES OF EARTH   ✦   AURORA FLEET'][shot];
       }
       const index=Math.floor((t-1.2)/.71);
-      if(index>beat&&index<12){beat=index;chime(index);}
-      if(!spoken&&t>=8.3){spoken=true;salute();}
+      if(index>beat&&index<19){beat=index;chime(index);}
+      if(!spoken&&t>=13.3){spoken=true;salute();}
     });
-    ending=setTimeout(finish,preview?15150:16800);
+    ending=setTimeout(finish,preview?20150:21800);
   }
-  return {opening,gate,sync,update,call,eclipse,home,stopFilm,stopVoice,reset,lights,saved};
+  return {opening,film,sync,update,call,eclipse,home,stopFilm,stopVoice,reset,lights,saved};
 })();
 if(typeof module==='object')module.exports=Lantern;

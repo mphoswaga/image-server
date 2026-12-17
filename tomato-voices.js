@@ -86,6 +86,15 @@ tracks.captain = {
     [20.75, "Keep that lantern shining. Ready, Aurora? Let's go!"],
   ],
 };
+// One shared 15-second prologue per world. The existing personalised boss
+// recording follows it, so no origin work is triggered by joining a room.
+for (const [i, script] of require("./public/tomato/origin-script").entries()) {
+  tracks["origin" + i] = {
+    ...tracks.captain,
+    character: "Captain Sol, a warm British pilot sharing a secret with young explorers. Gentle wonder. Tell this part of the story in under four seconds.",
+    seconds: 15, root: roles[i][4], world: i, lines: script.lines,
+  };
+}
 // Use the same upgrade instructions with or without a roster recording.
 tracks.starlight = {
   ...tracks.captain,
@@ -155,6 +164,47 @@ function mix(track, takes) {
     };
     note(0, 2.4, 0.5, 0.1);
     note(0.22, 1.9, 1.5, 0.055);
+    if (track.world != null) {
+      // Bells, hammer blows, orbiting echoes, rolling thunder, falling stars.
+      const motifs = [
+        [2, 2.5, 3, 2.5, 2, 1.5, 1.25, 1],
+        [.5, 1, .5, .75, .5, 1, 1.5, 2],
+        [1.5, 1, 2, 1.5, .75, 1, 1.5, 2],
+        [.5, .75, 1, .5, .75, 1.5, 1, 2],
+        [3, 2, 1.5, 1.19, 1, .75, .59, .5],
+      ];
+      for (let j = 0; j < 24; j++) {
+        const tone = motifs[track.world][j % 8];
+        note(.4 + j * .55, 1.6, tone, j % 4 ? .019 : .035);
+        if (track.world === 2) note(.68 + j * .55, 1, tone, .012);
+      }
+      const hits = [[5.4, 9.6], [6.5, 11.6, 12.5], [7.9, 10.2], [9, 11, 13], [5.8, 10, 12.4]][track.world];
+      // Render the air sweep and the planet's impact texture into the same
+      // cached track. No client oscillators, extra requests or live mixing.
+      let seed = track.world + 1;
+      function sweep(start, length, high, low, gain, noise) {
+        let phase = 0, filtered = 0;
+        const at = Math.round(start * rate);
+        for (let j = 0; j < length * rate && at + j < samples.length; j++) {
+          const u = j / (length * rate);
+          seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+          filtered += noise * (seed / 2147483648 - 1 - filtered);
+          phase += (2 * Math.PI / rate) * (high * (1-u)**2 + low * u);
+          samples[at + j] += gain * Math.sin(Math.PI * u) ** 2 *
+            (0.45 * Math.sin(phase) + 1.6 * filtered);
+        }
+      }
+      sweep(1.46, 1.4, 390, 60, .045, .19);
+      for (const hit of hits) {
+        const [len, top, base, noise] = [
+          [1.5, 830, 570, .02], [.56, 360, 64, .34], [1.7, 85, 620, .08],
+          [1.9, 113, 60, .12], [1.6, 270, 42, .06],
+        ][track.world];
+        sweep(hit - len * .24, len, top, base, .055, noise);
+        note(hit, 1.7, .5, .075);
+        note(hit + .08, 1, track.world === 1 ? 3 : .75, .043);
+      }
+    }
     if (track.seconds === 28) {
       for (const [i, tone] of [1, 1.25, 1.5, 2, 1.5, 1.25, 1, 1.5].entries())
         note(1.9 + 3 * i, 3.2, tone, 0.015);

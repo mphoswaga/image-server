@@ -31,15 +31,15 @@ test("all five cinematic entrances are three active minutes apart and pause all 
     p.speedUntil = s.time + 2350;
     s.tick();
     assert.equal(s.time, t);
-    assert.equal(s.defense.remaining, 10000);
+    assert.equal(s.defense.remaining, 25000);
     const frozen = JSON.stringify([s.left, s.players, s.shots, s.crates]);
     s.phase = "paused";
     steps(s, 60);
-    assert.equal(s.defense.remaining, 10000);
+    assert.equal(s.defense.remaining, 25000);
     s.phase = "play";
     s.steer(p, { fire: true, x: 1, y: 0, angle: 1 });
     assert.equal(s.answer(p, p.quiz.id, 0), undefined);
-    steps(s, 199);
+    steps(s, 499);
     assert.equal(s.defense.remaining, 50);
     assert.equal(
       JSON.stringify([s.left, s.players, s.shots, s.crates]),
@@ -67,7 +67,7 @@ test("teammates share one boss, friendly shots pass through and alien hits ask q
   const s = match(),
     [a, b] = s.players;
   s.time = 59950;
-  steps(s, 201);
+  steps(s, 501);
   const boss = s.defense.enemies[0];
   for (const p of [a, b]) {
     p.x = 400;

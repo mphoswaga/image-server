@@ -42,7 +42,7 @@ test("Only fixed lines are recorded, cached across restarts, and paired with mat
   const cast = createCast(directory, options);
   assert.equal(calls.length, 0);
   await cast.prepare();
-  assert.equal(calls.length, 22);
+  assert.equal(calls.length, 37);
   for (const [id, track] of Object.entries(tracks)) {
     const clip = cast.ready[id];
     assert.deepEqual(clip.lines, track.lines);
@@ -55,7 +55,7 @@ test("Only fixed lines are recorded, cached across restarts, and paired with mat
   const restored = createCast(directory, options);
   assert.deepEqual(restored.ready, cast.ready);
   await restored.prepare();
-  assert.equal(calls.length, 22);
+  assert.equal(calls.length, 37);
 });
 test("A failed clip leaves its original recording and caption together without blocking the others", async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "tomato-backup-"));
@@ -69,7 +69,7 @@ test("A failed clip leaves its original recording and caption together without b
   });
   await cast.prepare();
   assert.equal(cast.ready.boss1, undefined);
-  assert.equal(Object.keys(cast.ready).length, 15);
+  assert.equal(Object.keys(cast.ready).length, 20);
 });
 test("The release encoder produces a compact MP3", async (t) => {
   try {

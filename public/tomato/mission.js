@@ -8,31 +8,26 @@ const Mission = (() => {
       "Swarm Queen",
       "Lunar Outpost",
       "A little fleet, guarding one tiny spark? Swarm, bring me the light of Earth!",
-      "The Queen’s moon lost its sun. She wants our lantern to warm her hive.",
     ],
     [
       "Titan Crusher",
       "Mars Gate",
       "Your shield is made of starlight. My fists are made of moons!",
-      "Titan built Mars Gate for his sleeping family. He wants our light to wake them.",
     ],
     [
       "The Phantom",
       "Saturn’s Rings",
       "You guard the gates. But I am the shadow, already inside.",
-      "The Phantom lost his shadow in the rings. He needs our light to find it.",
     ],
     [
       "Storm Emperor",
       "Jupiter Station",
       "Listen to the thunder, pilots! My storm will open the final gate!",
-      "Once a rainmaker, the Emperor wants the spark to power a storm that never ends.",
     ],
     [
       "World Devourer",
       "Earth Orbit",
       "I swallowed a thousand suns. What makes your little Earth so bright?",
-      "He swallowed a thousand suns to escape the dark. He still fears one little flame.",
     ],
   ];
   for (const [i, chapter] of chapters.entries()) {
@@ -61,6 +56,14 @@ const Mission = (() => {
     clip.src = FleetVoices["boss" + i]?.src || "fleet/" + i + ".m4a";
     return clip;
   });
+  const origins = chapters.map((_, i) => {
+    const src = FleetVoices["origin" + i]?.src;
+    if (!src) return null;
+    const clip = new Audio();
+    clip.preload = "none";
+    clip.src = src;
+    return clip;
+  });
   function useCast(clips) {
     entrances.forEach((clip, i) => {
       const take = clips["boss" + i] || FleetVoices["boss" + i];
@@ -76,11 +79,11 @@ const Mission = (() => {
   let voice = entrances[0];
   function preload(i) {
     if (i >= chapters.length) return;
-    if (voice !== entrances[i]) voice.pause();
-    voice = entrances[i];
-    if (voice.preload !== "auto") {
-      voice.preload = "auto";
-      voice.load();
+    for (const clip of [origins[i], entrances[i]]) {
+      if (clip && clip.preload !== "auto") {
+        clip.preload = "auto";
+        clip.load();
+      }
     }
   }
   // Stagger optional media so a classroom joining together doesn't request
@@ -94,8 +97,8 @@ const Mission = (() => {
     if (seat >= 0)
       await new Promise((resolve) => setTimeout(resolve, 250 + seat * 100));
     for (let i = 0; i < entrances.length; i++) {
-      for (const clip of [entrances[i], reactions[i]]) {
-        if (clip.readyState >= 3) continue;
+      for (const clip of [origins[i], entrances[i], reactions[i]]) {
+        if (!clip || clip.readyState >= 3) continue;
         await new Promise((resolve) => {
           const done = () => {
             clearTimeout(timer);
@@ -149,107 +152,109 @@ const Mission = (() => {
       });
     };
   });
-  function countdown() {
-    const remaining = Math.max(0, deadline - performance.now());
-    $("returnTime").textContent =
-      "Flight resumes in " + Math.ceil(remaining / 1000) + "s";
+  const sheet = document.getElementById("originPreview");
+  function closeFilm() {
+    clearInterval(timer);
+    Lantern.stopFilm();
+    voice?.pause();
+    scene = 0;
+    playing = false;
+    $("arrival").hidden = true;
+    arena.lastPaint = 0;
+    if (sheet.open) {
+      sheet.close();
+      $("missionBar").after($("arrival"));
+    }
   }
-  function speak() {
-    if (!playing || !scene || arena.muted) return;
-    voice.currentTime = Math.min(
-      10,
-      Math.max(
-        0,
-        (FleetRules.duration - (deadline - performance.now())) / 1000,
-      ),
-    );
+  function speak(elapsed) {
     $("hear").hidden = true;
-    voice.play().catch(() => {
-      if (playing) $("hear").hidden = false;
+    if (!playing || !voice || arena.muted || document.hidden || elapsed >= 25) return;
+    const track = voice;
+    track.currentTime = elapsed >= 15 ? elapsed - 15 : elapsed;
+    track.play().catch(error => {
+      if (error.name === "NotAllowedError" && playing && track === voice)
+        $("hear").hidden = false;
     });
   }
-  // Reuse the arena expressions at 24 fps during the transmission. Follow
-  // the local recording clock so a paused or muted voice stops the mouth.
-  let portraitFrame;
-  function animatePortrait() {
-    cancelAnimationFrame(portraitFrame);
-    if (typeof BossFace === "undefined") return;
-    const c = $("bossFace").getContext("2d");
-    if (!c) return;
-    c.clearRect(0, 0, 600, 460);
-    if (!playing || !scene || arena.quiet || arena.reduced) return;
-    let last = -Infinity;
-    function paint(now) {
-      if (now - last >= 1000 / 24) {
-        last = now;
-        const speech = arena.muted ? 0 : BossFace.speech(voice);
-        c.clearRect(0, 0, 600, 460);
-        if ($("bossPortrait").naturalWidth)
-          BossFace.draw(c, scene, now, 100, null, null, speech);
+  function present(d, running, canSkip) {
+    const i = d.stage - 1, [name, place, line] = chapters[i];
+    const script = OriginScript[i];
+    const lines = FleetVoices["origin" + i]?.lines || script.lines;
+    scene = d.stage;
+    playing = running;
+    clearInterval(timer);
+    voice?.pause();
+    let part = -1;
+    const elapsed = (FleetRules.duration - d.remaining) / 1000;
+    deadline = performance.now() + d.remaining;
+    const position = () => running ?
+      (FleetRules.duration - (deadline - performance.now())) / 1000 : elapsed;
+    const overlay = $("arrival");
+    overlay.hidden = false;
+    overlay.style.setProperty("--tint", Origins.colors[i]);
+    overlay.classList.toggle("controls", canSkip && !sheet.open);
+    $("bossName").textContent = name;
+    $("bossPlace").textContent = "0" + d.stage + "  /  " + place;
+    $("skipOrigin").hidden = !canSkip || !running;
+    $("skipOrigin").textContent = sheet.open ? "Close preview" : "Skip film";
+    $("skipOrigin").onclick = () => sheet.open ? closeFilm() :
+      send({type:"skipOrigin", stage:d.stage});
+    $("hear").onclick = () => speak(position());
+    function advance() {
+      const t = position();
+      if (t >= 25 && sheet.open) return closeFilm();
+      const next = t < lines[1][0] ? 0 : t < lines[2][0] ? 1 : t < 15 ? 2 : t < 16.5 ? 3 : t < 23.4 ? 4 : 5;
+      if (part !== next) {
+        const clip = next < 3 ? origins[i] : entrances[i];
+        if (voice !== clip || part < 0) {
+          voice?.pause();
+          voice = clip;
+          speak(t);
+        }
+        part = next;
+        $("bossStory").textContent = next < 3 ? "Captain Sol" : next === 5 ? "Aurora Fleet" : name;
+        $("bossLine").textContent = next < 3 ? lines[next][1] :
+          next === 3 ? script.title : next === 4 ? "“" + line + "”" : "Get ready, pilots!";
       }
-      portraitFrame = requestAnimationFrame(paint);
+      const remaining = Math.max(0, Math.ceil(25 - t)) + "s";
+      if ($("returnTime").textContent !== remaining) $("returnTime").textContent = remaining;
     }
-    portraitFrame = requestAnimationFrame(paint);
+    advance();
+    if (running) timer = setInterval(advance, 100);
+    Lantern.film("lanternGate", elapsed, (c, t, quiet) =>
+      Origins.draw(c, i, t, arena.assets, quiet ? null : voice, quiet), !running);
   }
-  function sync(m) {
+  document.getElementById("previewOrigin").onclick = () => {
+    stopPreview();
+    arena.loadFleet();
+    sheet.append($("arrival"));
+    sheet.showModal();
+    present({stage:choice.selectedIndex + 1, remaining:FleetRules.duration}, true, true);
+    $("skipOrigin").focus();
+  };
+  sheet.oncancel = e => { e.preventDefault(); closeFilm(); };
+  document.addEventListener("visibilitychange", () => {
+    if (!scene || !playing) return;
+    if (document.hidden) voice?.pause();
+    else speak((FleetRules.duration - deadline + performance.now()) / 1000);
+  });
+  function sync(m, fresh = false) {
     const d = m.defense;
     $("voiceNote").hidden = !d;
-    const inScene = d?.remaining > 0 && m.phase !== "ended";
-    $("arrival").hidden = !inScene;
     $("game").classList.toggle("defenders", !!d);
     $("missionBar").hidden = !d;
-    if (!inScene) {
-      if (scene) {
-        clearInterval(timer);
-        cancelAnimationFrame(portraitFrame);
-        Lantern.stopFilm();
-        voice.pause();
-        scene = 0;
-        playing = false;
-        arena.lastPaint = 0;
-      }
+    if (!d?.remaining || m.phase === "ended") {
+      if (scene) closeFilm();
       if (d && m.phase !== "ended" && m.phase !== "lobby") preload(d.stage);
       return;
     }
     const running = m.phase === "play";
-    if (scene === d.stage && playing === running) return;
-    Lantern.gate(d, running);
+    if (!fresh && scene === d.stage && playing === running &&
+        (!running || Math.abs(deadline - performance.now() - d.remaining) < 450)) return;
     arena.release();
+    arena.loadFleet();
     $("health").close();
-    $("bossPortrait").alt = chapters[d.stage - 1][0];
-    $("arrival").classList.toggle("frozen", !running);
-    const i = d.stage - 1,
-      [name, place, line, story] = chapters[i];
-    if (scene !== d.stage) {
-      preload(i);
-      $("bossName").textContent = name;
-      $("bossPlace").textContent = "Transmission 0" + d.stage + "  /  " + place;
-      $("bossLine").textContent = "“" + line + "”";
-      $("bossStory").textContent = story;
-      $("arrival").dataset.chapter = String(d.stage);
-      $("bossPortrait").src = Arena.art("fleet/" + i + ".svg");
-      $("arrival").style.setProperty(
-        "--tint",
-        ["#ec6cff", "#ff9138", "#50f5d5", "#6493ff", "#ff315e"][i],
-      );
-      $("arrival").style.setProperty(
-        "--seek",
-        d.remaining - FleetRules.duration + "ms",
-      );
-      $("hear").onclick = speak;
-    }
-    scene = d.stage;
-    playing = running;
-    animatePortrait();
-    clearInterval(timer);
-    if (!running) {
-      voice.pause();
-      return;
-    }
-    deadline = performance.now() + d.remaining;
-    countdown();
-    timer = setInterval(countdown, 200);
-    speak();
+    present(d, running, m.you < 0 || demo);
   }
   function update(frame) {
     const d = frame.defense;
@@ -291,6 +296,6 @@ const Mission = (() => {
     briefing,
     chapters,
     stopPreview,
-    mute: () => voice.pause(),
+    mute: () => voice?.pause(),
   };
 })();

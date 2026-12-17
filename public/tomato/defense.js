@@ -2,7 +2,7 @@
 (function (root) {
   const arrival = 60000,
     interval = 180000,
-    duration = 10000,
+    duration = 25000,
     count = 5;
   // Both the collision test and the canvas derive warning geometry from match time.
   function pattern(stage, time, rage) {

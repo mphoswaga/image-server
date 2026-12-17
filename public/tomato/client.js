@@ -387,7 +387,7 @@ function room(m) {
   if (m.phase === "lobby") Command.reset();
   arena.room = m;
   Lantern.sync(m,fresh);
-  Mission.sync(m);
+  Mission.sync(m, fresh);
   if (m.defense) {
     arena.loadFleet();
     if (m.phase === "lobby") Battle.warmVoices();
@@ -796,7 +796,7 @@ if (!demo)
         !["play", "paused"].includes(arena.room.phase))
     )
       return;
-    // A gap can span a boss entrance (10s) or a missed 3s device probe.
+    // Gameplay frames stop during an origin. Device probes normally continue.
     // Give the current connection time to recover before replacing it.
     const idle = performance.now() - socket.lastUpdate;
     if (idle > 5000 && !socket.slow && socket.readyState === 1 &&
@@ -805,7 +805,8 @@ if (!demo)
       socket.slow = true;
       status("Connection slow. Keep this tab open.");
     }
-    if (idle > (socket.readyState === 0 ? 20000 : 15000)) {
+    const grace = arena.room?.phase === "play" ? arena.room.defense?.remaining || 0 : 0;
+    if (idle > (socket.readyState === 0 ? 20000 : Math.max(15000, grace + 5000))) {
       socket.close();
       socket = null;
       $("question").hidden = true;
@@ -862,12 +863,13 @@ function practiceRoom() {
     requested: league.requested,
     squads: Squads.summary(league, phase === "ended"),
     waiting: phase !== "ended" && local.phase === "ended",
-    defense: local.defense?.status(),
+    defense: Squads.defenseStatus(league, local),
     controls: local.controls,
     you: watch ? -1 : 0,
   });
 }
 function practice(m) {
+  if (m.type === "skipOrigin") return Squads.skipOrigin(league, m.stage);
   if (m.type === "focus") {
     focusIndex = m.index;
     local = league.groups[focusIndex];

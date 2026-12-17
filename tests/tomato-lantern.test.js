@@ -71,3 +71,43 @@ test('Solar wings deploy on the match clock and preserve the canvas transform',(
   assert.deepEqual(draw(780300,true),draw(789000,true));
   assert.ok(run(2,true).length>6);
 });
+
+test('all five films can seek, pause, and replay without simulation or asset loading', () => {
+  const script = require('../public/tomato/origin-script');
+  const {duration} = require('../public/tomato/defense');
+  const src = ['lantern','faces','origins'].map(file =>
+    fs.readFileSync(require.resolve('../public/tomato/'+file),'utf8')).join('\n');
+  const noop = () => {};
+  const art = vm.runInNewContext(src+'\nOrigins', {
+    document:{querySelector:()=>({naturalWidth:600})},
+    Path2D:class {moveTo(){} lineTo(){}},
+  });
+  const assets = Object.fromEntries(script.map((_,i)=>['fleet'+i,{}]));
+  const render = (stage,t,quiet=false) => {
+    const motion=[];
+    let depth=0;
+    const gradient = () => ({addColorStop:noop});
+    const c = new Proxy({
+      save(){depth++;}, restore(){assert.ok(depth>0);depth--;},
+      translate(x,y){motion.push(x,y);},rotate(a){motion.push(a);},
+      ellipse(x,y,r,h){assert.ok(r>=0 && h>=0);motion.push(x,y,r,h);},
+      createLinearGradient:gradient,createRadialGradient:gradient,
+    },{get:(obj,k)=>obj[k]??noop});
+    if(stage===5)art.reunion(c,t,assets);
+    else art.draw(c,stage,t,assets,null,quiet);
+    assert.equal(depth,0);
+    assert.ok(motion.length && motion.every(Number.isFinite));
+    return motion;
+  };
+  for(let i=0;i<5;i++){
+    assert.equal((tracks['origin'+i].seconds+tracks['boss'+i].seconds)*1000,duration);
+    assert.deepEqual(tracks['origin'+i].lines,script[i].lines);
+    for(const t of [0,2.2,4,6.5,9.7,12,15,18,23.7,25]){
+      const shot=render(i,t);
+      if(t<25)assert.notDeepEqual(shot,render(i,t+.16));
+      assert.deepEqual(shot,render(i,t));
+    }
+    assert.deepEqual(render(i,17,true),render(i,21,true));
+  }
+  assert.notDeepEqual(render(5,1),render(5,4));
+});

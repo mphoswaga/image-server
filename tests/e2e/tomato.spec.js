@@ -657,6 +657,8 @@ test("Earth Defenders stops the whole class, resumes on the same boss and admits
     await one.waitForTimeout(600);
     expect(await one.evaluate(() => arena.frame.time)).toEqual(time);
     await page.click("#pause");
+    await expect(one.locator("#skipOrigin")).toBeHidden();
+    await page.click("#skipOrigin");
     for (const p of [page, one, two, late]) {
       await expect(p.locator("#arrival")).toBeHidden({ timeout: 15000 });
       await expect(p.locator("#missionBar")).toContainText("Swarm Queen 100%");
@@ -707,6 +709,11 @@ test("Earth Defenders previews the same entrances and reactions as the game and 
   await expect(page.locator("#castPreview")).toBeHidden();
   await page.getByRole("button", { name: "Earth Defenders" }).click();
   await page.locator("#castChoice").selectOption("1");
+  await page.click("#previewOrigin");
+  await expect(page.locator("#lanternGate")).toBeVisible();
+  await expect(page.locator("#bossName")).toHaveText("Titan Crusher");
+  await page.click("#skipOrigin");
+  await expect(page.locator("#setup")).toBeVisible();
   await page.click("#listenIntro");
   await expect(page.locator("#castQuote")).toContainText(
     await page.evaluate(() => Mission.chapters[1][2]),

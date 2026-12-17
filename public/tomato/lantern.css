@@ -7,7 +7,7 @@
   object-fit:cover;
   object-position:50% 38%;
 }
-#lanternOpen:not([hidden]) ~ :is(.sunrise,.flagship),#arrival:has(#lanternGate:not([hidden])):after {display:none}
+#lanternOpen:not([hidden]) ~ :is(.sunrise,.flagship) {display:none}
 #lanternOpen:not([hidden]) ~ .transmission {
   inset:auto 0 0;
   width:100%;
@@ -25,11 +25,6 @@
   text-wrap:balance;
 }
 #lanternGate {z-index:-2}
-#arrival:has(#lanternGate:not([hidden])):before {
-  content:"";position:absolute;inset:0;z-index:-1;
-  background:linear-gradient(#040929aa,transparent 35%,#040929d9 70%,#040929f2);
-}
-#arrival #bossStory {animation:none;color:#9fffee}
 #nightEarth {width:46px;height:46px;position:absolute;left:0;top:50%;transform:translateY(-50%)}
 #game.defenders #missionBar {padding-left:45px;padding-right:9px;font-size:clamp(12px,1.23vw,16px)}
 #order[data-sol] {background:#072c41f2;color:#fff9da;box-shadow:inset 0 0 0 1px #7affee}
@@ -52,7 +47,6 @@ body:has(#homecoming[open]) #results * {animation-play-state:paused!important}
   #lanternOpen:not([hidden]) ~ .transmission small {display:none}
   #lanternOpen:not([hidden]) ~ .transmission #caption {margin:4px auto;min-height:0}
   #bridge button {padding:6px 14px}
-  #arrival .gate {height:32vh}
 }
 @media(max-width:650px){
   #nightEarth{width:33px;height:33px}

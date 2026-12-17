@@ -193,7 +193,7 @@ function register({
         squadMode: all.squadMode,
         requested: all.requested,
         waiting: all.phase !== "ended" && s.phase === "ended",
-        defense: s.defense?.status(),
+        defense: Squads.defenseStatus(all, s),
         briefingMs: room.launchAt ? Math.max(1, room.launchAt - Date.now()) : 0,
         w: s.w,
         h: s.h,
@@ -403,6 +403,10 @@ function register({
             if (ok !== undefined) send(ws, { type: "answer", ok });
             else if (ws.p.quiz) ws.quiz = undefined;
           }
+          return;
+        }
+        if (m.type === "skipOrigin") {
+          Squads.skipOrigin(s, m.stage);
           return;
         }
         if (

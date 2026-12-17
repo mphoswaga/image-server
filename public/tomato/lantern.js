@@ -345,5 +345,5 @@ const LanternArt = (() => {
       c.fillStyle='rgba(255,230,176,'+(1-Math.abs(t-4.1)/.6)+')';c.fillRect(0,-550,1200,1800);
     }
   }
-  return {opening,gate,ending,earth};
+  return {opening,gate,ending,earth,sky,ship,oval,fill,glow,shade,ease,lantern};
 })();

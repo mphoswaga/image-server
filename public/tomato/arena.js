@@ -208,6 +208,8 @@ class Arena {
       c.drawImage(image, 0, 0, width, height);
       if (key === "tomato") this.prepareGold(tile);
       if (bossIndex == null) return finish(true);
+      // Keep the already decoded SVG for close-ups. Arena sprites stay small.
+      if (!this.reduced) this.assets["portrait" + bossIndex] = image;
       // Each boss needs five hulls. Yield between bosses so the browser
       // can paint progress and handle input on slower classroom computers.
       const bake = () => {

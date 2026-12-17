@@ -862,3 +862,25 @@ test("motion compression is negotiated per tab and resets after a delayed frame"
   assert.ok(current.frames.at(-1) instanceof ArrayBuffer);
   assert.equal(unpack(current.frames.at(-1)).ack, 11);
 });
+
+test("only the teacher can end the origin and a late pilot sees the shared clock", t => {
+  const { host, pupils, advance, connect } = classroom(t, 12);
+  const skip = {type:"skipOrigin", stage:1};
+  advance(1200);
+  assert.equal(host.last("room").defense.remaining, 25000);
+  pupils[0].input(skip);
+  advance(321);
+  const late = connect("Late");
+  assert.equal(late.last("room").defense.remaining, 8950);
+  host.input({type:"pause"});
+  host.input(skip);
+  advance(50);
+  host.input({type:"resume"});
+  assert.equal(late.last("room").defense.remaining, 8950);
+  host.input(skip);
+  advance(2);
+  for (const ws of [host,...pupils,late]) {
+    assert.equal(ws.last("room").defense.remaining, 0);
+    assert.equal(ws.last("room").phase, "play");
+  }
+});
