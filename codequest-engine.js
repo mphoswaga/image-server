@@ -1,3 +1,4 @@
+const { mission, teachingMode } = require('./codequest-coding');
 const Voyage=require('./codequest-voyage');
 const Report=require('./codequest-report'),Challenges=require('./codequest-challenges');
 const crypto=require('node:crypto'),C=require('./public/codequest-core'),Maps=require('./codequest-maps'),{normalizeGender}=require('./roster');
@@ -5,16 +6,13 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=crypto.randomIn
 function avatarForGender(value){const gender=normalizeGender(value);return gender==='female'?'female':gender==='male'?'male':'neutral';}
 function syncRosterAvatars(s,students){const rows=new Map(students.map(p=>[String(p.id),p]));let changed=false;for(const p of Object.values(s.players)){if(p.bot)continue;const row=rows.get(String(p.id)),avatar=row?avatarForGender(row.gender):p.avatar||'neutral';if(p.avatar!==avatar){p.avatar=avatar;changed=true;}}return changed;}
 function create({students,rosterId,rosterName='',seconds=90,rounds=3,preview=false,staged=true,generated=true,recentMaps=[],requireReturn=true,learningChallenges=false,challengeMode=null,grade='',livesEnabled=false,startingLives=3,scoring,raids},now=Date.now()){
- if(challengeMode!==null&&!['auto','off','supported','full'].includes(challengeMode))throw Error('Choose a challenge setting.');
- const grade2=/(?:grade|year)\s*2(?=\b|[a-z]\d)|^2(?:[ab]\d|\b)/i.test(String(grade||rosterName));
- const selectedMode=challengeMode===null?(learningChallenges?'full':'off'):challengeMode==='auto'?(grade2?'off':'full'):challengeMode;
+ const {grade2,selectedMode}=teachingMode(grade||rosterName,challengeMode,learningChallenges);
  if(!Number.isInteger(startingLives)||startingLives<3||startingLives>10)throw Error('Choose 3–10 lives.');
  if(typeof livesEnabled!=='boolean')throw Error('Choose whether to use three lives.');
  if(typeof requireReturn!=='boolean')throw Error('Choose Collect treasure or Collect and return.');
  if(![60,90,120,180].includes(Number(seconds)))throw Error('Choose 60, 90, 120 or 180 seconds.');if(!Number.isInteger(Number(rounds))||rounds<1||rounds>20)throw Error('Choose 1–20 rounds.');if(students.length<2||students.length>100)throw Error('Choose a class of 2–100 learners.');
  return {...Voyage.options(scoring,raids),id:crypto.randomUUID(),rosterId,rosterName,staged,generated,requireReturn,livesEnabled,startingLives,learningChallenges:selectedMode!=='off',challengeMode:selectedMode,grade2,recentMaps:[...new Set(recentMaps)].slice(-100),seconds:Number(seconds),rounds:Number(rounds),preview,phase:'lobby',round:0,players:Object.fromEntries(students.map(p=>[p.id,{id:p.id,name:p.name,avatar:avatarForGender(p.gender),joined:preview,bot:!!p.bot,wins:0,solved:0,...(livesEnabled?{livesRemaining:startingLives}:{}),program:[],revision:0,ready:false}])),pairs:[],history:[],createdAt:now};
 }
-function mission(s){const m=s.map||C.missions[s.mission||0];const easy=s.grade2&&s.challengeMode!=='full'||s.challenge?.supported;return {...m,...(easy?{blockLimit:undefined,repeatRequired:false}:{}),requireReturn:s.challenge?.hiddenTreasure?false:s.requireReturn!==false,...(s.challenge?.hiddenTreasure?{hideTreasure:true}:{}),hint:s.challenge?.hiddenTreasure?'Read the code and choose where the treasure is hiding.':s.requireReturn===false?'Reach the chest and use Collect. You do not need to return to the ship.':'Collect the treasure and bring it back to the ship. Follow your pirate’s direction arrow.'};}
 function eliminated(s,p){return s.livesEnabled===true&&!p.bot&&p.livesRemaining<=0;}
 function selectPlayers(s,ids){
  if(!['lobby','results'].includes(s.phase))throw Error('Choose players between duels.');

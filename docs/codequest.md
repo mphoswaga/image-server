@@ -2,6 +2,47 @@
 
 Teacher-led, independent-device coding duels. New competitions generate fresh 6×6 islands across five difficulty levels, with movement and turn blocks, collect, and bounded repeats. No external assets, libraries, code execution or AI generation is needed to play.
 
+## Coding progression for Grades 2 and 3
+
+The original practice page changed the grade heading while keeping the same 15 islands, order and starting level. Duels already varied by grade, but both grades received the same Grade 3 curriculum references. The first restructuring reuses those islands and distinguishes what pupils practise from what the teacher can observe.
+
+### What each part does
+
+- **Editor and interpreter** — `public/codequest-core.js` runs Move, Turn left, Turn right, Collect and one level of Repeat. The same editor supports practice and formal tasks.
+- **Practice** — `public/codequest-strands.js` sets the order, prompts and starting levels. `public/codequest-practice-levels.js` owns the maps and completion checks. Stable topic titles keep the existing tutorial videos connected. Home practice is unmarked and local.
+- **Duels** — `codequest-engine.js` handles match state. `codequest-coding.js` resolves the teaching mode, mission rules and coding observations. The same mission rules apply during play and report capture. Speed, lives, wins and class battles have no weight in the observations.
+- **Reports** — `codequest-report.js` gathers evidence by learner and round. `public/codequest-report-view.js` displays and exports it. A missing observation can mean a learner had no opportunity to demonstrate that skill. Older saved reports remain readable without inferred results.
+- **Formal assessment** — the versioned Grade 2 projects use their existing task specifications and rubrics. Home practice and duel observations do not award assessment marks.
+
+### Practice sequence
+
+Choose Grade 2 or Grade 3 on the practice home page. Grade 2 opens Easy. Grade 3 opens Moderate. All three levels remain selectable for each topic.
+
+| Step | Grade 2 | Grade 3 |
+| --- | --- | --- |
+| 1 | Put steps in order | Plan a route and explain turns |
+| 2 | Predict the next move | Trace to the end and consider changing a turn |
+| 3 | Find and fix a bug | Break a two-flag route into sections |
+| 4 | Use Repeat to shorten a route | Predict a correction and test it |
+| 5 | Plan in parts | Compare lengths and explain why the shorter route works |
+
+### What a recorded duel round supports
+
+| Skill | Evidence |
+| --- | --- |
+| Sequencing | A successful pupil program. Unchanged supplied routes and unexecuted additions to them do not count. |
+| Tracing and prediction | A correct, verified prediction recorded before the result. |
+| Debugging | A failed nonempty test followed by a changed, successful pupil program. |
+| Repetition | An executed Repeat in a successful pupil program. |
+| Efficiency | Fewer blocks than the working starter in a successful simplification challenge. |
+| Decomposition | Correct section boundaries on a successful sections challenge. |
+
+Only completed rounds contribute observations. Repeat and efficiency share one practice topic because using a loop and improving a solution are different achievements. Default Grade 2 duels omit special challenges, so some observations may require the teacher to select another mode.
+
+### Remaining gaps
+
+Predicting an endpoint alone cannot establish the effect of an edit (3CT.05). A useful next check would ask for predictions before and after a single changed instruction on the same map. Repetition in everyday tasks and explicit input/output reasoning (3CT.03, 3CT.07 and 3CT.08) still need separate checks. Events, conditions, variables and multi-character projects are outside the current interpreter.
+
 ## Launch and test
 
 My games → Choose a game → CodeQuest → Choose play format. Select an existing activity assigned to the class; its roster supplies the learners, not its quiz questions. Open the lobby, share its learner link, wait for learners to join, then Start duels. Existing student sign-in/PIN policies apply. Learners joining through the room code can select CodeQuest while a class session is active.
@@ -108,7 +149,7 @@ New competitions created from the updated interface enable small duel variations
 
 Predictions are program-specific, recorded before evaluation, immutable for that program, bounded to 50 per learner/round, and hidden from opponents. Edited programs require a new prediction before testing. Ready cannot bypass a prediction or required grouping. A supplied simplification program is a visible reference, with the normal authored-block allowance still enforced for submitted code. Section choices persist with code and are verified against actual successful execution for report evidence.
 
-Reports and CSV export now include supporting evidence by objective, with round references. Saved evidence includes predictions, chosen squares/correctness, supplied reference code and section boundaries. Successful shortened code supports 3CT.02/3P.01; correctly grouped completed voyages support 3CT.06. Prediction evidence is labelled cautiously for 3CT.05 because endpoint prediction does not alone establish prediction of a specific edit. Logical reasoning, everyday-task repetition and inputs/outputs are not automatically declared mastered; report notes identify the required direct teacher checks. Gameplay wins and assessment marks are unchanged. Practice does not collect these challenge responses.
+For Grade 3, reports and CSV export include supporting evidence by objective with round references. Grade 2 uses coding skills only. Saved evidence includes predictions, chosen squares/correctness, supplied reference code and section boundaries. Successful shortened code supports 3CT.02/3P.01; correctly grouped completed voyages support 3CT.06. Prediction evidence is labelled cautiously for 3CT.05 because endpoint prediction does not alone establish prediction of a specific edit. Logical reasoning, everyday-task repetition and inputs/outputs are not automatically declared mastered; report notes identify the required direct teacher checks. Gameplay wins and assessment marks are unchanged. Practice does not collect these challenge responses.
 
 ## Test a selected round
 

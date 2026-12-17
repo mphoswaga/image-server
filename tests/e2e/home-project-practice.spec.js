@@ -55,3 +55,15 @@ test('home practice works without sign-in for both grades', async ({page}, testI
   await page.getByRole('button',{name:'Next task'}).click();
   await expect(page.getByRole('heading',{name:'Turn data into information'})).toBeVisible();
 });
+
+test('Grade 3 starts at Moderate and keeps a route back to the same Easy islands', async ({page}) => {
+  await page.goto('/practical-practice.html?activity=codequest&grade=3');
+  const first = page.locator('.practice-card:visible');
+  await expect(first).toContainText('Moderate · Harbour bend');
+  await first.getByLabel('Choose a level for First steps').selectOption('0');
+  await expect(first).toContainText('Easy · Sandbar');
+  await page.getByRole('button',{name:'Next task'}).click();
+  await page.getByRole('button',{name:'Next task'}).click();
+  await expect(first).toContainText('Moderate · Twin coves');
+  await expect(first.getByText(/Watch Two lookout flags/)).toBeVisible();
+});

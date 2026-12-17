@@ -19,13 +19,22 @@
     return section;
   }
   if (mode === 'codequest') {
-    const grade = new URLSearchParams(location.search).get('grade') === '3' ? 'Grade 3' : 'Grade 2';
-    document.title = grade + ' CodeQuest practice · LessonScope';
-    document.getElementById('title').textContent = grade + ' · CodeQuest practice';
-    document.getElementById('intro').textContent = 'Build, debug and use Repeat. Test your code as often as you like. Your practice is not marked.';
+    const grade = new URLSearchParams(location.search).get('grade') === '3' ? 3 : 2;
+    document.title = 'Grade ' + grade + ' CodeQuest practice · LessonScope';
+    document.getElementById('title').textContent = 'Grade ' + grade + ' · CodeQuest practice';
+    document.getElementById('intro').textContent = grade === 3
+      ? 'Predict, plan and improve your code. Start at Moderate or choose another level. Practice is unmarked.'
+      : 'Start with simple steps, then fix bugs and try Repeat. Choose any level and test as often as you like. Practice is unmarked.';
     const names = ['Easy','Moderate','Complicated'];
-    for (const [title,levels] of codePracticeTopics) {
-      const panel = card(title,'');
+    for (const topic of CodeQuestStrands.practice(grade)) {
+      const { title, label: skill, prompt, start } = topic;
+      const levels = codePracticeIslands[topic.id];
+      const panel = card(title, '');
+      panel.dataset.skill = skill;
+      const goal = element('p', prompt);
+      goal.className = 'coding-goal';
+      panel.querySelector('.instructions').before(goal);
+      const completed = new Set();
       const label = element('strong');
       const rules = element('div'); rules.className = 'voyage-rules';
       const board = element('div');
@@ -58,13 +67,14 @@
         reset(task.starter);
         AssessmentCodeQuest.mount(board,{...task,targetBlocks:task.limit},null,reset,program=>{
           const outcome = checkPracticeVoyage(task,program);
-          result.textContent = outcome.message + (outcome.complete && index===2 ? ' All three levels complete.' : '');
-          next.hidden = !outcome.complete || index===2;
+          if (outcome.complete) completed.add(index);
+          result.textContent = outcome.message + (outcome.complete && completed.size === levels.length ? ' All three levels complete.' : '');
+          next.hidden = !outcome.complete || index === levels.length - 1;
         });
         next.textContent = 'Continue to '+(names[index+1] || '');
         next.onclick = () => {show(index+1);panel.scrollIntoView({block:'start'});};
       }
-      show(0);
+      show(start);
     }
   } else if (mode === 'data') {
     document.title = 'Grade 3 data practice · LessonScope';
@@ -153,7 +163,7 @@
     mountRowColumnPractice(card('Rows, columns and cells', ''));
   } else {
     const links = element('div'); links.className = 'grade-links';
-    for (const [label,activity] of [['Grade 2 · CodeQuest','codequest'],['Grade 3 · Data practice','data']]) {
+    for (const [label,activity] of [['Grade 2 · CodeQuest','codequest'],['Grade 3 · CodeQuest','codequest&grade=3'],['Grade 3 · Data practice','data']]) {
       const link = element('a',label); link.href = '?activity='+activity; links.append(link);
     }
     root.append(links);
@@ -163,13 +173,13 @@
   const topics = element('aside');
   topics.className = 'practice-topics';
   topics.setAttribute('aria-label', 'Practice topics');
-  const heading = element('h2', 'Your topics');
+  const heading = element('h2', mode === 'codequest' ? 'Coding skills' : 'Your topics');
   const select = element('select');
   select.setAttribute('aria-label', 'Choose a practice topic');
   const list = element('div');
   const view = {};
   const buttons = panels.map((panel, i) => {
-    const title = panel.querySelector('h2').textContent;
+    const title = panel.dataset.skill || panel.querySelector('h2').textContent;
     select.add(new Option((i + 1) + '. ' + title, i));
     const button = element('button');
     button.type = 'button';
