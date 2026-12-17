@@ -46,7 +46,10 @@ function registerAssets(app) {
         art[sub + file] = svg(sub + file);
     }
   }
-  art["fleet/crusher.webp"] = publish("crusher.webp", read("fleet/crusher.webp"));
+  for (let i=0;i<5;i++) {
+    const name="boss"+i+".webp";
+    art["fleet/"+name]=publish(name,read("fleet/"+name));
+  }
   // Reuse the same data URLs in the DOM and the local canvas sprite cache.
   html = html.replace(/(src|href)="([\w-]+\.svg)"/g, (_, attr, file) => {
     if (file === "tomato.svg" || file === "pilot0.svg")

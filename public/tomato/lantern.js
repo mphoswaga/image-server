@@ -277,7 +277,8 @@ const LanternArt = (() => {
         glow(c,0,0,w*.8,'#eb508e68');c.drawImage(boss,-w*.5,-w*.383,w,w*.766);
         if(typeof BossFace!=='undefined'){
           c.translate(-w*.5,-w*.383);c.scale(w/600,w/600);
-          BossFace.draw(c,i+1,t*1000,100,null,sin(t*2+i),0);
+          if(assets["rig"+i]) BossArt.face(c,assets["rig"+i].image,t*1000,100,null,sin(t*2+i),0);
+          else BossFace.draw(c,i+1,t*1000,100,null,sin(t*2+i),0);
         }
         c.restore();
       }

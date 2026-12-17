@@ -190,7 +190,7 @@ class Arena {
       c.fill();
     }
     this.assets[key] = tile;
-    let crusher = bossIndex === 1 && typeof CrusherArt !== "undefined";
+    let layered = bossIndex != null && typeof BossArt !== "undefined";
     let counted = false;
     const finish = (ok) => {
       clearTimeout(timeout);
@@ -206,28 +206,28 @@ class Arena {
     const timeout = setTimeout(() => finish(false), 6000);
     const fallback = () => {
       clearTimeout(atlasTimeout);
-      if (!crusher) return finish(false);
-      crusher = false;
+      if (!layered) return finish(false);
+      layered = false;
       image.src = Arena.art(src);
     };
-    const atlasTimeout = crusher ? setTimeout(fallback, 3500) : null;
+    const atlasTimeout = layered ? setTimeout(fallback, 3500) : null;
     image.onerror = fallback;
     image.onload = () => {
       clearTimeout(atlasTimeout);
-      if (crusher && !CrusherArt.valid(image)) return fallback();
+      if (layered && !BossArt.valid(image)) return fallback();
       c.clearRect(0, 0, width, height);
-      if (crusher) CrusherArt.tile(c, image, 0, 0, 0, width, height);
+      if (layered) BossArt.tile(c, image, 0, 0, 0, width, height);
       else c.drawImage(image, 0, 0, width, height);
       if (key === "tomato") this.prepareGold(tile);
       if (bossIndex == null) return finish(true);
       // Keep the already decoded SVG for close-ups. Arena sprites stay small.
-      if (!this.reduced) this.assets["portrait" + bossIndex] = crusher ? tile : image;
+      if (!this.reduced) this.assets["portrait" + bossIndex] = layered ? tile : image;
       // Each boss needs five hulls. Yield between bosses so the browser
       // can paint progress and handle input on slower classroom computers.
       const bake = () => {
         try {
-          this.fx.prepare(bossIndex, tile, this.quiet, crusher ? image : null);
-          if (crusher) this.assets.crusher = image;
+          this.fx.prepare(bossIndex, tile, this.quiet, layered ? image : null);
+          if (layered) this.assets["rig"+bossIndex] = this.fx.fleet[bossIndex].rig;
         } catch {
           return fallback();
         }
@@ -236,7 +236,7 @@ class Arena {
       if (globalThis.requestIdleCallback) requestIdleCallback(bake, { timeout: 500 });
       else bake();
     };
-    image.src = Arena.art(crusher ? "fleet/crusher.webp" : src);
+    image.src = Arena.art(layered ? "fleet/boss"+bossIndex+".webp" : src);
   }
   // Draw the gold rim just once. The whole sprite spins together, with the
   // original 46px tomato, 25px radius and 3px rim in game coordinates.

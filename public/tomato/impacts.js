@@ -345,9 +345,9 @@ const ImpactFX = (() => {
       this.lastBreak = -Infinity;
       this.nextSound = 0;
     }
-    prepare(index, tile, quiet = false, crusher = null) {
-      this.fleet[index] = crusher && typeof CrusherArt !== "undefined"
-        ? CrusherArt.prepare(crusher, canvas, hull) : breakArt(tile, index);
+    prepare(index, tile, quiet = false, atlas = null) {
+      this.fleet[index] = atlas && typeof BossArt !== "undefined"
+        ? BossArt.prepare(atlas, canvas, hull, index) : breakArt(tile, index);
       if (!quiet && destruction && this.art === undefined) {
         // A missing optional atlas must never block loading the fleet.
         try {
@@ -608,6 +608,15 @@ const ImpactFX = (() => {
           y -= Math.sin(this.kick.angle) * kick;
         } else this.kick = null;
       }
+      if (state?.rig && !light) {
+        c.save();
+        c.translate(x-size/2,y-size*.385);
+        c.scale(size/600,size*.77/460);
+        const talking=d.rage && arena && !e.id && (!this.reaction || t-this.reaction.at>520);
+        BossArt.draw(c,state.rig,damage,t,hp,e.id?null:this.reaction,this.gaze,
+          talking ? Battle.speech() : 0);
+        c.restore();
+      } else {
       c.drawImage(
         state?.sprite || sprite,
         x - size / 2,
@@ -624,10 +633,7 @@ const ImpactFX = (() => {
           arena &&
           !e.id &&
           (!this.reaction || t - this.reaction.at > 520);
-        if (state.crusher && typeof CrusherArt !== "undefined") {
-          CrusherArt.face(c, state.crusher, t, hp, e.id ? null : this.reaction,
-            this.gaze, talking ? Battle.speech() : 0);
-        } else face.draw(
+        face.draw(
           c,
           d.stage,
           t,
@@ -637,6 +643,7 @@ const ImpactFX = (() => {
           talking ? Battle.speech() : 0,
         );
         c.restore();
+      }
       }
       if (!e.id && state && damage && !light && !(e.flags & 2))
         this.art?.damage(c, this.fleet[d.stage - 1].pieces, damage, d.stage, x, y, size, t);
