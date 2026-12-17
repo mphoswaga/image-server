@@ -35,6 +35,12 @@
       angle,
     };
   }
+  const viewX = 1750, viewY = 1450;
+  function acknowledge(out, viewer) {
+    out.setUint16(out.byteLength - 4, viewer.ack || 0, true);
+    out.setUint16(out.byteLength - 2, Math.round((viewer.ackAt || 0) / 50), true);
+    return out.buffer;
+  }
   // Reuse one encoded snapshot across the classroom. Never share a pilot's
   // input acknowledgement or reuse the snapshot after this tick.
   function prepare(s) {
@@ -42,8 +48,27 @@
     const offset = full.byteLength - 9 * s.shots.length;
     const prefix = new Uint8Array(full, 0, offset);
     const source = new DataView(full);
+    // Most Earth Defenders pilots see the whole volley. One bounds check
+    // lets them copy the common snapshot without selecting each shot.
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    if (s.defense) {
+      for (const b of s.shots) {
+        left = Math.min(left, b.x);
+        right = Math.max(right, b.x);
+        top = Math.min(top, b.y);
+        bottom = Math.max(bottom, b.y);
+      }
+    }
+    const all = new Uint8Array(full);
     return (viewer) => {
       if (!viewer?.lives) return full;
+      if (s.defense && !viewer.quiz &&
+          viewer.x - left < viewX && right - viewer.x < viewX &&
+          viewer.y - top < viewY && bottom - viewer.y < viewY) {
+        const copy = new Uint8Array(full.byteLength + 4);
+        copy.set(all);
+        return acknowledge(new DataView(copy.buffer), viewer);
+      }
       const selected = visible(s, viewer);
       const buffer = new ArrayBuffer(offset + 9 * selected.length + 4);
       new Uint8Array(buffer).set(prefix);
@@ -57,9 +82,7 @@
         out.setUint8(at + 8, source.getUint8(pos + 8));
         at += 9;
       }
-      out.setUint16(at, viewer.ack || 0, true);
-      out.setUint16(at + 2, Math.round((viewer.ackAt || 0) / 50), true);
-      return buffer;
+      return acknowledge(out, viewer);
     };
   }
   function visible(s, viewer) {
@@ -69,7 +92,7 @@
       const b = s.shots[i];
       if (
         b.owner === viewer.id ||
-        (Math.abs(b.x - viewer.x) < 1750 && Math.abs(b.y - viewer.y) < 1450)
+        (Math.abs(b.x - viewer.x) < viewX && Math.abs(b.y - viewer.y) < viewY)
       )
         selected.push(i);
     }

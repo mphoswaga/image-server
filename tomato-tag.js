@@ -4,6 +4,7 @@ const { registerAssets } = require("./tomato-assets");
 const { Match, stepMs } = require("./public/tomato/engine");
 const { classCode, prepareClass } = require("./tomato-voices");
 const Squads = require("./public/tomato/squads");
+const { encode } = require("./public/tomato/frames");
 const { prepare, unpackMove } = require("./public/tomato/wire");
 
 // Keep the game page in sync with its scripts even when an edge cache
@@ -89,7 +90,7 @@ function register({
           return res.status(403).json({
             error: "Ask your teacher to open Tomato Tag for your class.",
           });
-        return issue(res, { room, student });
+        return issue(res, { room, student, compact: b.frameVersion === 1 });
       }
       const classes = rosterInfo(g);
       if (b.action === "open") {
@@ -161,7 +162,7 @@ function register({
           classes,
           count: g.questions.length,
         });
-      issue(res, { teacher: true, room });
+      issue(res, { teacher: true, room, compact: b.frameVersion === 1 });
     } catch (e) {
       res.status(400).json({ error: e.message });
     }
@@ -181,6 +182,7 @@ function register({
       if (only && ws !== only) continue;
       const s = Squads.arena(all, ws.p, ws.focus);
       if (!rosters.has(s)) rosters.set(s, s.players.map(Squads.record));
+      ws.baseFrame = null;
       send(ws, {
         type: "room",
         prepared: !ws.p && all.phase === "lobby" ? prepared(room) : undefined,
@@ -310,10 +312,23 @@ function register({
       }
       if (quiz) ws.nextQuizFrame = ticks + 20;
       const snapshot = (snapshots[g.index || 0] ??= prepare(g));
-      ws.send(snapshot(ws.p));
+      const raw = snapshot(ws.p);
+      // Reference only a frame sent on this connection. A skipped tick,
+      // room switch or quiz must never create a dependency on unseen data.
+      if (!ws.compact || quiz) {
+        ws.baseFrame = null;
+        ws.send(raw);
+        continue;
+      }
+      const packet = ticks >= ws.refreshAt ? raw : encode(ws.baseFrame, raw);
+      ws.send(packet);
+      if (packet === raw) ws.refreshAt = ticks + 40;
+      ws.baseFrame = raw;
     }
   }
-  function connect(ws, { room, student, teacher }) {
+  function connect(ws, { room, student, teacher, compact }) {
+    ws.compact = compact;
+    ws.refreshAt = 0;
     const s = room.match;
     ws.alive = true;
     ws.on("pong", () => (ws.alive = true));

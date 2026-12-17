@@ -28,6 +28,24 @@
       };
     });
   }
+  // Index hit circles in every 256px cell they touch. Shots only visit a
+  // single cell. Preserve roster order for ties and recheck quiz state on
+  // every hit because an earlier tomato can already have tagged a pilot.
+  function targetsByCell(players, time) {
+    const cells = new Map();
+    const reach = radius + 10;
+    for (const p of players) {
+      if (!p.online || !p.lives || p.quiz || p.shield > time) continue;
+      for (let y = (p.y - reach) >> 8; y <= ((p.y + reach) >> 8); y++) {
+        for (let x = (p.x - reach) >> 8; x <= ((p.x + reach) >> 8); x++) {
+          const key = y * 64 + x;
+          if (!cells.has(key)) cells.set(key, []);
+          cells.get(key).push(p);
+        }
+      }
+    }
+    return cells;
+  }
   class Match {
     constructor(
       bank,
@@ -341,6 +359,8 @@
             break;
           }
       }
+      const cells = !this.defense && this.players.length >= 12 && this.shots.length >= 24
+        ? targetsByCell(this.players, this.time) : null;
       this.shots = this.shots.filter((b) => {
         b.x += b.vx * 0.05;
         b.y += b.vy * 0.05;
@@ -353,7 +373,9 @@
         )
           return false;
         if (this.defense && b.owner !== 255) return !this.defense.hit(this, b);
-        for (const p of this.players) {
+        const targets = cells ? cells.get((b.y >> 8) * 64 + (b.x >> 8)) : this.players;
+        if (!targets) return true;
+        for (const p of targets) {
           if (
             !p.online ||
             !p.lives ||

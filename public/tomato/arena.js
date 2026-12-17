@@ -8,6 +8,10 @@ class Arena {
     const streak = defense.powers?.[pilot] ?? 0;
     return streak >= 4 ? "super" : streak >= 2 ? "triple" : "rapid";
   }
+  static activeReward(defense, pilot) {
+    const tier = defense?.powers[pilot] ?? 3;
+    return tier >= 5 ? "Super tomatoes" : tier >= 3 ? "Triple tomatoes" : "Rapid fire";
+  }
   showReward(defense, tagged) {
     const tier = this.support || Arena.nextReward(defense, this.room.you);
     const image = document.querySelector("#crateSlot .crate");
@@ -473,7 +477,7 @@ class Arena {
       if (me.boost) timers.push((tier >= 5 ? "☄ Super" : tier >= 3 ? "⚡ Triple" : "⚡ Rapid") + " " + Math.ceil(me.boost/1000)+"s");
       if (me.powerShield && me.shield) timers.push("Shield " + Math.ceil(me.shield/1000)+"s");
       const copy = timers.join(" · ");
-      power.hidden = watch || !copy;
+      if (power.hidden !== (watch || !copy)) power.hidden = watch || !copy;
       if (power.textContent !== copy) power.textContent = copy;
     }
     const sec = Math.ceil(f.left / 1000);
@@ -556,11 +560,14 @@ class Arena {
     this.dx = x;
     this.dy = y;
     const auto = this.autoTap || this.hold || this.keys.has("Space");
+    const fire = (auto || this.mouseDown || this.tap) && t >= this.fireAt;
+    // Steering consumes only x/y between volleys. Resolve the target on
+    // the firing paint so a held key never aims using a stale position.
     let angle =
-      this.cursor && Number.isFinite(this.sx)
+      fire && this.cursor && Number.isFinite(this.sx)
         ? Math.atan2(this.cursor.y - this.sy, this.cursor.x - this.sx)
         : 0;
-    if (auto) {
+    if (fire && auto) {
       let best = Infinity;
       for (const q of this.frame.defense?.enemies || this.frame.players) {
         if (this.frame.defense) {
@@ -591,7 +598,6 @@ class Arena {
         }
       }
     }
-    const fire = (auto || this.mouseDown || this.tap) && t >= this.fireAt;
     const sig = x + "/" + y;
     const elapsed = t - this.lastSend;
     // Aim is needed only on a throw. Send starts, stops and throws immediately.
@@ -748,10 +754,11 @@ class Arena {
     c.translate(W / 2, H / 2);
     c.scale(scale, scale);
     c.translate(-cx, -cy);
+    const halfW = W / (2 * scale), halfH = H / (2 * scale);
     const img = (key, x, y, size, angle = 0) => {
       if (
-        Math.abs(x - cx) > W / scale / 2 + size ||
-        Math.abs(y - cy) > H / scale / 2 + size
+        Math.abs(x - cx) > halfW + size ||
+        Math.abs(y - cy) > halfH + size
       )
         return;
       const im = this.assets[key];
@@ -778,10 +785,16 @@ class Arena {
     c.lineWidth = 6;
     c.strokeRect(3, 3, w - 6, h - 6);
     c.globalAlpha = 0.25;
-    if (!this.reduced)
-      for (let x = 340; x < w; x += 720)
-        for (let y = 330; y < h; y += 650)
+    if (!this.reduced) {
+      // Skip distant planet rows before computing their orbital motion.
+      for (let x = 340; x < w; x += 720) {
+        if (Math.abs(x - cx) > halfW + 224) continue;
+        for (let y = 330; y < h; y += 650) {
+          if (Math.abs(y - cy) > halfH + 212) continue;
           img("planet", x+(this.quiet?0:34*Math.sin(f.time*0.00012+y)), y+(this.quiet?0:22*Math.cos(f.time*0.00015+x)),190,Math.sin(x * y));
+        }
+      }
+    }
     if (!this.quiet && !this.reduced) {
       const clock = f.time + Math.min(110, Math.max(0,t-this.received));
       for (let i=0; i<9; i++) {
@@ -836,8 +849,8 @@ class Arena {
       "crate-" + Arena.nextReward(f.defense, me?.lives ? you : this.follow);
     for (const b of f.crates) {
       if (
-        Math.abs(b.x - cx) > W / scale / 2 + 55 ||
-        Math.abs(b.y - cy) > H / scale / 2 + 55
+        Math.abs(b.x - cx) > halfW + 55 ||
+        Math.abs(b.y - cy) > halfH + 55
       )
         continue;
       img(
@@ -921,8 +934,8 @@ class Arena {
         ? focus.y
         : p.from.y + (p.y + (p.vy || 0) * lead - p.from.y) * fraction);
       if (
-        Math.abs(x - cx) > W / scale / 2 + 160 ||
-        Math.abs(y - cy) > H / scale / 2 + 100
+        Math.abs(x - cx) > halfW + 160 ||
+        Math.abs(y - cy) > halfH + 100
       )
         continue;
       const hurt = Math.max(0,(p.splash-ageMs)/600);
@@ -990,13 +1003,10 @@ class Arena {
         c.globalAlpha = 1;
       }
       // Keep the pilot's own marker legible when the fleet bunches up.
-      if (
-        me?.lives &&
-        !mine &&
-        (Math.hypot(x - focus.x, y - focus.y) * scale < 100 ||
-          Math.hypot(x - focus.x, y - focus.y) * scale > 380)
-      )
-        continue;
+      if (me?.lives && !mine) {
+        const distance2 = ((x - focus.x) ** 2 + (y - focus.y) ** 2) * scale ** 2;
+        if (distance2 < 100 ** 2 || distance2 > 380 ** 2) continue;
+      }
       const name = players[p.id]?.name || "";
       text(
         (p.quiz ? "?  " : "") +
@@ -1038,8 +1048,8 @@ class Arena {
         y < 0 ||
         x > w ||
         y > h ||
-        Math.abs(x - cx) > W / scale / 2 + 50 ||
-        Math.abs(y - cy) > H / scale / 2 + 50
+        Math.abs(x - cx) > halfW + 50 ||
+        Math.abs(y - cy) > halfH + 50
       )
         continue;
       if (b.owner === 255) {

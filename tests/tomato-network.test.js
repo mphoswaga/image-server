@@ -186,13 +186,14 @@ function classroom(t, size = 30, mode = "defense", recordClass, start = true) {
       this.emit("pong");
     }
   }
-  function connect(name) {
+  function connect(name, frameVersion) {
     let key;
     const ws = new Peer();
     enter(
       {
         params: { id: game.id },
         body: {
+          frameVersion,
           action: "open",
           mode,
           squads: 0,
@@ -693,4 +694,108 @@ test("student link retries temporary failures but returns authentication errors 
   assert.equal(await lookup(), null);
   assert.equal(loading.button.textContent, "Try again");
   assert.equal(codes.length, 0);
+});
+
+test("compact sockets restart independently after congestion, quizzes and a reconnect", (t) => {
+  const { decode } = require("../public/tomato/frames");
+  const { pupils, connect, advance } = classroom(t, 3, "tag");
+  const p = connect("Joining", 1);
+  advance(6);
+  const full = (packet) => packet instanceof ArrayBuffer;
+  assert.ok(full(p.frames[0]));
+  assert.ok(!full(p.frames[1]));
+  assert.ok(pupils.every((q) => q.frames.every(full)));
+  let previous;
+  for (const packet of p.frames) {
+    previous = decode(previous, full(packet) ? packet : packet.slice().buffer);
+    assert.ok(previous);
+  }
+  assert.equal(unpack(previous).time, 250);
+  p.bufferedAmount = 200;
+  advance(10);
+  assert.equal(p.frames.length, 3);
+  p.bufferedAmount = 0;
+  advance(2);
+  assert.ok(full(p.frames.at(-1)));
+  advance(40);
+  assert.ok(full(p.frames.at(-1)));
+  advance(142);
+  assert.ok(p.last("quiz").id);
+  assert.ok(full(p.frames.at(-1)));
+  p.input({ type: "answer", id: p.last("quiz").id, choice: 0 });
+  advance(1);
+  assert.ok(full(p.frames.at(-1)));
+  assert.equal(unpack(p.frames.at(-1)).players[3].boost, 9950);
+  p.emit("close");
+  const replacement = connect("Joining", 1);
+  advance(4);
+  assert.equal(replacement.last("room").you, 3);
+  assert.ok(full(replacement.frames[0]));
+  assert.ok(!full(replacement.frames[1]));
+});
+
+test("holding auto-aim scans once per actual throw and uses the latest target", () => {
+  const Tomato = require("../public/tomato/engine");
+  const Arena = browserClass("arena", "Arena", { Tomato });
+  let scans = 0;
+  const target = { x: 300, y: 100, id: 1, online: true, lives: 1 };
+  const me = { x: 100, y: 100, id: 0, lives: 1 };
+  const moves = [];
+  const a = Object.assign(Object.create(Arena.prototype), {
+    fx: { reset() {} },
+    labels: new Map(),
+    room: { controls: "keyboard", w: 1200, h: 800 },
+    send: (m) => moves.push(m),
+    pop() {},
+  });
+  a.reset();
+  a.keys.add("Space");
+  a.frame = {
+    get players() {
+      scans++;
+      return [me, target];
+    },
+  };
+  a.predicted = { x: 100, y: 100 };
+  for (let t = 0; t < 400; t += 10) a.control(me, t, 0.01);
+  target.x = 100;
+  target.y = 300;
+  a.control(me, 400, 0.01);
+  assert.equal(scans, 2);
+  assert.deepEqual(
+    moves.filter((m) => m.fire).map((m) => m.angle),
+    [0, Math.PI / 2],
+  );
+});
+
+test("movement skips leaderboard work and the teacher sees the actual boost", () => {
+  const Arena = browserClass("arena", "Arena");
+  const Projector = browserClass("projector", "Projector", { Arena });
+  let updates = 0;
+  const messages = [];
+  const director = Object.assign(Object.create(Projector.prototype), {
+    names: ["A"],
+    key: "ready",
+    log: (text) => messages.push(text),
+    updateLeaders() {
+      updates++;
+    },
+    updateCamera() {},
+  });
+  const p = { id: 0, lives: 3, online: true, x: 45, score: 0 };
+  const old = { players: [p] };
+  for (const defense of [
+    null,
+    { powers: [1] },
+    { powers: [3] },
+    { powers: [5] },
+  ])
+    director.update({ players: [{ ...p, x: 75, boost: 9900 }], defense }, old);
+  assert.equal(updates, 0);
+  assert.deepEqual(
+    messages.map((text) => text.split("activated ")[1]),
+    ["Triple tomatoes!", "Rapid fire!", "Triple tomatoes!", "Super tomatoes!"],
+  );
+  director.update({ players: [{ ...p, score: 100 }] }, old);
+  assert.equal(updates, 1);
 });

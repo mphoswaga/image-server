@@ -6,8 +6,8 @@ class Projector {
     for (const e of ["pointerdown", "pointermove", "keydown", "focusin"])
       document.addEventListener(e, wake);
     $("devices").onclick = () => {
-      this.devices(this.readings || []);
       $("health").showModal();
+      this.devices(this.readings || []);
     };
     $("present").onclick = () => this.toggle();
     $("leave").onclick = () => this.toggle();
@@ -68,6 +68,7 @@ class Projector {
     const high = measured.filter((e) => e.ms >= 250).length;
     $("devices").textContent = count ? "Devices · " + count : "Devices";
     $("devices").classList.toggle("warning", count > 0);
+    if ($("health").open === false) return;
     $("healthSummary").textContent = entries.length
       ? entries.length +
         " pilots" +
@@ -172,6 +173,21 @@ class Projector {
   }
   update(f, old) {
     const live = f.players.filter((p) => p.online && p.lives);
+    // Movement-only snapshots cannot change the leaderboard.
+    if (!this.key || !old || f.players.length !== old.players.length ||
+        f.players.some((p, i) => p.score !== old.players[i].score ||
+          p.lives !== old.players[i].lives || p.online !== old.players[i].online))
+      this.updateLeaders(f, old);
+    if (old?.left > 30000 && f.left <= 30000) this.log("Final 30 seconds!");
+    for (const p of live)
+      if (p.boost && old && !old.players[p.id]?.boost) {
+        this.priority = p.id;
+        const reward = Arena.activeReward(f.defense, p.id);
+        this.log("⚡ " + this.names[p.id] + " activated " + reward + "!");
+      }
+    this.updateCamera(f, live);
+  }
+  updateLeaders(f, old) {
     const top = f.players
       .slice()
       .sort((a, b) => b.score - a.score)
@@ -206,12 +222,8 @@ class Projector {
         this.log("★ " + this.names[leader] + " takes the lead");
       this.previousLeader = leader;
     }
-    if (old?.left > 30000 && f.left <= 30000) this.log("Final 30 seconds!");
-    for (const p of live)
-      if (p.boost && old && !old.players[p.id]?.boost) {
-        this.priority = p.id;
-        this.log("⚡ " + this.names[p.id] + " activated Super Tomatoes!");
-      }
+  }
+  updateCamera(f, live) {
     const available = (i) => f.players[i]?.online && f.players[i].lives;
     const current = this.arena.follow;
     if (this.mode === -2) {

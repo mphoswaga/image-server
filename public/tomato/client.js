@@ -714,6 +714,7 @@ async function connect(action) {
       body: JSON.stringify({
         action,
         ...settings,
+        frameVersion: typeof TagFrames === "undefined" ? 0 : 1,
         rosterId: $("rosters").value,
       }),
       signal: globalThis.AbortSignal?.timeout?.(20000),
@@ -750,7 +751,14 @@ async function connect(action) {
         status();
       }
       if (typeof e.data === "string") message(JSON.parse(e.data));
-      else arena.pendingFrame = e.data;
+      else {
+        // The next update can reference this snapshot even if a busy
+        // browser skips drawing it. Each new connection starts fresh.
+        const frame = typeof TagFrames === "undefined" ? e.data
+          : TagFrames.decode(ws.baseFrame, e.data);
+        ws.baseFrame = frame;
+        if (frame) arena.pendingFrame = frame;
+      }
     };
     ws.onclose = (e) => {
       if (socket !== ws || closed) return;
