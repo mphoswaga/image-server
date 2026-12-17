@@ -7,6 +7,10 @@ function codeQuestLevelRules(state) {
     const rules = [repeat];
     if (mission.blockLimit && !challenge?.supported) rules.push('MAXIMUM ' + mission.blockLimit + ' BLOCKS');
     if (challenge?.supported) rules.push('REPEAT EARNS A BONUS');
+    if (state.raid) {
+      const objective = 'Kraken attack! We need ' + state.raid.target + (state.raid.target === 1 ? ' hit' : ' hits') + ' to save the fleet.';
+      return {focus: objective, rules, text: objective + ' Solve your mission to fire a cannon. ' + focus + '. ' + rules.join('. ')};
+    }
     return {focus, rules, text:'Level ' + state.round + '. ' + focus + '. ' + rules.join('. ') + '.'};
 }
 if (typeof module === 'object') module.exports = codeQuestLevelRules;

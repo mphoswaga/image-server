@@ -1,0 +1,102 @@
+/* The voyage art stays separate from the assessment grid. */
+body[data-world] {
+  background:radial-gradient(ellipse at 45% 0%,#fffcef 5%,transparent 75%),linear-gradient(155deg,#e0f6ef,#d8edf1);
+  min-height:100dvh;
+}
+body[data-world] header{background:#123949;border-bottom:3px solid #b69c64}
+body[data-world] .roundbar {
+  position:relative;isolation:isolate;overflow:hidden;
+  border-radius:16px;background:linear-gradient(112deg,#123949 12%,#195866);
+  color:#fff;box-shadow:0 4px 0 #1031431a;padding:12px 16px
+}
+body[data-world] .roundbar .eyebrow{color:#98f0da;letter-spacing:1.3px}
+body[data-world] .roundbar h1{color:#fff0bc;font-weight:900}
+body[data-world] #hint{color:#e3fffb}
+body[data-world] #clock{background:#102f40;border:1px solid #a1e5db;color:white;text-align:center}
+body[data-world] #clock.urgent{background:#ad3738;border-color:#ffbc65}
+#seascape{align-self:stretch;position:relative;flex:1 1 240px;max-width:410px;min-height:68px;margin:-12px 0;overflow:hidden;mask-image:linear-gradient(90deg,transparent,black 14%,black 91%,transparent)}
+#seascape svg{position:absolute;inset:0;width:100%;height:100%}
+.cq-palm{transform-box:fill-box;transform-origin:50% 100%;animation:cqSway 5s ease-in-out infinite alternate}
+.cq-gulls{animation:cqGlide 14s ease-in-out infinite alternate}
+.cq-bob,.cq-cinders{animation:cqBob 2.5s ease-in-out infinite alternate}
+.cq-surf{animation:cqWash 4s ease-in-out infinite alternate}
+body[data-world] #levelBriefing:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:9px 14px;margin:2px 0 10px;border:1px solid #dfc490;background:#fffaea}
+body[data-world] #levelBriefing h2{margin:0;font-size:17px;flex:1 1 285px}
+body[data-world] #levelBriefing strong{font-size:15px;padding:5px 8px}
+body[data-world] #levelBriefing button{margin:0}
+body[data-world] #versus{padding:7px 0;font-size:13px;color:#26505d;text-align:center}
+body[data-world] .islandPanel{background:linear-gradient(160deg,#ffffff,#effcfa);border-color:#b0dad6}
+body[data-world] .cq-board{border-color:var(--cq-ocean);background:var(--cq-ocean);box-shadow:0 6px 0 #103b51,0 12px 22px #114f5d2e,inset 0 0 0 2px #85e5df}
+.cq-board .tile:not(.rock,.water){
+  background:radial-gradient(circle at 18% 24%,#fff9d987 1px,transparent 2px),
+    radial-gradient(circle at 84% 78%,#78422427 1px,transparent 2px),
+    linear-gradient(145deg,var(--cq-sand),var(--cq-shade));
+  box-shadow:inset 0 2px 1px #fffacd91,inset 0 -4px 1px #73412721
+}
+.cq-board .tile.ship:before{animation:cqBob 2.2s ease-in-out infinite alternate}
+.cq-board .tile.trail:not(.treasure-collected):after{content:'';background:#8846196b;box-shadow:8px -6px 0 #88461966}
+.cq-board .water{overflow:hidden;background:linear-gradient(155deg,#36b9ce,var(--cq-ocean))}
+.cq-fish{position:absolute;top:56%;left:12%;width:29%;height:14%;border-radius:70% 35% 35% 70%;background:#06455c80;animation:cqSwim 6s ease-in-out infinite;pointer-events:none}
+.cq-fish:after{content:"";position:absolute;right:-32%;top:-25%;width:50%;height:150%;clip-path:polygon(0 50%,100% 0,100% 100%);background:#06455c88}
+.tile:nth-child(3n) .cq-fish{animation-delay:-3s;top:34%}
+.cq-board .pirate small{z-index:4;right:0;background:#103a49;color:#fff7ce;font-weight:bold;border:1px solid white;line-height:1.15}
+.cq-board .pirate.carrying:after{left:-3%;right:auto;bottom:10%;font-size:clamp(13px,1.25vw,22px)}
+.cq-heel,.cq-toe,.cq-arm,.cq-eye,.cq-mouth{transform-box:fill-box;transform-origin:center top}
+.cq-eye{animation:cqBlink 5s infinite}
+.cq-board[data-action=start] .pirate svg,.cq-board[data-action=""] .pirate svg{animation:cqLook 5s ease infinite}
+.cq-board [data-mood=oops] .cq-mouth{transform:scaleY(-1);stroke-width:4px}
+.cq-board [data-mood=cheer] .cq-mouth{transform:scale(1.3,1.4)}
+.cq-board [data-mood=wonder] .cq-eye{transform:scale(1.6)}
+.cq-reaction{position:absolute;font-size:clamp(16px,2vw,26px);font-weight:1000;right:-6%;top:-11%;color:#fff18a;text-shadow:1px 2px #7f431b,-1px -1px #7f431b;pointer-events:none}
+.cq-board.success{outline:3px solid #f7c949;outline-offset:1px}
+#stage:not([hidden]) #versusFaces{animation:cqReveal .55s cubic-bezier(.17,.84,.31,1)}
+body[data-world] #stage{background:radial-gradient(ellipse,#fff7cd 16%,var(--cq-sky) 160%);border:3px solid #b58545}
+.replayCard>progress{display:block;accent-color:#d05747;width:85%;height:12px;margin:0 auto 12px}
+.replayCard:nth-child(2)>progress{accent-color:#107a86}
+#victoryReason{color:#fff4bb;font-size:clamp(15px,2.2vw,23px);margin:10px auto;max-width:640px;font-weight:800}
+#locker:not([hidden]){order:1;background:#ffedaf;color:#4e311d;border-color:#e8b053}
+#crewGear{width:min(92vw,490px);padding:26px;border-radius:22px;border:3px solid #bc8439;color:#183747;background:#fffae9}
+#crewGear form{float:right}
+#crewGear::backdrop{background:#112c40ac}
+#outfits{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#outfits button[aria-pressed=true]{color:white;background:#08756a}
+#outfits button:disabled{opacity:.65}
+body:is([data-outfit="1"],[data-outfit="3"]) #island .pirate{--pirate-hat:#a9690a;--pirate-coat:#804490;--pirate-coat-dark:#552b6a}
+body[data-outfit="3"] #island .ship:before{filter:hue-rotate(239deg) saturate(1.75) drop-shadow(0 0 4px #fff)}
+.cq-buddy{position:absolute;left:-7%;bottom:18%;font-size:clamp(14px,1.8vw,25px);animation:cqBob 1.3s ease-in-out infinite alternate}
+body[data-outfit="2"] #island .cq-buddy:after{content:"🦜"}
+body[data-outfit="4"] #island .cq-buddy:after{content:"🐒"}
+.carrying .cq-buddy{bottom:57%}
+#kraken:not([hidden]){display:grid;place-items:center;position:fixed;inset:0;z-index:28;pointer-events:none;background:radial-gradient(ellipse,#544783ee,#10203cf2);padding:clamp(12px,3vw,40px)}
+.cq-battle{width:min(96%,950px,140vh);text-align:center;color:#ffeca6;display:grid;gap:12px}
+.cq-battle .eyebrow{color:#7ffcea;letter-spacing:4px;font-size:15px}
+.cq-battle strong{font-size:clamp(21px,4vw,45px);line-height:1.1}
+.cq-battle canvas{display:block;width:100%;border-radius:24px;border:3px solid #fbd786;box-shadow:0 18px 56px #050a39aa}
+.cq-battle progress{width:78%;height:20px;margin:auto;accent-color:#ff6c95}
+body:has(#kraken:not([hidden])) #teacher>.toolbar:first-child{position:relative;z-index:29;background:#fff;border-radius:12px;padding:6px}
+@keyframes cqReveal{from{clip-path:inset(0 49%);opacity:.5}to{clip-path:inset(0);opacity:1}}
+@keyframes cqLook{0%,55%,100%{rotate:0deg}65%{rotate:-5deg;translate:0 -2%}80%{rotate:4deg}}
+@keyframes cqBlink{0%,91%,96%,100%{scale:1}94%{scale:1 .07}}
+@keyframes cqBob{from{translate:0 -2px;rotate:-2deg}to{translate:0 2px;rotate:2deg}}
+@keyframes cqSway{from{rotate:-4deg}to{rotate:5deg}}
+@keyframes cqGlide{from{translate:-36px 4px}to{translate:170px -3px}}
+@keyframes cqWash{from{translate:-17px 0}to{translate:10px 3px}}
+@keyframes cqSwim{0%{transform:translateX(300%)}50%,100%{transform:translateX(-220%)}}
+@media(max-width:850px){
+ #seascape{display:none}
+ body[data-world] #versus{font-size:12px}
+ body[data-world] .roundbar{padding:8px 12px}
+ body[data-world] #levelBriefing h2{font-size:15px}
+}
+@media(max-width:540px){
+ body[data-world] header{padding:8px;gap:6px}
+ body[data-world] header button{padding:4px 8px;font-size:12px;min-height:36px}
+ body[data-world] .roundbar{gap:6px}
+ body[data-world] #clock{min-width:auto;font-size:21px}
+ body[data-world] .roundbar h1{font-size:20px}
+ #replay .replayCard{min-width:0}
+}
+body:is(.cq-light,.cq-paused) :is(.cq-board,.cq-board *,#seascape *,#stage *,#duelVictory *){animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+ body[data-world] :is(.cq-board,.cq-board *,#seascape *,#stage *,#duelVictory *){animation:none!important}
+}
