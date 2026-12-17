@@ -893,3 +893,50 @@ test("only the teacher can end the origin and a late pilot sees the shared clock
     assert.equal(ws.last("room").phase, "play");
   }
 });
+
+test("mobile auto-fire waits for a reachable target, respects speed and stops on blur", () => {
+  const Tomato = require("../public/tomato/engine");
+  const document = {hidden:false};
+  const Arena = browserClass("arena", "Arena", {Tomato, document});
+  const me = {x:100,y:100,id:0,lives:1,fireSpeed:3,firePower:2};
+  const target = {x:100,y:300,id:1,lives:1,online:true,shield:100};
+  const moves = [];
+  const a = Object.assign(Object.create(Arena.prototype), {
+    fx:{reset(){}}, labels:new Map(), room:{controls:"mouse",w:1800,h:800},
+    send:m=>moves.push(m), pop(){}, autoFire:true
+  });
+  a.reset();
+  a.frame = {players:[me,target]};
+  a.predicted = {...me};
+  const step = t=>a.control(me,t,0.01);
+  const shots = ()=>moves.filter(m=>m.fire);
+  step(0);
+  target.shield=0;
+  target.x=1500;
+  step(100);
+  assert.equal(shots().length,0);
+  target.x=100;
+  step(200);
+  step(399);
+  assert.equal(shots().length,1);
+  assert.equal(shots()[0].angle,Math.PI/2);
+  assert.equal(a.ghosts.length,3);
+  step(400);
+  a.blurred=true;
+  step(600);
+  a.blurred=false;
+  document.hidden=true;
+  step(800);
+  document.hidden=false;
+  a.autoFire=false;
+  step(1000);
+  assert.equal(shots().length,2);
+  a.autoFire=true;
+  a.frame.defense={barrier:true,enemies:[{id:0,x:250,y:100}]};
+  step(1200);
+  assert.equal(shots().length,2);
+  a.frame.defense.barrier=false;
+  step(1300);
+  assert.equal(shots().length,3);
+  assert.equal(shots()[2].angle,0);
+});

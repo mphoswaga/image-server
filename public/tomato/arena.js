@@ -132,13 +132,14 @@ class Arena {
 
     this.reduced = false;
     this.lastSend = 0;
-    this.fireAt = 0;
+    this.nextScan = this.fireAt = 0;
     this.release();
   }
   release() {
     this.cursor = null;
     this.keys = new Set();
-    this.stick = null;
+    this.endStick();
+    this.aimId = this.fireId = null;
     this.hold = false;
     this.mouseDown = false;
     this.tap = this.autoTap = false;
@@ -297,10 +298,38 @@ class Arena {
     tone.start(at);
     tone.stop(at + 0.13);
   }
+  endStick() {
+    this.stick = null;
+    if (this.knob) this.knob.style.transform = "";
+  }
   bind() {
     const surface = this.canvas,
       pad = document.querySelector("#pad"),
       fire = document.querySelector("#throw");
+    const toggle = document.querySelector("#autoFire");
+    this.knob = pad.firstElementChild;
+    const setAuto = (enabled) => {
+      this.autoFire = enabled;
+      toggle.setAttribute("aria-pressed", String(enabled));
+      toggle.textContent = enabled ? "Auto on" : "Auto off";
+      fire.hidden = enabled;
+      this.release();
+    };
+    const touchMode = () => {
+      if (this.touchMode) return;
+      this.touchMode = true;
+      document.getElementById("game").classList.add("touchPilot");
+      setAuto(true);
+    };
+    if (matchMedia("(pointer: coarse)").matches) touchMode();
+    addEventListener("pointerdown", e => {
+      if (e.pointerType === "touch") touchMode();
+    }, {capture:true, passive:true});
+    toggle.onclick = () => {
+      this.unlockThrows();
+      setAuto(!this.autoFire);
+      toggle.blur();
+    };
     const active = () =>
       this.room?.phase === "play" &&
       !this.room.waiting &&
@@ -343,7 +372,9 @@ class Arena {
       this.keys.add(e.code);
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
-    addEventListener("blur", () => this.release());
+    addEventListener("blur", () => { this.blurred = true; this.release(); });
+    addEventListener("focus", () => { this.blurred = false; });
+    addEventListener("orientationchange", () => this.release());
     document.addEventListener("visibilitychange", () => this.release());
     const aim = (e) => {
       this.cursor = {
@@ -356,53 +387,60 @@ class Arena {
       if (!this.mouseDown) this.cursor = null;
     };
     surface.onpointermove = (e) => {
-      if (active() && (e.pointerType === "mouse" || this.mouseDown)) aim(e);
+      if (active() && (e.pointerType === "mouse" || this.aimId === e.pointerId)) aim(e);
     };
     surface.onpointerdown = (e) => {
-      if (active()) this.unlockThrows();
+      if (!active()) return;
+      this.unlockThrows();
+      const steer = e.pointerType !== "mouse" && (this.autoFire || e.clientX < innerWidth / 2);
+      if (steer && this.stick) return;
       surface.setPointerCapture(e.pointerId);
-      if (e.pointerType !== "mouse" && e.clientX < innerWidth * 0.5)
-        this.stick = {
-          id: e.pointerId,
-          x: e.clientX,
-          y: e.clientY,
-          dx: 0,
-          dy: 0,
-        };
-      else {
+      if (steer) {
+        this.stick = {id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0};
+      } else {
+        this.aimId = e.pointerId;
         aim(e);
-        this.mouseDown = true;
-        this.tap = true;
+        this.mouseDown = this.tap = true;
       }
     };
     pad.onpointerdown = (e) => {
+      if (!active() || this.stick) return;
+      this.unlockThrows();
       pad.setPointerCapture(e.pointerId);
       const r = pad.getBoundingClientRect();
-      this.stick = {
-        id: e.pointerId,
-        x: r.left + r.width / 2,
-        y: r.top + r.height / 2,
-      };
+      this.stick = {id:e.pointerId, x:r.left+r.width/2, y:r.top+r.height/2};
       drag(e);
     };
     const drag = (e) => {
-      if (this.stick?.id === e.pointerId) {
-        this.stick.dx = (e.clientX - this.stick.x) / 36;
-        this.stick.dy = (e.clientY - this.stick.y) / 36;
-      }
+      const stick = this.stick;
+      if (stick?.id !== e.pointerId) return;
+      const x = e.clientX - stick.x, y = e.clientY - stick.y;
+      const distance = Math.hypot(x,y);
+      const strength = distance <= 4 ? 0 : Math.min(1,(distance-4)/30)/distance;
+      stick.dx = x * strength;
+      stick.dy = y * strength;
+      this.knob.style.transform = `translate(${stick.dx*26}px,${stick.dy*26}px)`;
     };
     addEventListener("pointermove", drag);
     fire.onpointerdown = (e) => {
+      if (!active()) return;
       this.unlockThrows();
       fire.setPointerCapture(e.pointerId);
+      this.fireId = e.pointerId;
       this.hold = this.autoTap = true;
     };
-    for (const event of ["pointerup", "pointercancel"])
+    for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
       addEventListener(event, (e) => {
-        if (e.pointerId === this.stick?.id) this.stick = null;
-        else {
+        if (e.pointerId === this.stick?.id) this.endStick();
+        if (e.pointerId === this.aimId) {
+          this.aimId = null;
           this.mouseDown = false;
+          if (event === "pointercancel") this.tap = false;
+        }
+        if (e.pointerId === this.fireId) {
+          this.fireId = null;
           this.hold = false;
+          if (event === "pointercancel") this.autoTap = false;
         }
       });
   }
@@ -608,20 +646,22 @@ class Arena {
     this.dx = x;
     this.dy = y;
     const auto = this.autoTap || this.hold || this.keys.has("Space");
-    const fire = (auto || this.mouseDown || this.tap) && t >= this.fireAt;
+    const automatic = this.autoFire && !this.blurred && !document.hidden &&
+      !this.mouseDown && !this.tap && !auto && t >= (this.nextScan || 0);
+    let fire = (auto || automatic || this.mouseDown || this.tap) && t >= this.fireAt;
     // Steering consumes only x/y between volleys. Resolve the target on
     // the firing paint so a held key never aims using a stale position.
     let angle =
       fire && this.cursor && Number.isFinite(this.sx)
         ? Math.atan2(this.cursor.y - this.sy, this.cursor.x - this.sx)
         : 0;
-    if (fire && auto) {
+    if (fire && (auto || automatic)) {
       let best = Infinity;
       for (const q of this.frame.defense?.enemies || this.frame.players) {
         if (this.frame.defense) {
           const range = Math.hypot(q.x - p.x, q.y - p.y);
           if (
-            q.id >= 40 ||
+            (automatic && range > 1060) || q.id >= 40 ||
             (!q.id && (q.flags & 6 || this.frame.defense.barrier))
           )
             continue;
@@ -640,10 +680,15 @@ class Arena {
         if (q.id === p.id || !q.lives || !q.online || q.quiz || q.shield)
           continue;
         const d = Math.hypot(q.x - p.x, q.y - p.y);
-        if (d < best) {
+        if (d < best && (!automatic || d <= 1060)) {
           best = d;
           angle = Math.atan2(q.y - p.y, q.x - p.x);
         }
+      }
+      // Idle pilots send no empty volleys. Retry only after another network tick.
+      if (automatic && best === Infinity) {
+        fire = false;
+        this.nextScan = t + 100;
       }
     }
     const sig = x + "/" + y;
@@ -751,7 +796,7 @@ class Arena {
     }
     c.setTransform(density, 0, 0, density, 0, 0);
     const me = f.players[you];
-    if (me?.lives && !me.quiz && t - this.received < 900)
+    if (me?.lives && !me.quiz && t - this.received < 900 && (!this.autoFire || document.getElementById("question").hidden))
       this.control(me, t, dt);
     const focus = me?.lives ? this.predicted : f.players[this.follow];
     const scale = focus
@@ -1179,9 +1224,10 @@ class Arena {
         c.fill();
         c.restore();
       }
-      const unit = Math.min(160, W * 0.23) / w;
+      const compact = this.touchMode && H < 500;
+      const unit = Math.min(compact ? 78 : 160, W * 0.23) / w;
       c.save();
-      c.translate(W - w * unit - 12, f.defense && W < 800 ? 152 : 83);
+      c.translate(W - w * unit - 12, compact ? 55 : f.defense && W < 800 ? 152 : 83);
       c.fillStyle = "#080e29bc";
       c.fillRect(0, 0, w * unit, h * unit);
       c.lineWidth = 1;

@@ -172,8 +172,7 @@
             <p class="rule">
               <span id="flight"></span>
               <span id="protect">Answer a tag question to save your life.</span>
-              Gold speeds up throws. Blue shields you for 10 seconds. A heart restores a life or shields you at full health. On
-              a tablet, drag on the left and hold 🍅.
+              Gold speeds up throws. Blue shields you for 10 seconds. A heart restores a life or shields you at full health. With Auto off, steer on the left and hold 🍅 to fire.
             </p>
           </div>
           <div class="panel">
@@ -257,7 +256,8 @@
         <div id="toast" role="status" hidden></div>
         <div id="hint">WASD / arrows · Click to throw · Space to auto-aim</div>
         <div id="touch">
-          <div id="pad">✥</div>
+          <div id="pad" aria-label="Drag to steer"><span></span></div>
+          <button id="autoFire" type="button" aria-label="Automatic shooting" aria-pressed="false">Auto off</button>
           <button id="throw" aria-label="Throw tomato">
             <img src="tomato.svg" alt="" />
           </button>

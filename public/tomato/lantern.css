@@ -58,3 +58,34 @@ body:has(#homecoming[open]) {overflow:hidden}
 @media(max-aspect-ratio: 9/16) {
   #lanternOpen,#lanternEnd,#lanternGate {object-fit:contain;background:#060d28}
 }
+
+@media (max-height:500px) and (orientation:landscape) {
+  #game.touchPilot:not(.projector) #hud > * {font-size:12px;padding:5px 9px}
+  #game.touchPilot:not(.projector) #missionBar {
+    top:40px;max-width:58vw;font-size:11px;padding:4px 6px 11px 34px;
+  }
+  #game.touchPilot:not(.projector) #nightEarth {width:32px;height:32px}
+  #game.touchPilot:not(.projector) #order {top:81px;font-size:11px;max-width:65vw}
+  #game.touchPilot:not(.projector) #effects {
+    top:46px;left:max(8px,env(safe-area-inset-left));font-size:12px;padding:9px;
+  }
+  #game.touchPilot:not(.projector) #power {
+    top:auto;bottom:70px;font-size:11px;padding:5px 9px;max-width:60vw;
+  }
+  #game.touchPilot:not(.projector) #toast {bottom:31%;font-size:12px;padding:5px}
+  #question.veil {padding:10px;align-items:safe center}
+  #question .panel {padding:12px}
+  #question h2 {font-size:18px;margin:4px 0}
+  #answers button {padding:8px;min-height:44px}
+}
+/* Practice buttons should never sit on top of an answer or reward. */
+#game.touchPilot:not(.projector):has(#question:not([hidden])) #admin {visibility:hidden}
+@media (max-width:600px) and (orientation:portrait) {
+  #game.touchPilot:not(.projector) #power {
+    max-width:44vw;
+    font-size:11px;
+    padding:5px;
+    gap:3px;
+  }
+  #game.touchPilot:not(.projector) #effects {font-size:11px;padding:9px 6px}
+}

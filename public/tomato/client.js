@@ -407,7 +407,9 @@ function room(m) {
   $("hint").textContent = mouse
     ? "Move to fly · Point at your ship to stop · Hold click to throw"
     : "WASD / arrows · Click to throw · Space to auto-aim";
-  $("flight").textContent = mouse
+  $("flight").textContent = arena.touchMode
+    ? "Drag to fly. Auto on fires at nearby targets. Tap Auto to switch to manual shooting."
+    : mouse
     ? "Your ship follows the mouse. Point at your ship to stop. Hold click to throw."
     : "Use arrows or WASD to fly. Hold click to throw or Space to auto-aim.";
   if (!active || fresh) {
