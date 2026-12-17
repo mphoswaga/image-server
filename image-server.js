@@ -5626,18 +5626,28 @@ function applyDeckEdits(deck, edits) {
 async function deckPptxBuffer(deck, edits, review = null) {
   const candidate = cloneWorkspaceValue(deck);
   applyDeckEdits(candidate, edits);
-  if (review) {
-    const pages = require('./generate').paginateSlides(candidate.slides, require('./grade').gradeProfile(candidate.grade).theme, require('./slide-presets').getPreset(candidate.presetId));
+  const requireReview = slides => {
+    if (!review) return;
+    const pages = require('./generate').paginateSlides(slides, require('./grade').gradeProfile(candidate.grade).theme, require('./slide-presets').getPreset(candidate.presetId));
     const needed = require('./slide-overflow').reviewForExport(deck.slides, pages, review.approvedSlideCount);
     if (needed) {
       const err = new Error('Review and accept the extra slides before exporting.');
       err.slideOverflow = needed;
       throw err;
     }
-  }
+  };
+  requireReview(candidate.slides);
   const pptx = rebuildDeck({ slides: candidate.slides, images: candidate.images, grade: candidate.grade, presetId: candidate.presetId || null });
-  const buffer = safeAnimate(await pptx.write({ outputType: 'nodebuffer' }), candidate.band);
-  require('./lesson-deck-export').validateAlignedExport(buffer, candidate);
+  let buffer = safeAnimate(await pptx.write({ outputType: 'nodebuffer' }), candidate.band);
+  try { require('./lesson-deck-export').validateAlignedExport(buffer, candidate); }
+  catch(err) {
+    if (err.code !== 'slide_teaching_content_missing') throw err;
+    const recovered = await require('./generate').validatedDeck(candidate,async pptx=>safeAnimate(await pptx.write({outputType:'nodebuffer'}),candidate.band));
+    requireReview(recovered.slides);
+    buffer = recovered.buffer;
+  }
+  // Keep edit indices stable for the saved preview. A recovered export can
+  // add cards, but only the teacher-approved edits are committed here.
   deck.slides = candidate.slides;
   return buffer;
 }

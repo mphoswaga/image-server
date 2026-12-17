@@ -451,6 +451,12 @@ function paginateSlides(slides, t, preset) {
   let position = 0;
   const out = [];
   (slides || []).forEach((slide, sourceIndex) => {
+    // A previously recovered full-width page must keep its layout on repeat
+    // pagination, including when the teacher edits its text.
+    if(slide._taskText && !slide.table?.rows?.length){
+      out.push(...paginateTextTask(slide).map(page=>({...page,_sourceIndex:sourceIndex})));
+      return;
+    }
     const teachingVisual=primary&&require('./classroom-visuals').displayVisual(slide);
     if(teachingVisual&&!teachingVisual.task&&teachingVisual.prompt.length>300){
       // Keep long explanations readable before the diagram, rather than
@@ -658,11 +664,15 @@ function taskTextPlan(slide) {
 }
 
 function paginateTextTask(slide) {
-  const base = {...slide,_layout:'task',_taskText:true,pictureMode:'hide'};
+  // Keep secondary teacher-authored text rather than silently losing it when
+  // the activity is promoted to the full-width text design.
+  const bullets = [...(slide.bullets || [])];
+  for (const value of [slide.subtitle,slide.example]) if (textLength(value) && !bullets.includes(value)) bullets.push(value);
+  const base = {...slide,bullets,subtitle:'',example:'',_layout:'task',_taskText:true,pictureMode:'hide'};
   if (taskTextPlan(base)) return [base];
   // Use larger full-width text rather than discarding problem data or making
   // pupils read tiny text. Preserve each supplied item as a whole if possible.
-  const lines = (slide.bullets || []).filter(b => textLength(b)).map(String);
+  const lines = base.bullets.filter(b => textLength(b)).map(String);
   const question = lines[0] || '';
   const answers = require('./classroom-visuals').revealText(base);
   const fits = (bullets,reveal=[]) => !!taskTextPlan({...base,bullets,reveal});
@@ -696,7 +706,7 @@ function paginateTextTask(slide) {
     }
   };
   // Keep the whole question with every group of stimuli when possible.
-  const repeatQuestion=lines.length>1 && question && lines.slice(1).every(line=>fits([question,line]));
+  const repeatQuestion=slide.learnerTask?.required && lines.length>1 && question && lines.slice(1).every(line=>fits([question,line]));
   if(repeatQuestion) {
     current=[question];
     for(const line of lines.slice(1)) {
@@ -815,7 +825,11 @@ function renderSlide(pptx, slideData, imgPath, t, idx = 0, state = { photoN: 0 }
   const slide = pptx.addSlide();
   slide.background = { color: thm.bg };
   const accent = t.accent;
-  if (primaryDesign.isPrimary(preset) && primaryDesign.renderPrimarySlide({pptx,slide,s:slideData,imgPath,preset,index:idx,fitTitleSize,fitBulletSize,bulletsHeightIn,taskTextPlan,theme:t})) return;
+  const tableReveal = slideData.table?.rows?.length && require('./classroom-visuals').revealText(slideData).length;
+  // Classic themes never had a native table answer tray. Retain the editable
+  // table and explicitly timed reveal using the same colours and fonts.
+  const nativePreset = primaryDesign.isPrimary(preset) ? preset : tableReveal ? {...thm,headingFont:thm.font,highlight:thm.soft,design:'primary'} : null;
+  if (nativePreset && primaryDesign.renderPrimarySlide({pptx,slide,s:slideData,imgPath,preset:nativePreset,index:idx,fitTitleSize,fitBulletSize,bulletsHeightIn,taskTextPlan,theme:t})) return;
   if (slideData.table?.rows?.length) {
     slide.addNotes(slideData.speakerNotes || '');
     const table = slideData.table;
@@ -846,7 +860,7 @@ function renderSlide(pptx, slideData, imgPath, t, idx = 0, state = { photoN: 0 }
 
   if (slideData._taskText) {
     const plan=taskTextPlan(slideData);
-    addTitle(slide,slideData.type==='objectives'?String(slideData.title||'Learning objectives').toUpperCase():slideData.title,{x:.5,y:.35,w:9,h:.9,fontFace:thm.font,fontSize:t.titleSize,bold:true,color:thm.primary,...(plan.answers.length?{objectName:'ls-primary-design'}:{})});
+    addTitle(slide,slideData.type==='objectives'||slideData.modelStage==='success_criteria'?String(slideData.title||'Learning objectives').toUpperCase():slideData.title,{x:.5,y:.35,w:9,h:.9,fontFace:thm.font,fontSize:t.titleSize,bold:true,color:thm.primary,...(plan.answers.length?{objectName:'ls-primary-design'}:{})});
     plan.rows.forEach(({value,x,y,w,h,size,bold},i)=>slide.addText(value,{
       x,y,w,h,fontSize:size,fontFace:thm.font,color:thm.text,bold,margin:0,valign:'top',objectName:'ls-reveal-'+(i+1)+'-task'
     }));
@@ -1142,6 +1156,55 @@ function assembleDeck(slides, images, gradeTheme, preset) {
   return pptx;
 }
 
+// Repair layout omissions deterministically, without regenerating the approved
+// lesson or weakening its ZIP validation. Ordinary text and native, editable
+// text diagrams can be represented as a full-width teaching card. Keep native
+// tables, externally supplied images, videos and protected tests intact.
+function recoverTeachingLayout(deck, error) {
+  if (error?.code !== 'slide_teaching_content_missing' || !error.slideIndexes?.length) return null;
+  const theme = gradeProfile(deck.grade).theme, preset = getPreset(deck.presetId);
+  const pages = paginateSlides(deck.slides,theme,preset);
+  const failed = new Set(error.slideIndexes);
+  let changed = false;
+  const repaired = [], images = [];
+  for (const [i,page] of pages.entries()) {
+    const image = deck.images[page._sourceIndex ?? i];
+    const { _sourceIndex, ...slide } = page;
+    if (!failed.has(i)) { repaired.push(slide); images.push(image); continue; }
+    if (slide.assessmentProtected || slide.assessmentPhaseType || slide.table?.rows?.length ||
+      ['title','video'].includes(slide.type) || ['diagram','illustration','numberline'].includes(slide.visual?.type)) return null;
+    // Include every authored learner-facing text field. Never copy the private
+    // learnerTask.answer or notes into learner text. Preserve reveal timing.
+    const bullets = [...(slide.bullets || [])];
+    const extra = [slide.subtitle,slide.example,slide.worked?.task,...(slide.worked?.steps||[]),
+      ...(slide.shortcuts||[]).map(s=>[s.action,s.keys].filter(Boolean).join(': ')),
+      ...(['steps','cycle','compare','concept'].includes(slide.visual?.type)?slide.visual.items||[]:[])];
+    for (const value of extra) if (textLength(value) && !bullets.includes(value)) bullets.push(value);
+    const full = {...slide,bullets,subtitle:'',example:'',worked:null,shortcuts:null,visual:null,
+      _taskText:true,_layout:'task',pictureMode:'hide'};
+    for (const card of paginateTextTask(full)) {repaired.push(card);images.push(null);}
+    changed = true;
+  }
+  return changed ? {...deck,slides:repaired,images} : null;
+}
+
+// Check actual PowerPoint bytes; a bad layout gets one local repair attempt.
+// Unrelated structural/notes failures still block the export, as before.
+async function validatedDeck({slides,images,grade,presetId}, toBuffer) {
+  let deck = {slides,images,grade,presetId};
+  let pptx = rebuildDeck(deck), buffer = await toBuffer(pptx);
+  const {validateAlignedExport} = require('./lesson-deck-export');
+  try {validateAlignedExport(buffer,deck);}
+  catch(error) {
+    const recovered = recoverTeachingLayout(deck,error);
+    if (!recovered) throw error;
+    deck = recovered;
+    pptx = rebuildDeck(deck); buffer = await toBuffer(pptx);
+    validateAlignedExport(buffer,deck);
+  }
+  return {...deck,pptx,buffer};
+}
+
 // ── Pipeline orchestrator (reusable by CLI and server) ─────────────────────
 // Returns { pptx, slides }. Caller decides how to output (writeFile / buffer).
 const slugify = s => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -1161,8 +1224,11 @@ async function buildDeck({ subject, topic, slideCount = 4, grade = 'middle schoo
   const images = await selectImages(safeSlides, subject, topic, sourceImages, preset, {grade});
   const aligned = safeSlides.some(s => s.alignment || s.learnerTask?.required);
   if (skipAssemble && !aligned) return { slides: safeSlides, images, band: profile.band, preset };
+  if (aligned) {
+    const checked = await validatedDeck({slides:safeSlides,images,grade,presetId},pptx=>pptx.write({outputType:'nodebuffer'}));
+    return { ...(skipAssemble?{}:{pptx:checked.pptx}), slides:checked.slides, images:checked.images, band:profile.band, preset };
+  }
   const pptx = assembleDeck(safeSlides, images, profile.theme, preset);
-  if (aligned) require('./lesson-deck-export').validateAlignedExport(await pptx.write({outputType:'nodebuffer'}), {slides:safeSlides,images,grade,presetId});
   if (skipAssemble) return { slides: safeSlides, images, band: profile.band, preset };
   return { pptx, slides: safeSlides, images, band: profile.band, preset };
 }
@@ -1308,7 +1374,7 @@ function removeLibraryImage(relpath) {
   return true;
 }
 
-module.exports = { buildDeck, rebuildDeck, paginateSlides, layoutForSlide, usesLayout, alternativeImage, findReusableImage, searchLibrary, getLibraryImage, listLibrary, validateSelection, selectImages, addLibraryImages, libraryStats, getLibraryByTopic, recentLibraryImages, removeLibraryImage };
+module.exports = { buildDeck, rebuildDeck, validatedDeck, paginateSlides, layoutForSlide, usesLayout, alternativeImage, findReusableImage, searchLibrary, getLibraryImage, listLibrary, validateSelection, selectImages, addLibraryImages, libraryStats, getLibraryByTopic, recentLibraryImages, removeLibraryImage };
 
 if (require.main === module) {
   main().catch(err => {

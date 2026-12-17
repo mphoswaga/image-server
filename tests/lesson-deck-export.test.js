@@ -33,3 +33,57 @@ test('dense tables are rejected rather than shrinking below readable text size',
  const {tableLayout}=require('../lesson-slide-table');assert.throws(()=>tableLayout({headers:['One','Two','Three','Four'],rows:Array(8).fill(Array(4).fill('A long explanation that would wrap onto several lines in every cell.'))}),/too dense/);
  assert.ok(tableLayout(table).fontSize>=14);
 });
+
+test('a saved ICT lesson with keyboard shortcut keycaps passes the gate, but a changed key fails',async()=>{
+ const slide={type:'content',title:'Using a keyboard',bullets:[],example:'Copy selected text.',shortcuts:[{action:'Copy',keys:'Ctrl+C'},{action:'Paste',keys:'Ctrl + V'}],alignment:{id:'keyboard'},speakerNotes:'Show the difference between a shortcut and a key.'};
+ const slides=[...Array.from({length:9},(_,i)=>({type:'content',title:'Computer parts '+i,bullets:['A computer has hardware and software.'],alignment:{id:'s'+i}})),slide];
+ for(const presetId of ['primary-discovery','ocean-classic']){
+  const deck={grade:'Grade 2',presetId,slides,images:slides.map(()=>null)};
+  const buffer=await exportDeck(deck);validateAlignedExport(buffer,deck);
+  const zip=new PizZip(buffer),part='ppt/slides/slide10.xml';
+  assert.match(zip.file(part).asText(),/<a:t>Ctrl<\/a:t>/);
+  zip.file(part,zip.file(part).asText().replace('<a:t>C</a:t>','<a:t>X</a:t>'));
+  assert.throws(()=>validateAlignedExport(zip.generate({type:'nodebuffer'}),deck),/Slide 10 lost teaching content/);
+ }
+});
+
+test('saved classic layouts recover missing learner-facing reveal text locally, not by regenerating the lesson',async()=>{
+ const {validatedDeck}=require('../generate');
+ const slide={type:'content',title:'What is a computer?',bullets:['A computer follows instructions.','Hardware is the equipment you can touch.'],example:'A mouse is an input device.',reveal:['A program is software.'],speakerNotes:'Private teaching guidance: ask pupils to identify a device.',alignment:{id:'hardware'}};
+ const deck={grade:'Grade 2',presetId:'ocean-classic',slides:[slide],images:[null]},original=structuredClone(deck);
+ const broken=await exportDeck(deck);
+ assert.throws(()=>validateAlignedExport(broken,deck),/lost teaching content/);
+ const checked=await validatedDeck(deck,pptx=>pptx.write({outputType:'nodebuffer'}));
+ assert.deepEqual(deck,original); assert.equal(checked.slides.length,1);
+ assert.equal(checked.slides[0]._taskText,true);
+ validateAlignedExport(checked.buffer,checked);
+ const zip=new PizZip(checked.buffer),xml=zip.file('ppt/slides/slide1.xml').asText();
+ for(const word of [...slide.bullets,slide.example,...slide.reveal]) assert.ok(xml.includes(word));
+ assert.doesNotMatch(xml,/Private teaching guidance/);
+ assert.match(zip.file('ppt/notesSlides/notesSlide1.xml').asText(),/Private teaching guidance/);
+ const animated=animateBuffer(checked.buffer,'early');validateAlignedExport(animated,checked);
+ assert.match(new PizZip(animated).file('ppt/slides/slide1.xml').asText(),/clickEffect/);
+});
+
+
+test('recovered long teaching cards retain all data, add only approved continuations, and keep notes private',async()=>{
+ const {validatedDeck}=require('../generate'),{summary,reviewForExport}=require('../slide-overflow');
+ const slide={type:'check',title:'Hardware and software',bullets:['Which of these is an input device?'],example:Array.from({length:115},(_,i)=>`example${i} describes an input device`).join(' '),reveal:['A keyboard is an input device.'],speakerNotes:'Private reminder: wait for pupils.',alignment:{id:'check'}};
+ const previous={type:'content',title:'Computer hardware',bullets:['A keyboard is hardware.'],alignment:{id:'intro'}};
+ const deck={grade:'Grade 2',presetId:'ocean-classic',slides:[previous,slide],images:[null,null]};
+ const checked=await validatedDeck(deck,pptx=>pptx.write({outputType:'nodebuffer'}));
+ assert.deepEqual(checked.slides[0].bullets,previous.bullets);
+ assert.ok(checked.slides.length>deck.slides.length);
+ assert.equal(checked.slides.slice(1).flatMap(s=>s.bullets).join(' ').replace(/\s+/g,' ').trim(),slide.bullets[0]+' '+slide.example);
+ assert.ok(checked.slides.slice(1,-1).every(s=>s.reveal.length===0));
+ assert.deepEqual(checked.slides.at(-1).reveal,slide.reveal);
+ const review=summary(checked.slides);assert.equal(review.original,2);assert.deepEqual(reviewForExport(deck.slides,checked.slides,0),review);assert.equal(reviewForExport(deck.slides,checked.slides,checked.slides.length),null);
+ validateAlignedExport(checked.buffer,checked);
+});
+
+test('classic saved tables retain native cells and explicit click-to-reveal answers',async()=>{
+ const deck=fixture();deck.slides[0].table={headers:['Item','Kind'],rows:[['Monitor','Hardware'],['Drawing app','Software']],caption:'Choose a type.'};
+ deck.slides[0].bullets=['Which item is a program?'];deck.slides[0].reveal=['The drawing app is software.'];
+ const buffer=await exportDeck(deck);validateAlignedExport(buffer,deck);
+ const xml=new PizZip(buffer).file('ppt/slides/slide1.xml').asText();assert.match(xml,/<a:tbl>/);assert.match(xml,/The drawing app is software/);assert.match(xml,/clickEffect/);
+});
