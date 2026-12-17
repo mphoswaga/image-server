@@ -160,3 +160,15 @@ test('restoring a working example after a failed test is not independent debuggi
   assert.equal(learner.tests, 1);
   assert.deepEqual(recorded(learner), []);
 });
+
+test('reports handle compact test logs when a learner retests a starter after a failed edit', () => {
+  for (const shorten of [false, true]) {
+    const s = begin('2B1', 4, 'supported');
+    const program = shorten ? C.compact(s.challenge.reference) : [...s.challenge.reference, ...code('M')];
+    Engine.action(s, 'a', { action: 'test', round: 4, program: code('C') }, 100);
+    Engine.action(s, 'a', { action: 'test', round: 4, program }, 200);
+    const learner = submit(s, { program });
+    assert.equal(learner.tests, 2);
+    assert.equal(learner.debugged, shorten ? 1 : 0);
+  }
+});

@@ -42,10 +42,10 @@ function authoredRoute(run, challenge) {
   if (!run.result.success || challenge?.hiddenTreasure) return false;
   const reference = challenge?.reference;
   if (!reference) return true;
-  // Blocks after a successful Collect never ran. Appending them to a
-  // supplied route cannot establish that the pupil built the sequence.
-  const executed = run.program.slice(0, run.result.frames.at(-1).block + 1);
-  return JSON.stringify(executed) !== JSON.stringify(reference);
+  // The reference solves the mission. If it is the entire prefix, anything
+  // appended never executes. Test logs keep programs but omit replay frames.
+  const prefix = run.program.slice(0, reference.length);
+  return JSON.stringify(prefix) !== JSON.stringify(reference);
 }
 
 function evidence(r) {
