@@ -55,6 +55,10 @@ const Origins = (() => {
   function character(c,i,t,art,x,y,s,voice,tilt=0) {
     const tile=art['portrait'+i] || art['fleet'+i];if(!tile||s<=.001)return;
     place(c,x,y,s,tilt);
+    if(i===1 && art.crusher && typeof CrusherArt !== "undefined"){
+      CrusherArt.entrance(c,art.crusher,t,t>16.5?BossFace.speech(voice):0);
+      c.restore();return;
+    }
     const sprite=()=>c.drawImage(tile,-300,-230,600,460);
     if(i===0||i===1){
       for(const side of [-1,1]){

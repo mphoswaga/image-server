@@ -180,7 +180,8 @@ const Battle = (() => {
     const spark = nova = el("div", "");
     spark.className = "nova";
     // Reuse the broken hull, so a defeated boss never regrows its wings.
-    const hull = arena.fx.state(i + 1, 0)?.sprite;
+    const state = arena.fx.state(i + 1, 0);
+    const hull = state?.sprite;
     let ship = hull || arena.assets["fleet" + i] || new Image();
     if (hull && !arena.quiet && !arena.reduced && typeof BossFace !== "undefined") {
       // Freeze the final expression on a copy so the cached hull stays clean.
@@ -190,7 +191,8 @@ const Battle = (() => {
       const c = ship.getContext("2d");
       c.drawImage(hull, 0, 0);
       c.scale(ship.width / 600, ship.height / 460);
-      BossFace.draw(c, i + 1, 270, 0, {at: 0, side: 0, break: true}, 0);
+      if(state.crusher && typeof CrusherArt !== "undefined") CrusherArt.face(c,state.crusher,600,0,null,0,0);
+      else BossFace.draw(c, i + 1, 270, 0, {at: 0, side: 0, break: true}, 0);
     }
     ship.setAttribute("aria-hidden", "true");
     spark.append(ship, el("strong", Mission.chapters[i][0] + " defeated!"));

@@ -345,8 +345,9 @@ const ImpactFX = (() => {
       this.lastBreak = -Infinity;
       this.nextSound = 0;
     }
-    prepare(index, tile, quiet = false) {
-      this.fleet[index] = breakArt(tile, index);
+    prepare(index, tile, quiet = false, crusher = null) {
+      this.fleet[index] = crusher && typeof CrusherArt !== "undefined"
+        ? CrusherArt.prepare(crusher, canvas, hull) : breakArt(tile, index);
       if (!quiet && destruction && this.art === undefined) {
         // A missing optional atlas must never block loading the fleet.
         try {
@@ -623,7 +624,10 @@ const ImpactFX = (() => {
           arena &&
           !e.id &&
           (!this.reaction || t - this.reaction.at > 520);
-        face.draw(
+        if (state.crusher && typeof CrusherArt !== "undefined") {
+          CrusherArt.face(c, state.crusher, t, hp, e.id ? null : this.reaction,
+            this.gaze, talking ? Battle.speech() : 0);
+        } else face.draw(
           c,
           d.stage,
           t,

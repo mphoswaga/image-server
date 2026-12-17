@@ -5,7 +5,7 @@ const { WebSocketServer } = require("ws");
 const { register, registerPage } = require("../tomato-tag");
 const { packMove, unpackMove, unpack } = require("../public/tomato/wire");
 
-test("both game URLs use the same two cacheable bundles and a versioned font", () => {
+test("both game URLs use the same two cacheable bundles, versioned font and Crusher atlas", () => {
   const routes = new Map();
   let page;
   registerPage({
@@ -32,7 +32,7 @@ test("both game URLs use the same two cacheable bundles and a versioned font", (
       );
     },
   });
-  assert.equal(routes.size, 3);
+  assert.equal(routes.size, 4);
   assert.match(page, /id="startup"/);
   assert.match(page, /id="voiceCast"/);
   assert.doesNotMatch(page, /(src|href)="[^"]+\.svg"/);
@@ -88,6 +88,9 @@ test("both game URLs use the same two cacheable bundles and a versioned font", (
   assert.doesNotMatch(css, /url\([\w/-]+\.svg\)/);
   assert.ok(asset(css.match(/url\((titan-[a-f0-9]+\.ttf)\)/)[1]).length);
   assert.match(js, /"fleet\/5.svg":"data:image/);
+  const texture = asset(js.match(/"fleet\/crusher.webp":"(crusher-[a-f0-9]+\.webp)"/)[1]);
+  assert.equal(texture.subarray(8,12).toString(),"WEBP");
+  assert.ok(texture.length < 400 * 1024);
   new (require("node:vm").Script)(js);
   const read = (name) =>
     require("node:fs").readFileSync(
