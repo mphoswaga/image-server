@@ -6,6 +6,8 @@ const ImpactFX = (() => {
   // The optional portrait script can time out on a slow connection.
   const face = typeof module === "object" ? require("./faces")
     : typeof BossFace !== "undefined" ? BossFace : null;
+  const destruction = typeof module === "object" ? require("./destruction")
+    : typeof Destruction !== "undefined" ? Destruction : null;
   // Each boss loses a different combination of limbs first. The order is
   // also used when baking the progressively damaged sprites in the lobby.
   const patterns = [
@@ -235,13 +237,14 @@ const ImpactFX = (() => {
   // and playback still honours the browser's gesture and mute settings.
   function sound(kind) {
     const rate = 22050,
-      length = Math.floor(rate * (kind === "break" ? 0.32 : 0.16));
+      length = Math.floor(rate * (kind === "break" ? 0.54 : 0.16));
     const buffer = new AudioBuffer({
       length,
       sampleRate: rate,
       numberOfChannels: 1,
     });
     const samples = buffer.getChannelData(0);
+    const chimes = [0.092, 0.228];
     let phase = 0,
       noise = 0;
     for (let i = 0; i < length; i++) {
@@ -259,6 +262,17 @@ const ImpactFX = (() => {
         (0.105 * Math.sin(phase) + mix * noise) *
         Math.min(1, i / 35) *
         (1 - u) ** 3;
+      if (kind === "break") {
+        // A low thump, then two small metallic fragments ringing out.
+        const t = i / rate;
+        samples[i] += 0.075 * Math.sin(tau * 74 * t) * (1 - u) ** 2;
+        for (const hit of chimes) {
+          const dt = t - hit;
+          if (dt > 0)
+            samples[i] += 0.043 * Math.min(1, dt * 750) * Math.exp(-dt * 23)
+              * Math.sin(tau * (hit < 0.1 ? 965 : 657) * dt);
+        }
+      }
     }
     return buffer;
   }
@@ -328,8 +342,16 @@ const ImpactFX = (() => {
       this.lastBreak = -Infinity;
       this.nextSound = 0;
     }
-    prepare(index, tile) {
+    prepare(index, tile, quiet = false) {
       this.fleet[index] = breakArt(tile, index);
+      if (!quiet && destruction && this.art === undefined) {
+        // A missing optional atlas must never block loading the fleet.
+        try {
+          this.art = destruction.prepare(canvas);
+        } catch {
+          this.art = null;
+        }
+      }
     }
     state(stage, health) {
       return this.fleet[stage - 1]?.states[level(stage, health)];
@@ -354,7 +376,7 @@ const ImpactFX = (() => {
         const y = (chip.y = e.drawY ?? e.y);
         const size = (chip.size = sizeOf(e, d));
         this.reaction = { at, side: part.side, break: true };
-        this.kick = { at, angle: Math.atan2(part.edgeY, part.edgeX) };
+        this.kick = { at, angle: Math.atan2(part.edgeY, part.edgeX), fracture: true };
         this.add(
           {
             at,
@@ -375,7 +397,7 @@ const ImpactFX = (() => {
         document.hidden ||
         !this.sounds[kind] ||
         ctx?.state !== "running" ||
-        now < this.nextSound
+        (kind !== "break" && now < this.nextSound)
       )
         return;
       this.nextSound = now + (kind === "break" ? 310 : 120);
@@ -527,6 +549,7 @@ const ImpactFX = (() => {
                 x,
                 y,
                 enemy: gone ? null : id,
+                destroyed: gone && !!id,
                 angle,
                 center: !shot || gone,
                 kind,
@@ -545,7 +568,8 @@ const ImpactFX = (() => {
               light,
             );
             if (!id && !gone && !light && j === 0) {
-              if (!blocked) this.kick = { at: now, angle };
+              if (!blocked && (!this.kick?.fracture || now - this.kick.at > 250))
+                this.kick = { at: now, angle };
               if (
                 !this.reaction ||
                 now - this.reaction.at >= (this.reaction.break ? 470 : 320)
@@ -569,9 +593,13 @@ const ImpactFX = (() => {
       const damage = !e.id || e.id >= 40 ? this.visibleLevel(d.stage, hp) : -1;
       const state = this.fleet[d.stage - 1]?.states[damage];
       if (!e.id && !light && this.kick) {
-        const u = Math.max(0, t - this.kick.at) / 175;
+        const fracture = this.kick.fracture;
+        const u = Math.max(0, t - this.kick.at) / (fracture ? 250 : 175);
         if (u < 1) {
-          const kick = 6 * Math.sin(u * Math.PI) * (1 - u);
+          // Only the boss recoils. Keep the camera and mouse aim steady.
+          const kick = fracture
+            ? 12 * Math.sin(u * Math.PI * 2.5) * (1 - u) ** 2
+            : 6 * Math.sin(u * Math.PI) * (1 - u);
           x -= Math.cos(this.kick.angle) * kick;
           y -= Math.sin(this.kick.angle) * kick;
         } else this.kick = null;
@@ -603,55 +631,23 @@ const ImpactFX = (() => {
         );
         c.restore();
       }
-      // Damaged armour vents intermittent embers. Only one seam is active
-      // at a time, and quiet or struggling devices just show the broken hull.
-      if (!e.id && state && !light && e.health <= 40) {
-        const period = e.health <= 20 ? 640 : 1050;
-        const u = (t % period) / 465;
-        if (u < 1) {
-          const part =
-            this.fleet[d.stage - 1].pieces[Math.floor(t / period) % damage];
-          const dx = x + part.edgeX * size,
-            dy = y + part.edgeY * size;
-          c.save();
-          c.globalAlpha = (1 - u) * 0.86;
-          for (let j = 0; j < 5; j++) {
-            const shift = u * (23 + 9 * j);
-            c.fillStyle = j % 2 ? "#ff803b" : "#fff69a";
-            c.fillRect(
-              dx + part.side * shift * (0.5 + 0.4 * Math.sin(j * 4)),
-              dy - shift + u * u * 31,
-              5 - 2 * u,
-              5 - 2 * u,
-            );
-          }
-          c.restore();
-        }
-      }
+      if (!e.id && state && damage && !light && !(e.flags & 2))
+        this.art?.damage(c, this.fleet[d.stage - 1].pieces, damage, d.stage, x, y, size, t);
     }
     paint(c, f, t, arena) {
       const light = arena.quiet || arena.reduced,
         d = f.defense;
+      if (light || !d) this.chips.length = 0;
       for (let i = this.chips.length - 1; i >= 0; i--) {
-        const { part, x, y, size, at, released } = this.chips[i];
-        if (!released) continue;
-        const u = Math.max(0, t - at) / (part.upper ? 990 : 830);
-        if (this.chips[i].expired || u >= 1) {
+        const chip = this.chips[i];
+        if (!chip.released) continue;
+        const age = Math.max(0, t - chip.at);
+        const progress = this.art ? destruction.progress(age, chip.index === 0) : 1;
+        if (chip.expired || progress >= 1) {
           this.chips.splice(i, 1);
           continue;
         }
-        const k = size / 360,
-          a = part.side;
-        c.save();
-        c.globalAlpha = Math.min(1, 3 * (1 - u));
-        c.translate(
-          x + size * part.x + a * (part.upper ? 185 : 126) * u,
-          y + size * part.y - (part.upper ? 205 : 85) * u + 430 * u * u,
-        );
-        c.rotate(a * u * (part.upper ? 4.7 : -2.6));
-        c.scale(k * (1 - 0.42 * u), k * (1 - 0.42 * u));
-        c.drawImage(part.chip, -part.chip.width / 2, -part.chip.height / 2);
-        c.restore();
+        this.art.plate(c, chip, age, d.stage, progress);
       }
       for (let i = this.hits.length - 1; i >= 0; i--) {
         const h = this.hits[i],
@@ -688,6 +684,7 @@ const ImpactFX = (() => {
         const u = age / 420;
         c.save();
         c.translate(x, y);
+        if (!light && h.destroyed) this.art?.fire(c, u, 0, 0, 104);
         if (!light && h.angle) c.rotate(h.angle);
         if (h.splat && arena.assets.splat?.width) {
           const s =

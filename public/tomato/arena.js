@@ -187,7 +187,7 @@ class Arena {
       // can paint progress and handle input on slower classroom computers.
       const bake = () => {
         try {
-          this.fx.prepare(bossIndex, tile);
+          this.fx.prepare(bossIndex, tile, this.quiet);
         } catch {
           return finish(false);
         }

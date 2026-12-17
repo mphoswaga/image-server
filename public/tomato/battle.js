@@ -59,71 +59,72 @@ const Battle = (() => {
   function mute() {
     for (const a of rage) a.pause();
   }
+  let nova;
   function reset() {
+    nova?.remove();
+    nova = null;
     voiced = -1;
     until = 0;
     beat = -1;
     mute();
     $("order").hidden = true;
   }
-  // A short local canvas sequence. Cut the actual remaining hull into shards
-  // and give each a different spin, initial speed and ballistic arc.
-  function burst(parent,ship){
-    if(arena.quiet||arena.reduced)return;
-    const layer=document.createElement("canvas");
-    layer.className="particles";
-    layer.setAttribute("aria-hidden","true");
-    const w=layer.width=960,h=layer.height=600;
-    const ctx=layer.getContext("2d");
+  // Both celebrations share a bounded layer. The boss sequence replaces the
+  // CSS fallback and the score screen keeps its own small fireworks.
+  function burst(parent, ship, stage) {
+    if (arena.quiet || arena.reduced) return;
+    let finale;
+    if (ship) {
+      if (!ship.width || !arena.fx.art) return;
+      finale = arena.fx.art.finale(ship, stage);
+      parent.classList.add("cinematic");
+    }
+    const layer = document.createElement("canvas");
+    layer.className = "particles";
+    layer.setAttribute("aria-hidden", "true");
+    const w = layer.width = 960, h = layer.height = 600;
+    const ctx = layer.getContext("2d");
     parent.append(layer);
-    const start=performance.now();
-    const colors=["#ffde6d","#ff8e46","#92ffef","#ff70ad","#c0b2ff"];
-    const count=ship?3:10;
-    function draw(now){
-      if(!layer.isConnected||parent.hidden){layer.remove();return;}
-      const time=(now-start)/1000;
-      ctx.clearRect(0,0,w,h);
-      for(let j=0;j<count;j++){
-        const u=(time-(ship?0.38+j*.13:j*.45))/(ship?1.15:1.35);
-        if(u<0||u>1)continue;
-        const x=ship?480+Math.sin(j*4)*75:115+(j*517)%740;
-        const y=ship?270+j*13:125+(j*97)%285;
-        ctx.save();ctx.translate(x,y);
-        const radius=(ship?300:125)*(1-(1-u)**2);
-        if(ship){
-          ctx.globalAlpha=(1-u)**3;
-          ctx.fillStyle=colors[j];ctx.beginPath();ctx.arc(0,0,Math.min(92,radius),0,7);ctx.fill();
-          ctx.strokeStyle=colors[(j+2)%5];ctx.lineWidth=12*(1-u);
-          ctx.beginPath();ctx.arc(0,0,radius,0,7);ctx.stroke();
-        }
-        ctx.globalAlpha=1-u*u;
-        ctx.lineWidth=3;
-        for(let k=0;k<32;k++){
-          const a=k*2.4+j,dist=radius*(0.56+(k*31%43)/100);
-          const dx=Math.cos(a)*dist,dy=Math.sin(a)*dist;
-          ctx.strokeStyle=colors[ship?k%5:j%5];
-          ctx.beginPath();ctx.moveTo(dx,dy+110*u*u);
-          ctx.lineTo(dx*(.83+.17*u),dy*(.83+.17*u)+110*u*u);ctx.stroke();
-        }
-        ctx.restore();
+    const start = performance.now();
+    const colors = ["#ffde6d", "#ff8e46", "#92ffef", "#ff70ad", "#c0b2ff"];
+    let sounded = false;
+    function draw(now) {
+      const time = Math.max(0, now - start) / 1000;
+      if (!layer.isConnected || parent.hidden || time >= (ship ? 1.85 : 5.6)
+        || arena.quiet || arena.reduced) {
+        layer.remove();
+        return;
       }
-      if(ship && time>.61 && ship.width){
-        for(let k=0;k<16;k++){
-          const dx=k%4-1.5,dy=Math.floor(k/4)-1.5;
-          // The outer plates go first, then the centre follows the shockwave.
-          const delay=(3-Math.abs(dx)-Math.abs(dy))*.075 + ((k*7)%5)*.021;
-          const u=time-.61-delay;
-          if(u<0 || u>=1)continue;
-          ctx.save();ctx.globalAlpha=Math.max(0,1-u*u);
-          ctx.translate(480+dx*(72+u*170),265+dy*(55+u*106)-175*u+335*u*u);
-          ctx.rotate((k%2?1:-1)*u*(3+k%5));
-          ctx.scale(1-u*.55,1-u*.55);
-          const sw=ship.width/4,sh=ship.height/4;
-          ctx.drawImage(ship,(k%4)*sw,Math.floor(k/4)*sh,sw,sh,-36,-27,72,54);
+      ctx.clearRect(0, 0, w, h);
+      if (finale) {
+        finale(ctx, time);
+        if (!sounded && time >= 0.66 && time < 0.84) {
+          sounded = true;
+          tone(165, 38, 0.72, 0.14, "sine");
+          arena.fx.play(arena, "break", now);
+        }
+      } else {
+        for (let j = 0; j < 10; j++) {
+          const u = (time - j * 0.45) / 1.35;
+          if (u < 0 || u > 1) continue;
+          ctx.save();
+          ctx.translate(115 + (j * 517) % 740, 125 + (j * 97) % 285);
+          const radius = 125 * (1 - (1 - u) ** 2);
+          ctx.globalAlpha = 1 - u * u;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = colors[j % 5];
+          ctx.beginPath();
+          for (let k = 0; k < 32; k++) {
+            const a = k * 2.4 + j, dist = radius * (0.56 + (k * 31 % 43) / 100);
+            const dx = Math.cos(a) * dist, dy = Math.sin(a) * dist;
+            ctx.moveTo(dx, dy + 110 * u * u);
+            ctx.lineTo(dx * (0.83 + 0.17 * u), dy * (0.83 + 0.17 * u) + 110 * u * u);
+          }
+          ctx.stroke();
           ctx.restore();
         }
       }
-      if(time<(ship?1.85:5.6))requestAnimationFrame(draw);else layer.remove();
+      requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);
   }
@@ -163,7 +164,8 @@ const Battle = (() => {
     },m.squads?6100:3050);
   }
   function destroy(i) {
-    const spark = el("div", "");
+    nova?.remove();
+    const spark = nova = el("div", "");
     spark.className = "nova";
     // Reuse the broken hull, so a defeated boss never regrows its wings.
     const hull = arena.fx.state(i + 1, 0)?.sprite;
@@ -181,9 +183,12 @@ const Battle = (() => {
     ship.setAttribute("aria-hidden", "true");
     spark.append(ship, el("strong", Mission.chapters[i][0] + " defeated!"));
     document.body.append(spark);
-    burst(spark,ship);
+    burst(spark, ship, i + 1);
     tone(120,32,0.85,0.16,"triangle");
-    setTimeout(() => spark.remove(), 1900);
+    setTimeout(() => {
+      spark.remove();
+      if (nova === spark) nova = null;
+    }, 1900);
   }
   function update(f, old) {
     const d = f.defense,
@@ -192,7 +197,9 @@ const Battle = (() => {
     const order = $("order");
     if (!b) {
       if (voiced === i && voiced >= 0 && !rage[i].paused) rage[i].pause();
-      if (d.burst && !old?.defense?.burst) destroy(i);
+      if (d.burst && !old?.defense?.burst && old?.defense?.stage === d.stage &&
+        f.time >= old.time && f.time - old.time <= 600 &&
+        !f.players[arena.room.you]?.quiz) destroy(i);
       order.hidden = !d.burst;
       if (d.burst)
         order.textContent = Mission.chapters[i][0] + " defeated!  +500";

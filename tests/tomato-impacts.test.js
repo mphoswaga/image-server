@@ -422,3 +422,90 @@ test("power-ups show the next correct-answer reward for each pilot on the map an
     assert.ok(!svg.includes("?"));
   }
 });
+
+test("only the first plate has a brief slow beat, then falls away completely", () => {
+  const { progress } = require("../public/tomato/destruction");
+  for (const first of [false, true]) {
+    let prior = 0;
+    for (let ms = 0; ms <= 1800; ms++) {
+      const u = progress(ms, first);
+      assert.ok(u >= prior && u <= 1 && u - prior < 0.005);
+      prior = u;
+    }
+    assert.equal(prior, 1);
+  }
+  assert.ok(progress(145, true) > 0.2);
+  assert.ok(progress(365, true) - progress(145, true) < 0.021);
+  assert.ok(progress(365, false) - progress(145, false) > 0.2);
+  assert.equal(progress(1080, false), 1);
+  assert.ok(progress(1600, true) < 1);
+  assert.equal(progress(1645, true), 1);
+});
+
+test("seams, falling armour and five finales reuse local art and leave no active debris", () => {
+  const { prepare } = require("../public/tomato/destruction");
+  let depth = 0, draws = 0, pixels = 0;
+  const c = new Proxy({
+    save() { depth++; },
+    restore() { assert.ok(depth-- > 0); },
+    drawImage(tile, ...coords) {
+      assert.ok(tile);
+      assert.ok(coords.every(Number.isFinite));
+      draws++;
+    },
+    createRadialGradient() { return { addColorStop() {} }; },
+  }, {
+    get: (obj, key) => obj[key] ?? (() => {}),
+  });
+  const art = prepare((w, h) => {
+    pixels += w * h;
+    return { width: w, height: h, getContext: () => c };
+  });
+  const cached = pixels;
+  for (let stage = 1; stage <= 5; stage++) {
+    const { fx, arena, step } = viewer();
+    fx.art = art;
+    arena.assets = {};
+    fx.sheets = { gold: {}, tomato: {} };
+    const pieces = fx.fleet[stage - 1].pieces;
+    pieces.forEach((p, i) => Object.assign(p, {
+      side: i % 2 ? 1 : -1, upper: i < 2, edgeX: 0.2, edgeY: 0.1,
+      chip: {}, x: 0.3, y: 0.15,
+    }));
+    const before = frame(100, 100), after = frame(200, 9);
+    before.defense.stage = after.defense.stage = stage;
+    const original = JSON.stringify([before, after]);
+    step(before, after);
+    const d = after.defense, e = d.enemies[0];
+    const startDraws = draws;
+    for (let t = 1200; t < 4100; t += 17) {
+      fx.release(e, d, t, arena);
+      art.damage(c, pieces, fx.visibleLevel(stage, e.health), stage, e.x, e.y, 302, t);
+      fx.paint(c, after, t, arena);
+      assert.equal(depth, 0);
+    }
+    assert.ok(draws > startDraws + 500);
+    assert.equal(fx.chips.length, 0);
+    assert.equal(fx.hits.length, 0);
+    assert.equal(JSON.stringify([before, after]), original);
+    if (stage === 1) assert.equal(pixels, cached);
+    const finale = art.finale({}, stage);
+    for (let t = 0; t < 1.85; t += 1 / 60) finale(c, t);
+    assert.equal(depth, 0);
+    assert.equal(pixels, cached + 1100 * 400);
+    assert.ok(pixels * 4 < 5 * 1024 * 1024);
+  }
+});
+
+test("downgrading graphics mid-break drops flying debris on the very next paint", () => {
+  const { fx, arena, step } = viewer();
+  const after = frame(200, 10);
+  step(frame(100, 100), after);
+  assert.equal(fx.chips.length, 4);
+  fx.hits.length = 0;
+  fx.art = { plate: () => assert.fail("debris was still rendered") };
+  arena.reduced = true;
+  fx.paint({}, after, 1250, arena);
+  assert.equal(fx.chips.length, 0);
+  assert.equal(fx.visibleLevel(2, 10), 4);
+});

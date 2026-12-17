@@ -268,6 +268,20 @@
     animation-delay: 0.7s;
   }
 }
+/* The finale layer draws the complete hull before it fractures. */
+.nova.cinematic > :is(img, canvas):not(.particles),
+.nova.cinematic::before,
+.nova.cinematic::after {
+  display: none;
+}
+.nova.cinematic strong {
+  position: absolute;
+  z-index: 3;
+  top: calc(50% + min(14vw, 23vh));
+  left: 0;
+  width: 100%;
+  text-align: center;
+}
 @keyframes collapseBoss {
   0% {
     transform: scale(0.55);
