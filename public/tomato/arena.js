@@ -104,6 +104,7 @@ class Arena {
       const size = key === "tomato" ? 64 : key === "planet" ? 228 : 132;
       this.loadSprite(key, key + ".svg", size, size);
     }
+    this.prepareBolts();
     this.reset();
     this.bind();
     requestAnimationFrame(this.nextPaint);
@@ -239,6 +240,43 @@ class Arena {
     c.stroke();
     c.drawImage(tile, 10, 10, 92, 92);
     this.assets.gold = gold;
+    if (!this.quiet) {
+      this.prepareSpin("spin",tile,40);
+      this.prepareSpin("spinGold",gold,72);
+    }
+  }
+  // Bake rotations at lobby time. In battle a spinning projectile needs a
+  // single blit, even in a large four-shot volley.
+  prepareSpin(key, sprite, size) {
+    const atlas = document.createElement("canvas");
+    atlas.width = size * 6;
+    atlas.height = size * 4;
+    const c = atlas.getContext("2d");
+    if (!c) return;
+    for (let i = 0; i < 24; i++) {
+      c.save();
+      c.translate((i % 6 + .5) * size, (Math.floor(i / 6) + .5) * size);
+      c.rotate(i * Math.PI / 12);
+      c.drawImage(sprite,-size/2,-size/2,size,size);
+      c.restore();
+    }
+    this.assets[key] = atlas;
+  }
+  prepareBolts() {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 64;
+    const c = tile.getContext("2d");
+    if (!c) return;
+    const light = c.createRadialGradient(26,23,1,32,32,31);
+    light.addColorStop(0,"#fffaff");
+    light.addColorStop(.4,"#ec97ff");
+    light.addColorStop(.78,"#9626eb");
+    light.addColorStop(.8,"#ffdbff");
+    light.addColorStop(.94,"#ffdbff");
+    light.addColorStop(1,"#9214ff00");
+    c.fillStyle = light;
+    c.fillRect(0,0,64,64);
+    this.assets.bolt = tile;
   }
   loadFleet() {
     if (this.assets.fleet0) return;
@@ -431,6 +469,29 @@ class Arena {
         }
       });
   }
+  // Match the cadence of practice (50 ms) and live play (100 ms). Carry
+  // motion a fraction of a tick for jitter, never across a teleport.
+  static trackEnemy(e, last, gap) {
+    if (!last || !(gap > 0 && gap <= 200)) return;
+    const dx = e.x-last.x, dy = e.y-last.y;
+    if (dx*dx + dy*dy >= 40000) return;
+    e.x0 = last.drawX ?? last.x;
+    e.y0 = last.drawY ?? last.y;
+    e.span = Math.max(50,Math.min(100,gap));
+    e.vx = dx/gap;
+    e.vy = dy/gap;
+  }
+  static positionEnemy(e, age) {
+    if (!e.span) {
+      e.drawX=e.x;
+      e.drawY=e.y;
+      return;
+    }
+    const u = Math.max(0,Math.min(1,age/e.span));
+    const extra = Math.max(0,Math.min(25,age-e.span));
+    e.drawX=e.x0+(e.x-e.x0)*u+e.vx*extra;
+    e.drawY=e.y0+(e.y-e.y0)*u+e.vy*extra;
+  }
   update(buffer) {
     const f = TagWire.unpack(buffer),
       old = this.frame,
@@ -452,11 +513,12 @@ class Arena {
     if (f.defense) {
       Mission.update(f);
       Battle.update(f, old);
-      for (const e of f.defense.enemies) {
-        const last = old?.defense?.enemies.find((q) => q.id === e.id);
-        if (last && Math.hypot(last.x - e.x, last.y - e.y) < 200) {
-          e.x0 = last.drawX ?? last.x;
-          e.y0 = last.drawY ?? last.y;
+      if (old?.defense?.stage === f.defense.stage) {
+        const prior = old.defense.enemies;
+        for (let i=0;i<f.defense.enemies.length;i++) {
+          const e=f.defense.enemies[i];
+          const last=prior[i]?.id===e.id ? prior[i] : prior.find(q=>q.id===e.id);
+          Arena.trackEnemy(e,last,f.time-old.time);
         }
       }
     }
@@ -958,9 +1020,8 @@ class Arena {
         const sprite =
           this.assets["fleet" + (e.id && e.id < 40 ? 5 : f.defense.stage - 1)];
         if (!sprite?.width) continue;
-        const blend = Math.max(0, Math.min(1, (t - this.received) / 90));
-        const x = (e.drawX = e.x + ((e.x0 ?? e.x) - e.x) * (1 - blend));
-        const y = (e.drawY = e.y + ((e.y0 ?? e.y) - e.y) * (1 - blend));
+        Arena.positionEnemy(e,t-this.received);
+        const x = e.drawX, y = e.drawY;
         const size = e.id && e.id < 40 ? 94 : f.defense.rage ? 348 : 302;
         // Keep the boss fracture queue running offscreen but skip unseen escorts.
         if (Math.abs(x-cx)>halfW+size || Math.abs(y-cy)>halfH+size) {
@@ -1010,10 +1071,10 @@ class Arena {
       const mine = p.id === you;
       const x = (p.drawX = mine
         ? focus.x
-        : p.from.x + (p.x + (p.vx || 0) * lead - p.from.x) * fraction);
+        : p.from.x + (p.x - p.from.x) * fraction + (p.vx || 0) * lead);
       const y = (p.drawY = mine
         ? focus.y
-        : p.from.y + (p.y + (p.vy || 0) * lead - p.from.y) * fraction);
+        : p.from.y + (p.y - p.from.y) * fraction + (p.vy || 0) * lead);
       if (
         Math.abs(x - cx) > halfW + 160 ||
         Math.abs(y - cy) > halfH + 100
@@ -1125,6 +1186,8 @@ class Arena {
     if (expired) this.ghosts.splice(0, expired);
     const trails = !this.reduced && f.shots.length <= (focus ? 120 : 60);
     const frameAge = Math.min(110, t - this.received);
+    const spinPhase = (t*.007) % (2*Math.PI);
+    const trailBudget = f.shots.length > 75 ? 3 : f.shots.length > 40 ? 2 : 1;
     for (let i = 0; i < f.shots.length + this.ghosts.length; i++) {
       const b =
         i < f.shots.length ? f.shots[i] : this.ghosts[i - f.shots.length];
@@ -1145,14 +1208,10 @@ class Arena {
       )
         continue;
       if (b.owner === 255) {
-        c.fillStyle = "#af45ff";
-        c.beginPath();
-        c.arc(x, y, 13, 0, Math.PI * 2);
-        c.fill();
-        arc(x, y, 13, "#ffdeff");
+        c.drawImage(this.assets.bolt,x-15,y-15,30,30);
         continue;
       }
-      if (trails || b.owner === you) {
+      if (b.owner === you || (trails && b.owner % trailBudget === 0)) {
         c.strokeStyle = b.owner === you ? "#71ffe9bb" : "#ff947665";
         c.lineWidth = 4;
         c.beginPath();
@@ -1160,12 +1219,14 @@ class Arena {
         c.lineTo(x - 24 * dx, y - 24 * dy);
         c.stroke();
       }
-      const spin = rich && trails ? b.angle + t * 0.007 : 0;
-      if (b.super && this.assets.gold) img("gold", x, y, 56, spin);
-      else {
-        if (b.super) arc(x, y, 25, "#ffe34d");
-        img("tomato", x, y, b.super ? 46 : 26, spin);
-      }
+      const sheet = rich && trails && (b.super ? this.assets.spinGold : this.assets.spin);
+      const size = b.super ? 56 : 26;
+      if (sheet) {
+        const n = (24 + Math.round((b.angle+spinPhase)*12/Math.PI)) % 24;
+        const cell = sheet.width/6;
+        c.drawImage(sheet,(n%6)*cell,Math.floor(n/6)*cell,cell,cell,
+          x-size/2,y-size/2,size,size);
+      } else img(b.super && this.assets.gold ? "gold" : "tomato",x,y,size);
     }
     this.fx.paint(c, f, t, this);
     if (this.bursts.length)
@@ -1175,7 +1236,7 @@ class Arena {
     c.restore();
     if (focus) {
       // Single edge marker for the closest offscreen pilot within throwing range.
-      let nearest = 1040,
+      let nearest = 1040**2,
         bearing = null;
       for (const q of f.defense?.enemies || f.players) {
         if (f.defense) {
@@ -1192,7 +1253,7 @@ class Arena {
         const x = (q.x - cx) * scale,
           y = (q.y - cy) * scale;
         if (Math.abs(x) < W / 2 && Math.abs(y) < H / 2) continue;
-        const distance = Math.hypot(q.x - focus.x, q.y - focus.y);
+        const distance = (q.x - focus.x)**2 + (q.y - focus.y)**2;
         if (distance < nearest) {
           nearest = distance;
           bearing = { x, y };
@@ -1239,7 +1300,8 @@ class Arena {
         const r = e.id ? 2 : 6;
         c.fillRect(e.x * unit - r, e.y * unit - r, r * 2, r * 2);
       }
-      for (const q of [...f.crates, ...f.players]) {
+      for (let i=0;i<f.crates.length+f.players.length;i++) {
+        const q=i<f.crates.length ? f.crates[i] : f.players[i-f.crates.length];
         if (q.id != null && (!q.lives || !q.online)) continue;
         c.fillStyle =
           q.id == null ? (q.kind==="shield"?"#6beeff":q.kind==="repair"?"#ff7290":q.kind==="power"?"#ff8279":"#ffcc56") : q.id === you ? "#65ffcc" : "#f5eeff";
