@@ -23,12 +23,14 @@ const Lantern = (() => {
     cancelAnimationFrame(handle);
     if(reel)reel.canvas.hidden=true;
     reel=null;
+    const motion=get("enableStory");
+    if(motion)motion.hidden=true;
   }
   function film(id,start,paint,still=false) {
     stopFilm();
     const canvas=get(id),c=canvas.getContext('2d');
     if(!c)return;
-    const small=arena.reduced || innerWidth<740;
+    const small=arena.reduced || arena.preflight?.slow || innerWidth<740;
     const resolution=small?.6:1;
     const ratio=innerWidth/Math.max(innerHeight,1);
     const height=Math.max(675,Math.min(2160,1200/ratio));
@@ -40,7 +42,10 @@ const Lantern = (() => {
     const now=performance.now();
     // Accumulate frame deadlines so a 60 Hz display shows 30 evenly spaced
     // frames. Skip missed slots rather than replaying frames after a stall.
-    let period=arena.quiet?250:arena.reduced?50:1000/30;
+    const motion=get("enableStory");
+    const quiet=()=>arena.storyQuiet ?? arena.quiet;
+    if(motion)motion.hidden=still || !quiet();
+    let period=arena.reduced || arena.preflight?.slow ? 50 : 1000/30;
     let next=now,slow=0;
     const job=reel={canvas,start:now-start*1000};
     canvas.hidden=false;
@@ -48,20 +53,21 @@ const Lantern = (() => {
       if(job!==reel)return;
       const time=Math.max(0,(at-job.start)/1000);
       if(!document.hidden && at+1>=next){
-        if(!arena.quiet && at-next>24)slow++;
+        if(!quiet() && at-next>24)slow++;
         else slow=Math.max(0,slow-1);
         if(slow>=4 && scale>.48){
           scale=Math.max(.48,scale*.75);
           resize();slow=0;period=50;
         }
-        next+=period*(1+Math.floor((at+1-next)/period));
+        const step=quiet()?250:period;
+        next+=step*(1+Math.floor((at+1-next)/step));
         c.setTransform(scale,0,0,scale,0,0);
         c.fillStyle='#060d28';c.fillRect(0,0,1200,height);
         c.save();
         if(height>675){
           c.translate(0,(height-675)*.35);
         }
-        paint(c,time,arena.quiet);
+        paint(c,time,quiet());
         c.restore();
       }
       if(!still)handle=requestAnimationFrame(draw);

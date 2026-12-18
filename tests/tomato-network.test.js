@@ -932,3 +932,67 @@ test("mobile auto-fire waits for a reachable target, respects speed and stops on
   assert.equal(shots().length,3);
   assert.equal(shots()[2].angle,0);
 });
+
+function deviceLaunch() {
+  const ui = {}, scenes = [], frames = [];
+  let deadline;
+  const Arena = browserClass("arena", "Arena", {
+    document: {
+      getElementById: id => ui[id] ??= {},
+      querySelector: () => null,
+      createElement: () => ({getContext: () => ({setTransform(){}, fillText(){}})}),
+    },
+    LanternArt: {opening: (_, t) => scenes.push(t), ending: () => scenes.push("end")},
+    Origins: {draw: (_, i) => scenes.push("boss"+i)},
+    performance: {now: () => 0},
+    requestAnimationFrame: fn => frames.push(fn),
+    cancelAnimationFrame(){},
+    setTimeout: fn => { deadline = fn; },
+    clearTimeout(){},
+  });
+  const a = Object.assign(Object.create(Arena.prototype), {
+    room: {phase:"lobby", defense:{}, players:[{online:true},{online:true}]},
+    loaded:1, total:1, missing:new Set(), assets:{}, fx:{sheets:{}},
+  });
+  a.prepareLaunch();
+  a.loadingStatus();
+  return {a, scenes, ui, frame: t => frames.shift()(t), expire: () => deadline()};
+}
+
+test("device readiness waits for all story samples and survives lobby updates", () => {
+  const {a, scenes, ui, frame} = deviceLaunch();
+  assert.equal(ui.start.disabled,true);
+  const job = a.preflight;
+  for(let n=0;n<12;n++) {
+    a.prepareLaunch();
+    assert.equal(a.preflight,job);
+    assert.equal(ui.start.disabled,true);
+    frame(n*16);
+  }
+  assert.deepEqual(scenes,[3,10,18,23,"boss0","boss1","boss2","boss3","boss4","end"]);
+  assert.equal(ui.start.disabled,false);
+  assert.equal(job.fallback,false);
+  assert.ok(!job.slow);
+});
+
+test("slow devices choose lighter animation and a stalled rehearsal cannot block launch", () => {
+  const {a, ui, frame, expire} = deviceLaunch();
+  for(const t of [10,80,150]) frame(t);
+  assert.ok(a.preflight.slow);
+  expire();
+  assert.equal(ui.start.disabled,false);
+  assert.equal(a.preflight.fallback,true);
+  frame(4000);
+  assert.equal(a.preflight.step,3);
+});
+
+test("joining an active story cancels pending readiness callbacks", () => {
+  const {a, scenes, frame, expire} = deviceLaunch();
+  a.room.briefingMs=21000;
+  a.cancelLaunch();
+  a.onLoad=()=>assert.fail("stale progress");
+  frame(16);
+  expire();
+  assert.equal(a.preflight,null);
+  assert.deepEqual(scenes,[]);
+});

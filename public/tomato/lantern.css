@@ -89,3 +89,10 @@ body:has(#homecoming[open]) {overflow:hidden}
   }
   #game.touchPilot:not(.projector) #effects {font-size:11px;padding:9px 6px}
 }
+#storyMotion {display:block;margin:12px 0;font-size:15px;color:#bcfcf3}
+#storyMotion input {width:20px;height:20px;vertical-align:middle;accent-color:#56e5ce}
+#enableStory {
+  position:fixed;z-index:10;left:50%;transform:translateX(-50%);
+  top:max(65px,env(safe-area-inset-top));background:#101639ee;
+  font-size:14px;color:#c0ffef;border-color:#64dfcf;width:max-content;max-width:92vw;
+}

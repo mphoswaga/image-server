@@ -132,3 +132,19 @@ test("films pace at 30 fps on 60 Hz, skip missed frames and reduce resolution un
   assert.ok(canvas.width<width);
   assert.equal(times.at(-1),3.6);
 });
+
+test("reduced motion can be switched to animated scenes without restarting the film",()=>{
+  let tick;
+  const arena={quiet:true}, button={}, seen=[];
+  const canvas={getContext:()=>({setTransform(){},fillRect(){},save(){},restore(){}})};
+  const art=vm.runInNewContext(fs.readFileSync(require.resolve('../public/tomato/cinema'),'utf8')+'\nLantern',{
+    arena,innerWidth:1280,innerHeight:720,document:{getElementById:id=>id==='enableStory'?button:canvas},
+    performance:{now:()=>0},cancelAnimationFrame(){},requestAnimationFrame(fn){tick=fn;}
+  });
+  art.film('test',0,(_,time,quiet)=>seen.push([time,quiet]));
+  assert.equal(button.hidden,false);
+  arena.storyQuiet=false;
+  tick(500);
+  assert.deepEqual(seen,[[0,true],[.5,false]]);
+  assert.equal(arena.quiet,true);
+});

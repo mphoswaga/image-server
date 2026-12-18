@@ -203,21 +203,49 @@ const LanternArt = (() => {
     fill(c,'M0 22Q-22 19 -9 -3L-8 4Q3 -4 0 -21Q26 12 0 22Z','#fffdd0');
     c.restore();glow(c,0,3,40,'#fffab068');
   }
+  // Cache each parallax layer between the 32 city-light changes. During
+  // the opening this replaces more than 2,000 window draws per frame.
+  const rows=[];
+  function skyline(row,lights){
+    if(typeof document.createElement!=="function")return null;
+    let tile=rows[row];
+    if(!tile){
+      tile=document.createElement("canvas");
+      tile.width=1580;tile.height=500;
+      rows[row]=tile;
+    }
+    const step=Math.ceil(lights*32);
+    if(tile.lightStep!==step){
+      const ctx=tile.getContext("2d");
+      if(!ctx)return null;
+      ctx.clearRect(0,0,tile.width,tile.height);
+      ctx.save();ctx.translate(750,160);
+      buildings(ctx,row,lights);
+      ctx.restore();
+      tile.lightStep=step;
+    }
+    return tile;
+  }
+  function buildings(c,row,lights){
+    for(let i=-14;i<=14;i++){
+      const x=i*53+row*8,y=60+row*65-((i+23)*197+row*67)%196;
+      c.fillStyle=['#283562','#151f48','#0a1230'][row];
+      c.fillRect(x,y,51,490);c.fillRect(x+6,y-12,18,12);
+      for(let k=0;k<24;k++){
+        const lit=Math.abs(i)+.5*(k%4)<lights*16&&((i+k+row)%5);
+        c.fillStyle=lit?'#ffd488':'#445b824e';
+        c.fillRect(x+5+k%4*11,y+9+Math.floor(k/4)*17,5,9);
+      }
+    }
+  }
   function street(c,t,z,lights){
     glow(c,240,212,270,'#eb77a947');oval(c,252,161,30,'#ffe9b9');
     oval(c,264,153,28,'#24345a');
     for(let row=0;row<3;row++){
       c.save();c.translate(600,355);c.scale(1+z*(row+1)*.16,1+z*(row+1)*.16);
-      for(let i=-14;i<=14;i++){
-        const x=i*53+row*8,y=60+row*65-((i+23)*197+row*67)%196;
-        c.fillStyle=['#283562','#151f48','#0a1230'][row];
-        c.fillRect(x,y,51,490);c.fillRect(x+6,y-12,18,12);
-        for(let k=0;k<24;k++){
-          const lit=Math.abs(i)+.5*(k%4)<lights*16&&((i+k+row)%5);
-          c.fillStyle=lit?'#ffd488':'#445b824e';
-          c.fillRect(x+5+k%4*11,y+9+Math.floor(k/4)*17,5,9);
-        }
-      }
+      const layer=skyline(row,lights);
+      if(layer)c.drawImage(layer,-750,-160);
+      else buildings(c,row,lights);
       c.restore();
     }
     c.save();c.translate(600,268);const s=.74+z*1.5;c.scale(s,s);

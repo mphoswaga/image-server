@@ -54,6 +54,7 @@
         <a href="" id="launchRetry">Taking too long? Reload the game</a>
       </div>
     </div>
+    <button id="enableStory" type="button" hidden>Reduced motion · Play animations</button>
     <main>
       <section hidden id="setup">
         <div class="hero">
@@ -159,6 +160,7 @@
               <span id="deviceStatus">Preparing game on this device…</span>
               <progress id="deviceProgress" aria-label="Game art and effects" value="0" max="1"></progress>
             </div>
+            <label id="storyMotion" hidden><input type="checkbox" id="animateStory" checked /> Animate story scenes on this device</label>
             <button type="button" id="lobbyMusic" aria-pressed="false">♫ Play space music</button>
             <p id="classAudio" role="status" hidden></p>
             <p id="voiceNote" hidden>

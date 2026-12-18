@@ -74,6 +74,8 @@ class Arena {
     this.labels = new Map();
     this.nextPaint = (t) => this.paint(t);
     this.quiet = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.storyQuiet = this.quiet;
+    this.preflight = null;
     // Bake the glow once rather than applying a blur to each ship every frame.
     for (const [name, color] of [
       ["glow", "#27ffcf"],
@@ -131,7 +133,7 @@ class Arena {
     this.wasMoving = false;
     this.delay = 0;
 
-    this.reduced = false;
+    this.reduced = !!this.preflight?.slow;
     this.lastSend = 0;
     this.nextScan = this.fireAt = 0;
     this.release();
@@ -145,26 +147,99 @@ class Arena {
     this.mouseDown = false;
     this.tap = this.autoTap = false;
   }
-  // Prepare the player's own device while the class joins. Slow downloads
-  // never hold the entire class in the lobby, or gate a reconnect in play.
+  // A roster refresh must not restart the rehearsal. Never wait for a
+  // background tab or cover an active match while reconnecting.
+  prepareLaunch() {
+    const defense = !!this.room.defense;
+    if (this.preflight?.defense === defense) return;
+    this.cancelLaunch();
+    this.preflight = { defense, done:false, step:0, count:defense ? 12 : 2 };
+  }
+  cancelLaunch() {
+    const job=this.preflight;
+    if (!job || job.done) return;
+    clearTimeout(job.timeout);
+    cancelAnimationFrame(job.frame);
+    this.preflight=null;
+  }
+  rehearse(job) {
+    job.running=true;
+    this.loadingStatus();
+    const finish = (fallback=false) => {
+      if (job !== this.preflight || job.done) return;
+      clearTimeout(job.timeout);
+      cancelAnimationFrame(job.frame);
+      job.done=true;
+      job.fallback=fallback;
+      if (fallback) job.slow=true;
+      this.loadingStatus();
+    };
+    job.timeout=setTimeout(()=>finish(true),3500);
+    const tile=document.createElement("canvas");
+    tile.width=600;tile.height=338;
+    const c=tile.getContext("2d");
+    if (!c) return finish(true);
+    let slow=0;
+    const draw = (at) => {
+      if (job !== this.preflight || job.done) return;
+      if (job.last && at-job.last>45) slow++;
+      job.last=at;
+      const started=performance.now();
+      try {
+        c.setTransform(.5,0,0,.5,0,0);
+        const n=job.step;
+        if (n===0) {
+          for (const sprite of Object.values(this.assets))
+            if (sprite.width) c.drawImage(sprite,0,0,96,96);
+        } else if (n===1) {
+          for(const sheet of Object.values(this.fx.sheets)) c.drawImage(sheet,0,0,1000,72);
+          c.font="22px Titan, system-ui";
+          c.fillText("Ready for take-off",30,100);
+        } else if (n<6) LanternArt.opening(c,[3,10,18,23][n-2],this.assets,null);
+        else if (n<11) Origins.draw(c,n-6,16.8,this.assets,null,false);
+        else LanternArt.ending(c,6);
+      } catch {
+        return finish(true);
+      }
+      if (performance.now()-started>24) slow++;
+      if (slow>=2) job.slow=true;
+      job.step++;
+      if (job.step===job.count) return finish();
+      this.loadingStatus();
+      job.frame=requestAnimationFrame(draw);
+    };
+    // Wait for the actual flagship used in the close-ups. Missing optional
+    // artwork falls back to the rest of the scene, without blocking launch.
+    const ship=job.defense && document.querySelector("#briefing .flagship");
+    const begin=()=>{
+      if (job===this.preflight && !job.done) job.frame=requestAnimationFrame(draw);
+    };
+    if (ship?.decode) ship.decode().then(begin,begin);
+    else begin();
+  }
   loadingStatus() {
-    this.onLoad?.(this.loaded, this.total, this.missing.size);
-    if (this.room?.phase !== "lobby") return;
-    const ready = this.loaded === this.total,
-      degraded = this.missing.size > 0;
-    const progress = document.getElementById("deviceProgress");
-    progress.hidden = ready;
-    progress.max = this.total;
-    progress.value = this.loaded;
-    document.getElementById("deviceStatus").textContent = ready
-      ? degraded
-        ? "Some artwork is unavailable · simple graphics enabled"
-        : "✓ Game art and effects ready on this device"
-      : "Preparing game on this device · " +
-        Math.floor((100 * this.loaded) / this.total) +
-        "%";
-    document.getElementById("start").disabled =
-      !ready || this.room.players.filter((p) => p.online).length < 2;
+    const lobby=this.room?.phase==="lobby" && !this.room.briefingMs;
+    const job=lobby && this.preflight;
+    if (job && !job.running && this.loaded===this.total) return this.rehearse(job);
+    const loaded=this.loaded+(job ? job.done ? job.count : job.step : 0);
+    const total=this.total+(job ? job.count : 0);
+    const degraded=this.missing.size>0 || !!job?.fallback;
+    const label=job?.running && !job.done
+      ? job.step<2 ? "Testing ships and effects…" : job.step<6 ? "Preparing the opening story…" :
+        job.step<11 ? "Preparing boss "+(job.step-5)+" of 5…" : "Preparing the finale…"
+      : null;
+    this.onLoad?.(loaded,total,degraded,label);
+    if (!lobby) return;
+    const ready=loaded===total;
+    const progress=document.getElementById("deviceProgress");
+    progress.hidden=ready;
+    progress.max=total;
+    progress.value=loaded;
+    document.getElementById("deviceStatus").textContent=ready
+      ? degraded ? "Ready with simple graphics" : job?.slow ? "Ready · lighter animations" : "✓ Game art and effects ready on this device"
+      : label || "Preparing this device · "+Math.floor(100*loaded/total)+"%";
+    const start=document.getElementById("start");
+    start.disabled=!ready || !!this.waitForPilots || this.room.players.filter(p=>p.online).length<2;
   }
   loadSprite(key, src, width, height, bossIndex) {
     this.total++;

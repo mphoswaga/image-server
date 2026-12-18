@@ -42,7 +42,7 @@ function status(text, terminal = false) {
   $("status").textContent = text || "";
 }
 // The startup screen never covers an active match or a late rejoin.
-arena.onLoad = (loaded, total, missing) => {
+arena.onLoad = (loaded, total, missing, label) => {
   const room = arena.room;
   if (room && (room.phase !== "lobby" || room.briefingMs)) return;
   const ready = loaded === total;
@@ -54,9 +54,9 @@ arena.onLoad = (loaded, total, missing) => {
       $("launchPercent").textContent = "";
     } else {
       const percent = Math.floor((100 * loaded) / total);
-      $("launchLabel").textContent = room?.defense
+      $("launchLabel").textContent = label || (room?.defense
         ? "Preparing bosses and effects…"
-        : "Preparing ships and power-ups…";
+        : "Preparing ships and power-ups…");
       $("launchPercent").textContent = percent + "%";
       $("launchProgress").value = percent;
     }
@@ -68,7 +68,13 @@ arena.onLoad = (loaded, total, missing) => {
   send({ type: "prepared", state });
 };
 function show(id) {
-  $("startup").hidden = id !== "lobby" || arena.loaded === arena.total;
+  if (id !== "lobby") {
+    arena.cancelLaunch?.();
+    clearTimeout(arena.pilotWaitTimer);
+    arena.waitForPilots=false;
+    arena.waitUntil=0;
+  }
+  $("startup").hidden = id !== "lobby" || (arena.loaded === arena.total && !!arena.preflight?.done);
   LobbyMusic.show(id === "lobby");
   for (const section of document.querySelectorAll("main>section"))
     section.hidden = section.id !== id;
@@ -297,7 +303,8 @@ function briefing(ms, host) {
       script.filter(([start]) => start <= 28 - remaining / 1000).at(-1)?.[1] ||
       script[0][1];
     if ($("caption").textContent !== text) $("caption").textContent = text;
-    $("launch").textContent = "LAUNCH IN " + Math.ceil(remaining / 1000) + "s";
+    const count = "LAUNCH IN " + Math.ceil(remaining / 1000) + "s";
+    if ($("launch").textContent !== count) $("launch").textContent = count;
     if (!remaining && demo) send({ type: "start" });
   }
   captionTimer = setInterval(update, 100);
@@ -435,7 +442,10 @@ function room(m) {
     return;
   }
   if (m.phase === "lobby") {
+    arena.prepareLaunch();
     show("lobby");
+    $("storyMotion").hidden=!m.defense;
+    $("animateStory").checked=!arena.storyQuiet;
     $("goal").textContent = m.defense
       ? "Fight together. Dodge purple orbs and hit the aliens. Each escaping boss takes 20% of Earth’s shield. Stop the World Devourer to save the last lantern."
       : m.squadMode === "squad"
@@ -592,6 +602,12 @@ function results(m) {
       $("podium").append(d);
     }
 }
+$("animateStory").onchange=()=>{arena.storyQuiet=!$("animateStory").checked;};
+$("enableStory").onclick=()=>{
+  arena.storyQuiet=false;
+  $("animateStory").checked=true;
+  $("enableStory").hidden=true;
+};
 function showReadiness(states) {
   const cards = $("pilots").children;
   let ready = 0, simple = 0;
@@ -604,6 +620,19 @@ function showReadiness(states) {
     card.lastElementChild.textContent = state === "simple" ? "Simple graphics"
       : state === "ready" ? "Ready" : "Loading";
   }
+  // Give joining devices a bounded head start. One stalled computer can
+  // never hold the launch indefinitely. Keep Start a user gesture for audio.
+  clearTimeout(arena.pilotWaitTimer);
+  if (ready===cards.length || cards.length<2) arena.waitUntil=0;
+  else if (!arena.waitUntil) arena.waitUntil=performance.now()+5000;
+  arena.waitForPilots=performance.now()<arena.waitUntil;
+  $("start").textContent=arena.waitForPilots ? "Preparing pilots…" : "Start match →";
+  if (arena.waitForPilots) arena.pilotWaitTimer=setTimeout(()=>{
+    arena.waitForPilots=false;
+    $("start").textContent="Start match →";
+    arena.loadingStatus();
+  },Math.max(0,arena.waitUntil-performance.now()));
+  arena.loadingStatus();
   $("fleetReadiness").textContent = cards.length
     ? ready + " of " + cards.length + " devices ready" +
       (simple ? " · " + simple + " with simple graphics" : "")
