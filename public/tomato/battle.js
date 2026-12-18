@@ -180,8 +180,7 @@ const Battle = (() => {
     const spark = nova = el("div", "");
     spark.className = "nova";
     // Reuse the broken hull, so a defeated boss never regrows its wings.
-    const state = arena.fx.state(i + 1, 0);
-    const hull = state?.sprite;
+    const hull = arena.fx.state(i + 1, 0)?.sprite;
     let ship = hull || arena.assets["fleet" + i] || new Image();
     if (hull && !arena.quiet && !arena.reduced && typeof BossFace !== "undefined") {
       // Freeze the final expression on a copy so the cached hull stays clean.
@@ -189,10 +188,9 @@ const Battle = (() => {
       ship.width = hull.width;
       ship.height = hull.height;
       const c = ship.getContext("2d");
-      if(!state.rig)c.drawImage(hull, 0, 0);
+      c.drawImage(hull, 0, 0);
       c.scale(ship.width / 600, ship.height / 460);
-      if(state.rig && typeof BossArt !== "undefined") BossArt.draw(c,state.rig,4,270,0,{at:0,break:true},0,0);
-      else BossFace.draw(c, i + 1, 270, 0, {at: 0, side: 0, break: true}, 0);
+      BossFace.draw(c, i + 1, 270, 0, {at: 0, side: 0, break: true}, 0);
     }
     ship.setAttribute("aria-hidden", "true");
     spark.append(ship, el("strong", Mission.chapters[i][0] + " defeated!"));
@@ -285,7 +283,7 @@ const Battle = (() => {
       f.time + Math.min(90, t - received),
       d.rage,
     );
-    if (!a.warning && !a.active) return;
+    if (!a.warning && !a.active) return a.cycle;
     c.save();
     c.strokeStyle = a.warning ? "#ffce68" : "#ff6d93";
     c.fillStyle = a.warning ? "#ffbd481e" : "#ff437857";
@@ -326,6 +324,7 @@ const Battle = (() => {
       }
     }
     c.restore();
+    return a.cycle;
   }
   return {
     setVictory,clearFinal,celebrate,homecoming,

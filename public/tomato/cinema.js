@@ -32,16 +32,30 @@ const Lantern = (() => {
     const resolution=small?.6:1;
     const ratio=innerWidth/Math.max(innerHeight,1);
     const height=Math.max(675,Math.min(2160,1200/ratio));
-    canvas.width=1200*resolution;canvas.height=Math.round(height*resolution);
+    let scale=Math.min(resolution,Math.sqrt(840000/(1200*height)));
+    function resize(){
+      canvas.width=Math.round(1200*scale);canvas.height=Math.round(height*scale);
+    }
+    resize();
     const now=performance.now();
-    const job=reel={canvas,start:now-start*1000,prev:-Infinity};
+    // Accumulate frame deadlines so a 60 Hz display shows 30 evenly spaced
+    // frames. Skip missed slots rather than replaying frames after a stall.
+    let period=arena.quiet?250:arena.reduced?50:1000/30;
+    let next=now,slow=0;
+    const job=reel={canvas,start:now-start*1000};
     canvas.hidden=false;
     function draw(at) {
       if(job!==reel)return;
       const time=Math.max(0,(at-job.start)/1000);
-      if(!document.hidden && at-job.prev>=(arena.quiet?250:small?65:40)){
-        job.prev=at;
-        c.setTransform(resolution,0,0,resolution,0,0);
+      if(!document.hidden && at+1>=next){
+        if(!arena.quiet && at-next>24)slow++;
+        else slow=Math.max(0,slow-1);
+        if(slow>=4 && scale>.48){
+          scale=Math.max(.48,scale*.75);
+          resize();slow=0;period=50;
+        }
+        next+=period*(1+Math.floor((at+1-next)/period));
+        c.setTransform(scale,0,0,scale,0,0);
         c.fillStyle='#060d28';c.fillRect(0,0,1200,height);
         c.save();
         if(height>675){

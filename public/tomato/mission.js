@@ -159,14 +159,14 @@ const Mission = (() => {
     const select=studio.querySelector("select"), canvas=studio.querySelector("canvas");
     const c=canvas.getContext("2d"),status=studio.querySelector("output");
     for(const [i,[name]] of chapters.entries())select.add(new Option(name,i));
-    let damage,hit,attackAt,frame,look,loose,start;
+    let damage,hit,attackAt,frame,look,loose,start,last=-Infinity;
     const reset=()=>{
       stopPreview();damage=0;hit=loose=null;attackAt=-Infinity;look=0;start=performance.now();
       $("breakPart").disabled=false;status.textContent="Move your pointer to guide the eyes. Tap the boss to hit it.";
     };
     select.onchange=()=>{choice.selectedIndex=select.selectedIndex;reset();};
     const strike=(side,fracture=false)=>{
-      const now=performance.now(),rig=arena.assets["rig"+select.selectedIndex];
+      const now=performance.now(),rig=arena.fx.fleet[select.selectedIndex];
       if(!rig)return;
       if(fracture&&damage<4){
         const part=rig.pieces[damage++];
@@ -189,16 +189,18 @@ const Mission = (() => {
     studio.onclose=()=>{cancelAnimationFrame(frame);stopPreview();};
     function paint(now){
       if(!studio.open)return;
-      const i=select.selectedIndex,rig=arena.assets["rig"+i],elapsed=now-attackAt;
+      if(document.hidden || now-last<32){frame=requestAnimationFrame(paint);return;}
+      last=now;
+      const i=select.selectedIndex,rig=arena.fx.fleet[i],elapsed=now-attackAt;
       c.clearRect(0,0,900,520);
       if(rig){
         const quiet=arena.quiet;
-        const attack={cycle:elapsed+1250,end:i===1?4700:5400,
-          volleyAge:elapsed,guard:elapsed<2900,phantom:elapsed>1500&&elapsed<2850};
         c.save();c.translate(150,30);
         const t=quiet?(hit?hit.at+230:start):now;
-        BossArt.draw(c,rig,damage,t,[100,75,50,32,10][damage],hit,look,
-          quiet?0:BossFace.speech(preview),false,true,attack);
+        const state=arena.fx.pose(i+1,damage);
+        if(quiet)c.drawImage(state.sprite,0,0,600,460);
+        else BossFace.perform(c,state,i+1,t,[100,75,50,32,10][damage],hit,look,
+          BossFace.speech(preview),elapsed+1950);
         if(loose&&!quiet){
           const u=(now-loose.at)/990,p=loose.part;
           if(u>=1)loose=null;
@@ -206,7 +208,7 @@ const Mission = (() => {
             c.save();c.globalAlpha=Math.min(1,(1-u)*3);
             c.translate(300+p.x*600+p.side*u*230,230+p.y*600-230*u+540*u*u);
             c.rotate(p.side*u*5);
-            c.drawImage(p.chip,-300*p.widthRatio,-300*p.heightRatio,600*p.widthRatio,600*p.heightRatio);
+            c.drawImage(p.chip,-120,-129,240,258);
             c.restore();
           }
         }

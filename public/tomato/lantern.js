@@ -99,8 +99,16 @@ const LanternArt = (() => {
     c.restore();
   }
 
+  const paths = new Map();
   function fill(c,d,color,stroke,w=2) {
-    const p = typeof d==='string'?new Path2D(d):d;
+    let p=d;
+    if(typeof d==="string"){
+      p=paths.get(d);
+      if(!p){
+        p=new Path2D(d);
+        if(paths.size<192)paths.set(d,p);
+      }
+    }
     if(color){c.fillStyle=color;c.fill(p);}
     if(stroke){c.lineWidth=w;c.strokeStyle=stroke;c.stroke(p);}
   }
@@ -274,12 +282,10 @@ const LanternArt = (() => {
         c.save();c.translate(600+(i-2)*174,163+Math.abs(i-2)*53+6*sin(t*1.4+i));
         c.scale(u,u);c.globalAlpha=.4+.6*u;
         const w=i===2?220:183;c.rotate(.08*sin(t*2+i));
-        glow(c,0,0,w*.8,'#eb508e68');
-        if(!assets['rig'+i])c.drawImage(boss,-w*.5,-w*.383,w,w*.766);
+        glow(c,0,0,w*.8,'#eb508e68');c.drawImage(boss,-w*.5,-w*.383,w,w*.766);
         if(typeof BossFace!=='undefined'){
           c.translate(-w*.5,-w*.383);c.scale(w/600,w/600);
-          if(assets["rig"+i]) BossArt.draw(c,assets["rig"+i],0,t*1000,100,null,sin(t*2+i),0);
-          else BossFace.draw(c,i+1,t*1000,100,null,sin(t*2+i),0);
+          BossFace.draw(c,i+1,t*1000,100,null,sin(t*2+i),0);
         }
         c.restore();
       }

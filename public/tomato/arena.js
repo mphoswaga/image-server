@@ -191,11 +191,9 @@ class Arena {
       c.fill();
     }
     this.assets[key] = tile;
-    let layered = bossIndex != null && typeof BossArt !== "undefined";
     let counted = false;
     const finish = (ok) => {
       clearTimeout(timeout);
-      clearTimeout(atlasTimeout);
       if (!counted) {
         this.loaded++;
         counted = true;
@@ -205,39 +203,28 @@ class Arena {
       this.loadingStatus();
     };
     const timeout = setTimeout(() => finish(false), 6000);
-    const fallback = () => {
-      clearTimeout(atlasTimeout);
-      if (!layered) return finish(false);
-      layered = false;
-      image.src = Arena.art(src);
-    };
-    const atlasTimeout = layered ? setTimeout(fallback, 3500) : null;
-    image.onerror = fallback;
+    image.onerror = () => finish(false);
     image.onload = () => {
-      clearTimeout(atlasTimeout);
-      if (layered && !BossArt.valid(image)) return fallback();
       c.clearRect(0, 0, width, height);
-      if (layered) BossArt.tile(c, image, 0, 0, 0, width, height);
-      else c.drawImage(image, 0, 0, width, height);
+      c.drawImage(image, 0, 0, width, height);
       if (key === "tomato") this.prepareGold(tile);
       if (bossIndex == null) return finish(true);
       // Keep the already decoded SVG for close-ups. Arena sprites stay small.
-      if (!this.reduced) this.assets["portrait" + bossIndex] = layered ? tile : image;
+      if (!this.reduced) this.assets["portrait" + bossIndex] = image;
       // Each boss needs five hulls. Yield between bosses so the browser
       // can paint progress and handle input on slower classroom computers.
       const bake = () => {
         try {
-          this.fx.prepare(bossIndex, tile, this.quiet, layered ? image : null);
-          if (layered) this.assets["rig"+bossIndex] = this.fx.fleet[bossIndex].rig;
+          this.fx.prepare(bossIndex, tile, this.quiet);
         } catch {
-          return fallback();
+          return finish(false);
         }
         finish(true);
       };
       if (globalThis.requestIdleCallback) requestIdleCallback(bake, { timeout: 500 });
       else bake();
     };
-    image.src = Arena.art(layered ? "fleet/boss"+bossIndex+".webp" : src);
+    image.src = Arena.art(src);
   }
   // Draw the gold rim just once. The whole sprite spins together, with the
   // original 46px tomato, 25px radius and 3px rim in game coordinates.
@@ -944,7 +931,7 @@ class Arena {
         b.x,
         b.y,
         60 + (this.quiet ? 0 : 3 * Math.sin(t * 0.005)),
-        0,
+        rich ? .11*Math.sin(t*.003+b.x) : 0,
       );
       arc(b.x, b.y, 36 + 3 * Math.sin(t * 0.004),
         b.kind === "power" ? "#ff807bdd" : "#ffde7590");
@@ -965,7 +952,7 @@ class Arena {
       if (size > 1) img(kind ? "crate-" + kind : crateKey, x, y, size, -0.12 + 2 * Math.PI * spin);
       c.globalAlpha = 1;
     }
-    if (f.defense) Battle.paint(c, f, t, this.received);
+    const cycle = f.defense && Battle.paint(c, f, t, this.received);
     if (f.defense)
       for (const e of f.defense.enemies) {
         const sprite =
@@ -975,6 +962,11 @@ class Arena {
         const x = (e.drawX = e.x + ((e.x0 ?? e.x) - e.x) * (1 - blend));
         const y = (e.drawY = e.y + ((e.y0 ?? e.y) - e.y) * (1 - blend));
         const size = e.id && e.id < 40 ? 94 : f.defense.rage ? 348 : 302;
+        // Keep the boss fracture queue running offscreen but skip unseen escorts.
+        if (Math.abs(x-cx)>halfW+size || Math.abs(y-cy)>halfH+size) {
+          if (!e.id && !this.quiet && !this.reduced) this.fx.release(e,f.defense,t,this);
+          continue;
+        }
         if (e.id >= 30 && e.id < 40 && f.defense.stage === 4) {
           c.fillStyle = "#81eaff";
           c.beginPath();
@@ -1000,7 +992,7 @@ class Arena {
           size,
           t,
           this.quiet || this.reduced,
-          this,
+          this, cycle,
         );
         c.globalAlpha = 1;
         if (e.flags & 4) arc(x, y, 158, "#8cbbff");
@@ -1083,7 +1075,7 @@ class Arena {
           : this.director
             ? Math.min(128, Math.max(72, 24 / scale))
             : 72,
-        0.07 * Math.sin(t * 0.004 + p.id)+hurt*0.48*Math.sin(t*0.043),
+        (mine ? .19*this.dx : 0)+0.07 * Math.sin(t * 0.004 + p.id)+hurt*0.48*Math.sin(t*0.043),
       );
       if (p.splash > ageMs) {
         const progress = 1 - (p.splash - ageMs) / 600;

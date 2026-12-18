@@ -342,13 +342,18 @@ const ImpactFX = (() => {
       this.kick = null;
       this.reaction = null;
       this.gaze = 0;
-      this.volleyAt = -Infinity;
       this.lastBreak = -Infinity;
       this.nextSound = 0;
     }
-    prepare(index, tile, quiet = false, atlas = null) {
-      this.fleet[index] = atlas && typeof BossArt !== "undefined"
-        ? BossArt.prepare(atlas, canvas, hull, index) : breakArt(tile, index);
+    prepare(index, tile, quiet = false) {
+      this.fleet[index] = breakArt(tile, index);
+      // Reuse the same two canvases as damage changes. Leave weaker devices
+      // on the original single-sprite path.
+      if (!quiet && face && typeof Path2D !== "undefined") {
+        const fleet = this.fleet[index];
+        fleet.posed = fleet.states[0];
+        fleet.posed.layers = face.split(fleet.posed,index+1,canvas);
+      }
       if (!quiet && destruction && this.art === undefined) {
         // A missing optional atlas must never block loading the fleet.
         try {
@@ -357,6 +362,16 @@ const ImpactFX = (() => {
           this.art = null;
         }
       }
+    }
+    pose(stage, damage) {
+      const fleet = this.fleet[stage-1];
+      const state = fleet.states[damage];
+      if (fleet.posed && state !== fleet.posed) {
+        state.layers = face.split(state,stage,canvas,fleet.posed.layers);
+        fleet.posed.layers = null;
+        fleet.posed = state;
+      }
+      return state;
     }
     state(stage, health) {
       return this.fleet[stage - 1]?.states[level(stage, health)];
@@ -452,9 +467,6 @@ const ImpactFX = (() => {
           }
         }
         this.gaze += (target - this.gaze) * 0.32;
-        if(d.stage===1 && now-this.volleyAt>650 && f.shots.some(b=>
-          b.owner===255 && (b.x-boss.x)**2+(b.y-boss.y)**2<75**2))
-          this.volleyAt=now;
       }
       let cue;
       for (const p of f.players) {
@@ -595,7 +607,7 @@ const ImpactFX = (() => {
       }
       if (cue) this.play(arena, cue, now);
     }
-    drawEnemy(c, e, d, sprite, x, y, size, t, light, arena) {
+    drawEnemy(c, e, d, sprite, x, y, size, t, light, arena, cycle) {
       if (!e.id && !light) this.release(e, d, t, arena);
       const hp = e.id >= 40 ? d.enemies[0].health : e.health;
       const damage = !e.id || e.id >= 40 ? this.visibleLevel(d.stage, hp) : -1;
@@ -612,49 +624,17 @@ const ImpactFX = (() => {
           y -= Math.sin(this.kick.angle) * kick;
         } else this.kick = null;
       }
-      if (state?.rig && !light) {
+      if (state && !light && face && !e.id) {
         c.save();
-        c.translate(x-size/2,y-size*.385);
-        c.scale(size/600,size*.77/460);
-        const talking=d.rage && arena && !e.id && (!this.reaction || t-this.reaction.at>520);
-        const clock=arena.frame.time+Math.min(90,Math.max(0,t-arena.received));
-        const attack=FleetRules.pattern(d.stage,clock,d.rage);
-        attack.end=d.stage===2?4700:d.rage?6500:5400;
-        attack.phantom=!!(e.flags&2);
-        attack.guard=!!(e.flags&4);
-        attack.clone=e.id>=40;
-        attack.volleyAge=t-this.volleyAt;
-        BossArt.draw(c,state.rig,damage,t,hp,e.id?null:this.reaction,this.gaze,
-          talking ? Battle.speech() : 0,false,true,attack);
+        c.translate(x - size / 2, y - size * .385);
+        c.scale(size / 600, size * .77 / 460);
+        const talking = d.rage && arena && (!this.reaction || t-this.reaction.at>520);
+        face.perform(c,this.pose(d.stage,damage),d.stage,t,hp,this.reaction,this.gaze,
+          talking ? Battle.speech() : 0,cycle);
         c.restore();
       } else {
-      c.drawImage(
-        state?.sprite || sprite,
-        x - size / 2,
-        y - size * 0.385,
-        size,
-        size * 0.77,
-      );
-      if (state && !light && face) {
-        c.save();
-        c.translate(x - size / 2, y - size * 0.385);
-        c.scale(size / 600, (size * 0.77) / 460);
-        const talking =
-          d.rage &&
-          arena &&
-          !e.id &&
-          (!this.reaction || t - this.reaction.at > 520);
-        face.draw(
-          c,
-          d.stage,
-          t,
-          hp,
-          e.id ? null : this.reaction,
-          this.gaze,
-          talking ? Battle.speech() : 0,
-        );
-        c.restore();
-      }
+        const bob = !light && e.id && e.id<30 ? 3*Math.sin(t*.006+e.id) : 0;
+        c.drawImage(state?.sprite || sprite,x-size/2,y-size*.385+bob,size,size*.77);
       }
       if (!e.id && state && damage && !light && !(e.flags & 2))
         this.art?.damage(c, this.fleet[d.stage - 1].pieces, damage, d.stage, x, y, size, t);

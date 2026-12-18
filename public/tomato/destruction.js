@@ -206,9 +206,8 @@ const Destruction = (() => {
         c.restore();
       }
       c.rotate(p.side * u * (p.upper ? 5.9 : -4.2));
-      const scale = size * (1 - 0.48 * u);
-      const w = scale * (p.widthRatio ?? .4), h = scale * (p.heightRatio ?? .432);
-      c.drawImage(p.chip, -w / 2, -h / 2, w, h);
+      const w = size * 0.4 * (1 - 0.48 * u);
+      c.drawImage(p.chip, -w / 2, -w * 0.54, w, w * 1.08);
       c.restore();
       if (age > 85 && age < (first ? 365 : 225)) {
         c.save();

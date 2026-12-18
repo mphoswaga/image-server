@@ -54,13 +54,10 @@ const Origins = (() => {
   ];
   function character(c,i,t,art,x,y,s,voice,tilt=0) {
     const tile=art['portrait'+i] || art['fleet'+i];if(!tile||s<=.001)return;
+    const speak=t>16.5 ? BossFace.speech(voice) : 0;
+    const breath=.022*sin(t*(i===2?4.5:3)+i)+.018*speak;
     place(c,x,y,s,tilt);
-    if(art["rig"+i] && typeof BossArt !== "undefined"){
-      c.translate(-300,-230);
-      BossArt.draw(c,art["rig"+i],0,t*1000,100,null,.6*sin(t*1.8),
-        t>16.5&&voice?BossFace.speech(voice):0,true);
-      c.restore();return;
-    }
+    c.scale(1-breath*.55,1+breath);
     const sprite=()=>c.drawImage(tile,-300,-230,600,460);
     if(i===0||i===1){
       for(const side of [-1,1]){
@@ -80,7 +77,7 @@ const Origins = (() => {
       c.clip(new Path2D(centre+crests[i]));c.drawImage(tile,0,0,600,460);c.restore();
     }else sprite();
     c.translate(-300,-230);
-    BossFace.draw(c,i+1,t*1000,100,null,.72*sin(t*1.8),t>16.5?BossFace.speech(voice):0);
+    BossFace.draw(c,i+1,t*1000,100,null,.72*sin(t*1.8),speak,ramp(t,15,16)*ramp(t,16.6,16),ramp(t,16.1,16.45)*ramp(t,17,16.55));
     if(i===4){
       const h=43*ramp(t,9.6,11.1)*(1-.94*ramp(Math.abs(t-18),.21,0));
       oval(c,300,134,51,'#250d36',43);
@@ -100,6 +97,35 @@ const Origins = (() => {
     oval(c,0,0,19,'#48205d',14);oval(c,2,0,10,'#ffb347',13);
     oval(c,14,-4,5,'#fffed0');c.restore();
   }
+  // Two reusable paintings replace 48 buildings and 480 individual windows
+  // per frame. Parallax and the order of the blackout still run on film time.
+  const towers=[];
+  function tower(c,on) {
+    if(typeof document.createElement!=="function")return paintTower(c,on);
+    let tile=towers[+on];
+    if(!tile){
+      tile=document.createElement("canvas");
+      tile.width=192;tile.height=720;
+      const brush=tile.getContext("2d");
+      if(!brush)return paintTower(c,on);
+      brush.scale(1.5,1.5);brush.translate(64,100);
+      paintTower(brush,on);
+      towers[+on]=tile;
+    }
+    c.drawImage(tile,-64,-100,128,480);
+  }
+  function paintTower(c,on) {
+    fill(c,'M-54 372V25Q-53 -18 0 -66Q53 -18 54 25V372Z',
+      shade(c,-64,220,on?'#ffac59':'#76468e','#5f2977','#1a153e'),'#3b1c5c',5);
+    fill(c,'M-60 29Q0 -21 60 29L54 44Q0 4 -54 44Z',on?'#ffe699':'#9966ad');
+    for(let row=0;row<4;row++)for(let col=-1;col<=1;col++){
+      if(row%2&&col===1)continue;
+      const a=col*30+row%2*15,b=60+row*26;
+      place(c,a,b);
+      fill(c,'M-12 -7L0 -14L12 -7V7L0 14L-12 7Z',on?'#fff6a7':'#251946');c.restore();
+    }
+    if(on)flare(c,0,-59,36,'#ffda55');
+  }
   function hive(c,t,art,voice) {
     const night=ramp(t,4.8,8.6),rise=ramp(t,10,16);
     sky(c,t);
@@ -118,19 +144,11 @@ const Origins = (() => {
     for(let layer=0;layer<3;layer++){
       for(let j=0;j<16;j++){
         const X=(j*109+1700-(layer+1)*t*6)%1744-150;
+        if(X < -85 || X > 1285)continue;
         const Y=275+layer*94+54*cos(j*21.2+layer);
         const on=t<5+(1170-X)*.002+layer*.67;
         place(c,X,Y,.65+layer*.25);
-        fill(c,'M-54 372V25Q-53 -18 0 -66Q53 -18 54 25V372Z',
-          shade(c,-64,220,on?'#ffac59':'#76468e','#5f2977','#1a153e'),'#3b1c5c',5);
-        fill(c,'M-60 29Q0 -21 60 29L54 44Q0 4 -54 44Z',on?'#ffe699':'#9966ad');
-        for(let row=0;row<4;row++)for(let col=-1;col<=1;col++){
-          if(row%2&&col===1)continue;
-          const a=col*30+row%2*15,b=60+row*26;
-          place(c,a,b);
-          fill(c,'M-12 -7L0 -14L12 -7V7L0 14L-12 7Z',on?'#fff6a7':'#251946');c.restore();
-        }
-        if(on)flare(c,0,-59,36,'#ffda55');
+        tower(c,on);
         c.restore();
       }
     }

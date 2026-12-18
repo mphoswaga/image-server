@@ -111,3 +111,24 @@ test('all five films can seek, pause, and replay without simulation or asset loa
   }
   assert.notDeepEqual(render(5,1),render(5,4));
 });
+
+test("films pace at 30 fps on 60 Hz, skip missed frames and reduce resolution under load",()=>{
+  let tick;
+  const c={setTransform(){}, fillRect(){}, save(){}, restore(){}, translate(){}};
+  const canvas={getContext:()=>c};
+  const art=vm.runInNewContext(fs.readFileSync(require.resolve('../public/tomato/cinema'),'utf8')+'\nLantern',{
+    arena:{},innerWidth:1280,innerHeight:720,document:{getElementById:()=>canvas},
+    performance:{now:()=>0},cancelAnimationFrame(){},requestAnimationFrame(fn){tick=fn;}
+  });
+  const times=[];
+  art.film('test',0,(_,time)=>times.push(time));
+  for(let i=1;i<60;i++)tick(i*1000/60);
+  assert.equal(times.length,30);
+  tick(3000);
+  assert.equal(times.length,31);
+  assert.equal(times.at(-1),3);
+  const width=canvas.width;
+  for(let i=1;i<=6;i++)tick(3000+i*100);
+  assert.ok(canvas.width<width);
+  assert.equal(times.at(-1),3.6);
+});
