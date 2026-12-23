@@ -509,6 +509,8 @@ test("permanent class links expose only published editions and revoke independen
       reportId: first,
       ...input,
     }));
+  // Both editions need explicit dates, otherwise the first sorts by today's publication date.
+  change("schedule", { sendDate: "2026-10-30" });
   change("prepare-parent-demo");
   change("class-link");
   const link = w.classLinks[0];

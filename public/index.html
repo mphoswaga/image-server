@@ -2671,8 +2671,10 @@
     }
 </style>
   <link rel="stylesheet" href="/byte-feedback.css" />
-<link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=3"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
+<link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=4"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
   <link rel="stylesheet" href="/teacher-workspace.css?v=7">
+  <link rel="stylesheet" href="/lesson-desk.css?v=1">
+  <script defer src="/lesson-desk.js?v=1"></script>
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -2832,6 +2834,7 @@
         <div class="ls-wm"><span class="ls-les">Lesson</span><span class="ls-sc">Scope</span></div>
       </div>
     </span>
+    <button type="button" id="findTask" aria-haspopup="dialog"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><span data-ui-i18n>Find a task</span> <kbd>Ctrl K</kbd></button>
     <span class="nav-user">
       <div class="app-sw" id="appSw">
         <button class="app-sw-btn" id="appSwBtn" title="Teacher suite" aria-haspopup="true" aria-expanded="false">
@@ -2859,29 +2862,35 @@
   </nav>
 
   <nav class="app-menu" id="mainNavMenu" aria-label="Main navigation" tabindex="0" style="display:none">
+    <button type="button" id="deskMenu" aria-haspopup="dialog"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg><span data-ui-i18n>Menu</span></button>
     <div class="app-menu-title">
       <svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>
       <span>Menu</span>
     </div>
     <div class="nav-group-label" data-ui-i18n>Teaching</div>
-    <button id="homeBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg><span class="app-menu-label">Today</span></button>
-    <button id="lessonsBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span class="app-menu-label">My lessons</span></button>
+    <button id="homeBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg><span class="app-menu-label" data-ui-i18n>Home</span></button>
+    <button id="lessonsBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span class="app-menu-label" data-ui-i18n>My lessons</span></button>
     <button id="gamesBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span class="app-menu-label" data-ui-i18n>My games</span></button>
-    <a id="practiceBtn" class="nav-link" href="/practice" style="display:none;text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span class="app-menu-label">Practice</span></a>
-    <button id="assignmentsBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg><span class="app-menu-label">Test or project</span></button>
-    <button id="marksBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-results"/></svg><span class="app-menu-label">Marks</span></button>
+    <a id="practiceBtn" class="nav-link" href="/practice" style="display:none;text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span class="app-menu-label" data-ui-i18n>Practice</span></a>
+    <button id="assignmentsBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg><span class="app-menu-label" data-ui-i18n>Tests &amp; projects</span></button>
+    <button id="marksBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-results"/></svg><span class="app-menu-label" data-ui-i18n>Marks</span></button>
     <div class="nav-group-label" data-ui-i18n>Classes & families</div>
-    <button id="rostersBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="app-menu-label" data-ui-i18n>Rosters</span></button>
-    <a id="reportingLink" class="nav-link" target="_blank" rel="noopener" href="https://teacher.educscope.com/" title="Open TeacherScope in a new tab"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg><span class="app-menu-label">Reporting ↗</span></a>
+    <button id="rostersBtn" class="nav-link" type="button"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="app-menu-label" data-ui-i18n>Classes &amp; students</span></button>
+    <a id="reportingLink" class="nav-link" target="_blank" rel="noopener" href="https://teacher.educscope.com/" title="Open TeacherScope in a new tab"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg><span class="app-menu-label" data-ui-i18n>TeacherScope ↗</span></a>
     <a class="nav-link" href="/newsletters.html"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span class="app-menu-label" data-ui-i18n>Newsletters</span></a>
     <div class="nav-group-label" data-ui-i18n>Tools & support</div>
     <button id="creditsBtn" class="nav-link" type="button" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-meter"/></svg><span id="creditsNavLabel" class="app-menu-label">Usage</span><span id="creditsNavBadge" class="credits-badge" style="display:none"></span></button>
     <button id="adminBtn" class="nav-link" type="button" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span class="app-menu-label">Admin</span></button>
-    <button id="assistantBtn" class="nav-link" type="button" title="LessonScope Assistant" aria-controls="assistantPanel" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="app-menu-label">Assistant</span></button>
-    <button id="guideBtnNav" class="nav-link" type="button" style="color:var(--accent);font-weight:800" title="Complete LessonScope guide"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg><span class="app-menu-label">Guide</span></button>
+    <button id="assistantBtn" class="nav-link" type="button" title="LessonScope Assistant" aria-controls="assistantPanel" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="app-menu-label" data-ui-i18n>Assistant</span></button>
+    <button id="guideBtnNav" class="nav-link" type="button" style="color:var(--accent);font-weight:800" title="Complete LessonScope guide"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg><span class="app-menu-label" data-ui-i18n>Guide</span></button>
       <div id="appVersion" class="app-version" title="The LessonScope code version currently serving this page">Version <code>checking...</code></div>
   </nav>
 
+  <dialog id="taskDialog" aria-labelledby="taskHeading">
+    <header><strong id="taskHeading" data-ui-i18n>Find a task</strong><button type="button" aria-label="Close" id="taskClose">×</button></header>
+    <input type="search" id="taskQuery" autocomplete="off" aria-label="Search teaching tools" placeholder="Try slides, games or marks" data-ui-placeholder>
+    <div id="taskResults"></div>
+  </dialog>
   <aside id="assistantPanel" class="assistant-panel" aria-hidden="true" aria-labelledby="assistantTitle">
     <div class="assistant-head">
       <span class="assistant-mark"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></span>
@@ -2961,32 +2970,40 @@
 
     <!-- Entry mode: start fresh, or bring your own plan / slides -->
     <div class="mode-select" id="modeSelect" aria-label="Choose your starting point">
-      <div class="today-banner">
+      <section class="today-banner" aria-labelledby="recentLesson">
         <div id="todayDate"></div>
         <h2 id="recentLesson">Your teaching desk</h2>
-        <p id="recentDetail">Open your lesson library or start a new lesson below.</p>
-        <button type="button" class="btn primary" id="todayLibrary">Open library</button>
-      </div>
-      <nav class="lesson-desk-actions" aria-label="Your teaching desk">
-        <button type="button" id="deskContinue"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg>Continue planning</button>
-        <button type="button" id="deskClass"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Open a class</button>
-        <button type="button" id="deskMark"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Mark submitted work<span id="todayCount"></span></button>
-      </nav>
+        <p id="recentDetail"></p>
+        <div class="desk-inline">
+          <button type="button" class="btn" id="deskContinue" hidden><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg><span data-ui-i18n>Resume lesson</span></button>
+          <button type="button" class="btn" id="todayLibrary" data-ui-i18n>My lessons</button>
+          <button type="button" class="btn" id="deskGuide"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg><span data-ui-i18n>Take a tour</span></button>
+        </div>
+      </section>
+      <h2 class="desk-section" data-ui-i18n>Start a new lesson</h2>
       <button type="button" class="mode-card active" data-mode="plan">
         <svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg>
-        <span class="mc-title">Start with objectives</span>
-        <span class="mc-sub">Type your objectives, or upload your pacing guide and just tick the ones you're teaching — we fill in the rest and build the plan, slides, worksheets &amp; games.</span>
+        <span class="mc-title" data-ui-i18n>Plan from objectives</span>
+        <span class="mc-sub" data-ui-i18n>Enter your topic and objectives or choose a pacing guide.</span>
       </button>
       <button type="button" class="mode-card" data-mode="havePlan">
         <svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>
-        <span class="mc-title">I already have a lesson plan</span>
-        <span class="mc-sub">Upload your plan (Word, PDF or text) and we build matching slides from it — no retyping. Worksheets &amp; games follow.</span>
+        <span class="mc-title" data-ui-i18n>Import a lesson plan</span>
+        <span class="mc-sub" data-ui-i18n>Turn a Word file, PDF or text plan into slides and activities.</span>
       </button>
       <button type="button" class="mode-card" data-mode="haveSlides">
         <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
-        <span class="mc-title">I already have slides</span>
-        <span class="mc-sub">Upload your PowerPoint to show it here, then make worksheets, quizzes &amp; games from it — or write a lesson plan too.</span>
+        <span class="mc-title" data-ui-i18n>Use a PowerPoint</span>
+        <span class="mc-sub" data-ui-i18n>Build a plan, worksheets or games from your slides.</span>
       </button>
+      <h2 class="desk-section" data-ui-i18n>Teach and assess</h2>
+      <nav class="lesson-desk-actions" aria-label="Your teaching desk">
+        <button type="button" id="deskClass"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span data-ui-i18n>Classes &amp; students</span></button>
+        <button type="button" id="deskGames"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span data-ui-i18n>Play a game</span></button>
+        <button type="button" id="deskAssess"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg><span data-ui-i18n>Tests &amp; projects</span></button>
+        <button type="button" id="deskMark"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg><span data-ui-i18n>To mark</span><span id="todayCount"></span></button>
+        <button type="button" id="deskResults"><svg class="ic" aria-hidden="true"><use href="#i-results"/></svg><span data-ui-i18n>Marks</span></button>
+      </nav>
     </div>
 
     <!-- IMPORT A: teacher already has a lesson plan → slides -->
@@ -3602,7 +3619,7 @@
 
     <!-- MY GAMES -->
     <section id="gamesPanel" class="card wide" style="display:none">
-      <div class="library-heading"><div><p class="library-eyebrow">CLASSROOM PLAY</p><h2><span data-ui-i18n>My games</span> <span id="gamesSavedCount">0 question sets</span></h2><p>Choose your content, pick a game, and set up your class.</p></div><div class="game-library-heading-actions"><button type="button" class="btn ghost" onclick="GamesHub.open()" data-ui-i18n>Browse games</button><button id="createGameContentBtn" type="button" class="btn accent" data-ui-i18n>Create lesson content</button></div></div>
+      <div class="library-heading"><div><p class="library-eyebrow">CLASSROOM PLAY</p><h2><span data-ui-i18n>My games</span> <span id="gamesSavedCount">0 question sets</span></h2><p>Choose your content, pick a game, and set up your class.</p></div><div class="game-library-heading-actions"><button type="button" class="btn ghost" onclick="GamesHub.open()" data-ui-i18n>Browse games</button><button id="createGameContentBtn" type="button" class="btn accent" data-ui-i18n>Create a question set</button></div></div>
       <button id="gamesBackTop" type="button" hidden>Back</button>
       <details id="fromPptxDetails" class="panel-add" style="margin-bottom:20px">
         <summary data-ui-i18n>Create lesson content</summary>
@@ -3652,7 +3669,7 @@
 
     <!-- MY ASSIGNMENTS -->
     <section id="assignmentsPanel" class="card wide" style="display:none">
-      <div class="assessment-library-heading"><div><p class="assessment-eyebrow">ASSESSMENT WORKSPACE</p><h2>Tests &amp; projects <span id="assessmentSavedCount">0 saved</span></h2><p>Run assessments, mark work, and track school capture.</p></div><div><button id="newAssessmentBtn" type="button" class="btn accent">Create test or project</button><details class="assessment-create-menu"><summary aria-label="More creation options">⋯</summary><button id="topicMcqOpen" type="button">Generate multiple-choice questions</button></details></div></div>
+      <div class="assessment-library-heading"><div><p class="assessment-eyebrow">ASSESSMENT WORKSPACE</p><h2>Tests &amp; projects <span id="assessmentSavedCount">0 saved</span></h2><p>Choose a test to mark submissions. Use the tabs to find marked work and results recorded at school.</p></div><div><button id="newAssessmentBtn" type="button" class="btn accent">Create test or project</button><details class="assessment-create-menu"><summary aria-label="More creation options">⋯</summary><button id="topicMcqOpen" type="button">Generate multiple-choice questions</button></details></div></div>
       <p class="assessment-presets"><a class="btn ghost" href="/activity-templates">Practical activity templates</a><button type="button" class="btn ghost" id="assessmentAcrossClasses">Mark across classes</button></p>
       <button id="assignmentsBackTop" type="button" hidden>Back</button>
       <section id="topicMcqPanel" class="assessment-builder" hidden>
@@ -3732,6 +3749,7 @@
           <button type="button" data-assignment-status="captured">Captured on school system <span></span></button>
         </div>
         <div class="assessment-library-filters"><label class="assessment-search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="assignmentSearch" type="search" aria-label="Find a test" placeholder="Find a test, project or topic"></label><select id="assignmentClassFilter" aria-label="Class"><option value="">All classes</option></select><select id="assignmentTypeFilter" aria-label="Assessment type"><option value="">All types</option></select><select id="assignmentSort" aria-label="Sort assessments"><option value="recent">Recently created</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></div>
+        <button type="button" id="clearAssessmentFilters" hidden data-ui-i18n>Clear filters</button>
       </div>
       <div id="assignmentsList" class="assessment-library-list"></div>
       <footer class="assessment-library-footer"><span id="assignmentFilterStatus" role="status"></span><div id="assignmentPagination"></div></footer>
@@ -3746,7 +3764,7 @@
         <div class="phd-icon" style="background:var(--accent-soft);color:var(--accent)"><svg class="ic" aria-hidden="true"><use href="#i-results"/></svg></div>
         <div>
           <h2>Marks</h2>
-          <p class="page-sub">Review class results, check progress, and export marks for your school.</p>
+          <p class="page-sub">Choose a class, then select a score to review the work behind it.</p>
         </div>
       </div>
       <div id="marksClassBar" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px"></div>
@@ -3834,12 +3852,19 @@
         <button class="back-btn" id="rostersBackTop"><svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg> Back</button>
         <div class="phd-icon" style="background:var(--primary-soft);color:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></div>
         <div>
-          <h2 data-ui-i18n>Class rosters</h2>
+          <h2 data-ui-i18n>Classes &amp; students</h2>
           <p class="page-sub" data-ui-i18n>Upload your class list — Excel or CSV — so students verify themselves with a Student ID. No email, no passwords.</p>
         </div>
       </div>
+      <div class="class-tools">
+        <label><span data-ui-i18n>Find a class</span><input id="classQuery" type="search" placeholder="Class name or grade" autocomplete="off" data-ui-placeholder></label>
+        <button id="addClass" class="btn accent" type="button" data-ui-i18n>Add a class</button>
+        <button id="findStudent" class="btn ghost" type="button" data-ui-i18n>Find a student</button>
+      </div>
+      <div class="class-tools-status"><span role="status" id="classCount"></span><button type="button" id="clearClass" hidden data-ui-i18n>Clear search</button></div>
+      <div id="rosterList" style="margin-bottom:20px"></div>
       <section class="panel-add" style="padding:18px;margin-bottom:20px" aria-label="Student profiles">
-        <details id="studentProfileDirectory" open><summary style="cursor:pointer;font-weight:700;padding:10px 0">View as student</summary><label for="studentProfileSearch">Search for a student to preview their screen</label>
+        <details id="studentProfileDirectory"><summary style="cursor:pointer;font-weight:700;padding:10px 0">Student profiles and screen preview</summary><label for="studentProfileSearch">Search by name, ID or class to review progress or preview a student’s screen</label>
         <input id="studentProfileSearch" type="search" placeholder="Search by name or student ID" autocomplete="off">
         <div id="studentProfileMatches" aria-live="polite" style="max-height:420px;overflow:auto"></div></details>
       </section>
@@ -3856,7 +3881,7 @@
         <div id="rosterShareClasses" class="class-picker" style="margin:12px 0"></div>
         <button id="rosterShareSend" class="btn ghost" type="button" data-ui-i18n>Invite to copy rosters</button>
         <p id="rosterShareStatus" role="status"></p><div id="rosterShareInvites"></div>
-      </details><div id="rosterList" style="margin-bottom:20px"></div>
+      </details>
 
       <details id="rosterAdd" class="panel-add" style="margin-bottom:12px">
         <summary data-ui-i18n>Add a new roster</summary>
@@ -3993,6 +4018,7 @@
         <div class="wizard-dots" id="wizardDots"></div>
         <button class="wizard-close" id="wizardCloseBtn" aria-label="Close guide"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
+      <label id="guideTopicLabel" for="guideTopic"><span data-ui-i18n>Jump to a topic</span><select id="guideTopic"></select></label>
       <div class="wizard-body" id="wizardBodyEl"></div>
       <div class="wizard-footer">
         <button class="wz-skip" id="wizardSkipBtn">Close for now</button>
@@ -4619,7 +4645,7 @@
     let deckImported=false;   // these slides came from the teacher, not from us
     let currentStage='composer';
     const COMPOSER_PAGE_COPY={
-      1:{title:'Choose the lesson source',subtitle:'Tell LessonScope what you are teaching, or select it from an existing pacing guide.',slug:'source'},
+      1:{title:'Choose a topic',subtitle:'Select a lesson type, then enter a topic or choose one from your pacing guide.',slug:'source'},
       2:{title:'Confirm the learning content',subtitle:'Choose the objectives and add any textbook pages, notes, or other supporting material.',slug:'content'},
       3:{title:'Set up the lesson',subtitle:'Choose the grade, teaching structure, lesson length, and slide style before generating.',slug:'setup'},
     };
@@ -4632,6 +4658,7 @@
       document.querySelectorAll('.lesson-flow-page').forEach(page=>page.classList.toggle('active',+page.dataset.flowPage===composerPage));
       document.querySelectorAll('.lesson-flow-step').forEach(step=>{
         const n=+step.dataset.flowStep;
+        if(n===composerPage)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');
         step.classList.toggle('active',n===composerPage);
         step.classList.toggle('done',n<composerPage || (n<composerMaxPage && n!==composerPage));
         step.disabled=n>composerMaxPage;
@@ -5792,7 +5819,7 @@
 
     $('backBtn').addEventListener('click',()=>{ setComposerPage(3,{push:false}); show('composer'); setStep(1); statusEl.innerHTML=''; });
     // Leaving the slides route means the next plan is ours to build slides from.
-    $('modeSelect')?.addEventListener('click',()=>{ deckImported=false; });
+    $('modeSelect')?.addEventListener('click',event=>{ if(event.target.closest('.mode-card')) deckImported=false; });
     async function regenerateSavedPlan(){
       const button=$('regenPlanBtn');
       if(button.disabled||!ctx)return;
@@ -7462,6 +7489,7 @@
     });
 
     // ---- auth ----
+    let deskVersion=0;
     const authScreen=$('authScreen'), nav=$('nav'), appEl=$('app'), mainNavMenu=$('mainNavMenu');
     let educscopeLoginUrl='';
     let mode='login';
@@ -8023,12 +8051,13 @@
       setActiveNav('homeBtn');
       // Show the contextual guide button (nav "Guide" link is always available)
 
-      // Auto-open wizard on first visit
-      if(!localStorage.getItem('lc_wizard_done')) setTimeout(openWizard, 600);
+      // The tour is available on demand, without interrupting a teacher's first action.
       loadVisibleAppVersion();
       loadLibrary(); loadTemplates(); loadWeekPlanner(); loadFrameworks(); loadRosters(true); loadPlanningSources(); loadAppConfig(); loadPracticeStatus(); loadPresets(); loadTeachingModels(); refreshCredits();
     }
     function showAuth(){
+      ++deskVersion;
+      $('taskDialog').close?.();
       // flex, not block — #authScreen centres the card with align-items/
       // justify-content, and an inline display:block silently kills both.
       authScreen.style.display='flex'; nav.style.display='none'; if(mainNavMenu) mainNavMenu.style.display='none'; appEl.style.display='none';
@@ -8154,7 +8183,10 @@
       }catch(err){ setRollbackStatus(`Rollback failed: ${err.message}`,'err'); }
       finally{ button.innerHTML=original; button.disabled=!(releaseManagerState&&releaseManagerState.configured&&target.options.length); }
     });
-    function setActiveNav(id){ if(id==='homeBtn' && $('modeSelect').style.display!=='none') void refreshTeachingDesk(); document.querySelectorAll('.nav-link').forEach(el=>el.classList.toggle('nav-active',el.id===id)); }
+    function setActiveNav(id){ if(id==='homeBtn' && $('modeSelect').style.display!=='none') void refreshTeachingDesk(); document.querySelectorAll('.nav-link').forEach(el=>{
+        el.classList.toggle('nav-active',el.id===id);
+        if(el.id===id) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current');
+      }); }
     async function goHome(){ await saveWorkspaceNow(); clearWorkspaceState(); hideAllPanels(); stepsEl.style.display='flex'; setStartMode('plan'); setActiveNav('homeBtn'); history.pushState({lessonFlowPage:0},'','#plan'); window.scrollTo({top:0,behavior:'smooth'}); }
     function closeMainNavMenu(){ $('nav')?.classList.remove('menu-open'); $('navMenuBtn')?.setAttribute('aria-expanded','false'); }
     function toggleMainNavMenu(e){
@@ -8172,13 +8204,21 @@
       hideAllPanels(); stepsEl.style.display='flex'; show('plan'); setActiveNav('homeBtn');
     };
     $('todayLibrary').onclick=openLessons;
-    let deskVersion=0;
+    $('deskGuide').onclick=()=>$('guideBtnNav').click();
+    $('deskGames').onclick=()=>$('gamesBtn').click();
+    $('deskAssess').onclick=()=>$('assignmentsBtn').click();
+    $('deskResults').onclick=()=>$('marksBtn').click();
+
     async function refreshTeachingDesk(){
       const request=++deskVersion;
-      $('todayDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+      $('todayDate').textContent=new Date().toLocaleDateString(window.LessonScopeI18n?.language==='vi'?'vi-VN':'en-GB',{weekday:'long',month:'long',day:'numeric'});
       $('todayCount').textContent='';
-      $('recentLesson').textContent='Your teaching desk';
-      $('recentDetail').textContent='Open your lesson library or start a new lesson below.';
+      $('deskContinue').onclick=null;
+      $('deskContinue').hidden=true;
+      $('deskContinue').disabled=false;
+      const translate=key=>window.LessonScopeI18n?.t(key)||key;
+      $('recentLesson').textContent=translate('Your teaching desk');
+      $('recentDetail').textContent=translate('Choose a starting point below or take a quick tour.');
       async function load(path,render){
         try {
           const response=await fetch(path);
@@ -8191,33 +8231,30 @@
         load('/api/lesson-workspaces',({lessons=[]})=>{
           const last=latestLesson(lessons);
           if(!last)return;
+          $('deskContinue').hidden=false;
+          $('deskContinue').onclick=async()=>{
+            if(request!==deskVersion)return;
+            $('deskContinue').disabled=true;
+            try{ await resumeLessonWorkspace(last.id,()=>request===deskVersion && $('modeSelect').offsetWidth>0); }
+            finally{ $('deskContinue').disabled=false; }
+          };
           $('recentLesson').textContent=last.topic||last.title||'Untitled lesson';
-          $('recentDetail').textContent=['Last edited',last.subject,last.grade,last.hasPlan?'Lesson plan':'',last.deckCount?'Slides':''].filter(Boolean).join(' · ');
+          $('recentDetail').textContent=[translate('Last edited'),last.subject,last.grade,last.hasPlan?translate('Lesson plan'):'',last.deckCount?translate('Slides'):''].filter(Boolean).join(' · ');
         }),
         load('/api/assignments',({assignments=[]})=>{
           const pending=assignments.filter(a=>!a.teacherMarked&&!a.schoolSystemCaptured).length;
-          if(pending)$('todayCount').textContent=' · '+pending+' pending';
+          $('todayCount').textContent=String(pending);
         })
       ]);
     }
     function latestLesson(lessons){
       return lessons.filter(lesson=>!lesson.archived).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt))[0];
     }
-    $('deskContinue').onclick=async()=>{
-      try {
-        const response=await fetch('/api/lesson-workspaces');
-        if(!response.ok) throw Error('Could not open saved lessons.');
-        const {lessons=[]}=await response.json();
-        const latest=latestLesson(lessons);
-        if(latest) await resumeLessonWorkspace(latest.id);
-        else setStartMode('plan',true);
-      } catch(error){toast(error.message);}
-    };
     $('deskClass').onclick=()=>$('rostersBtn').click();
     $('deskMark').onclick=()=>{
       assignmentStatusFilter='pending';
       $('assignmentClassFilter').value=$('assignmentTypeFilter').value=$('assignmentSearch').value='';
-      openAssignments(); resetAssignmentFilters();
+      assignmentLibraryPage=1; openAssignments();
     };
     $('lessonsBack').onclick=goHome;
     $('lessonsBackTop').onclick=goHome;
@@ -8687,7 +8724,7 @@
       return false;
     }
 
-    async function resumeLessonWorkspace(id){
+    async function resumeLessonWorkspace(id,stillHere=()=>true){
       const list=$('lessonsList');
       list?.querySelectorAll('button').forEach(button=>button.disabled=true);
       try{
@@ -8700,6 +8737,7 @@
         const r=await fetch(`/api/lesson-workspaces/${encodeURIComponent(id)}/resume`);
         const d=await r.json();
         if(!r.ok) throw new Error(d.error||'Could not reopen that lesson.');
+        if(!stillHere())return false;
         const saved=d.workspace;
         if(saved?.context?.slideImportKey && !d.decks?.length && !saved.plan){
           throw new Error('This lesson is saved without its slides. Upload the original PowerPoint again.');
@@ -8783,6 +8821,11 @@
       $('lessonsSavedCount').textContent=lessonWorkspaceList.length+' saved';
       if(!lessons.length){
         wrap.innerHTML=`<div class="empty-state"><p>${lessonWorkspaceList.length?'No lessons match these filters.':'No saved lessons yet.'}</p><p class="hint-action">${lessonWorkspaceList.length?'Try another search, grade or subject.':'Create a lesson and it will save here automatically.'}</p></div>`;
+        const next=document.createElement('button');next.className='btn ghost';next.type='button';
+        next.textContent=lessonWorkspaceList.length?'Clear filters':'New lesson';
+        next.onclick=()=>{if(!lessonWorkspaceList.length)return goHome();
+          $('lessonsSearch').value=$('lessonsGrade').value=$('lessonsSubject').value='';filterLessons();};
+        wrap.querySelector('.empty-state').append(next);
         $('lessonsPagination').replaceChildren();return;
       }
       const start=(lessonLibraryPage-1)*LESSON_LIBRARY_PAGE_SIZE;
@@ -8812,7 +8855,11 @@
         if(!r.ok) throw new Error(d.error||'Could not load saved lessons.');
         lessonWorkspaceList=d.lessons||[];
         refreshLessonFilters();renderLessonWorkspaces();
-      }catch(err){ $('lessonsList').innerHTML=`<p class="hint err">${esc(err.message)}</p>`; }
+      }catch(err){
+        $('lessonsList').innerHTML=`<p class="hint err" role="alert">${esc(err.message)}</p><button type="button" class="btn ghost">Try again</button>`;
+        $('lessonsList').querySelector('button').onclick=loadLessonWorkspaces;
+        $('lessonsPagination').replaceChildren();
+      }
     }
 
     async function openLessons(){
@@ -9094,13 +9141,20 @@
       $('marksBody').innerHTML='<span class="status"><span class="spinner"></span>Loading…</span>';
       $('marksClassBar').innerHTML='';
       try{
-        const d=await (await fetch('/api/gradebook')).json();
+        const response=await fetch('/api/gradebook');
+        if(!response.ok)throw Error('Could not load marks.');
+        const d=await response.json();
         gbClasses=d.classes||[];
-        if(!gbClasses.length){ $('marksBody').innerHTML='<div class="empty-state"><svg class="ic" aria-hidden="true" style="width:36px;height:36px;opacity:.3"><use href="#i-users"/></svg><p>No marks yet</p><p style="font-size:13px;color:var(--muted)">Tick “Marked by teacher” on a completed test or project, or create a game for a class. Games appear here automatically.</p></div>'; return; }
+        if(!gbClasses.length){ $('marksBody').innerHTML='<div class="empty-state"><svg class="ic" aria-hidden="true" style="width:36px;height:36px;opacity:.3"><use href="#i-users"/></svg><p>No marks yet</p><p style="font-size:13px;color:var(--muted)">Tick “Marked by teacher” on a completed test or project, or create a game for a class. Games appear here automatically.</p></div>';
+          const start=document.createElement('button');start.className='btn ghost';start.type='button';start.textContent='Open tests and projects';
+          start.onclick=()=>$('assignmentsBtn').click();$('marksBody').querySelector('.empty-state').append(start);return; }
         if(!gbSelected || !gbClasses.some(c=>c.rosterId===gbSelected)) gbSelected=gbClasses[0].rosterId;
         renderClassBar();
         loadGradebook(gbSelected);
-      }catch{ $('marksBody').innerHTML='<p class="hint">Could not load marks.</p>'; }
+      }catch{
+        $('marksBody').innerHTML='<p class="hint" role="alert">Could not load marks.</p><button type="button" class="btn ghost">Try again</button>';
+        $('marksBody').querySelector('button').onclick=loadGradebookClasses;
+      }
     }
     function renderClassBar(){
       const bar=$('marksClassBar');
@@ -9331,7 +9385,9 @@
     const marksGroupViews = new Map();
     function renderGradebook(g){
       $('marksBody').classList.remove('show-weights');
-      if(!g.assessments.length){ $('marksBody').innerHTML='<div class="empty-state"><p>No recorded assessments for this class yet</p><p style="font-size:13px;color:var(--muted)">Tick “Marked by teacher” on a completed test or project. Games appear here automatically.</p></div>'; return; }
+      if(!g.assessments.length){ $('marksBody').innerHTML='<div class="empty-state"><p>No recorded assessments for this class yet</p><p style="font-size:13px;color:var(--muted)">Tick “Marked by teacher” on a completed test or project. Games appear here automatically.</p></div>';
+          const start=document.createElement('button');start.className='btn ghost';start.type='button';start.textContent='Open tests and projects';
+          start.onclick=()=>$('assignmentsBtn').click();$('marksBody').querySelector('.empty-state').append(start);return; }
       const doneCount=g.rows.filter(r=>r.done>0).length;
       const summary=`<div class="gb-summary">
         <div class="gb-stat"><div class="v">${pctTxt(g.classAverage)}</div><div class="l">Weighted class average</div></div>
@@ -9948,16 +10004,21 @@
         if(!card.hidden&&$(detailId)?.style.display==='block'){if(!assignmentResultsPollers.has(detailId))startAssignmentResultsPolling(card.dataset.assignmentId,wrapId,detailId);}
         else stopAssignmentResultsPolling(detailId);
       }
+      $('clearAssessmentFilters').hidden=!(query||rosterId||type);
       $('assessmentSavedCount').textContent=cards.length+' saved';
       $('assignmentStatusTabs').querySelectorAll('button').forEach(button=>{
         const active=button.dataset.assignmentStatus===assignmentStatusFilter;button.setAttribute('aria-pressed',String(active));button.classList.toggle('active',active);button.querySelector('span').textContent=counts[button.dataset.assignmentStatus];
       });
       $('assignmentsList').querySelector('.assessment-column-head')?.toggleAttribute('hidden',!matches.length);
-      $('assignmentFilterStatus').textContent=matches.length?`Showing ${start+1}–${Math.min(start+7,matches.length)} of ${matches.length} assessments`:'No assessments match this tab and your filters.';
+      $('assignmentFilterStatus').textContent=!cards.length?'':matches.length?`Showing ${start+1}–${Math.min(start+7,matches.length)} of ${matches.length} assessments`:query||rosterId||type?'No matches in this tab. Try another tab or clear the filters.':assignmentStatusFilter==='pending'?'All caught up. No assessments are waiting to be marked.':'No assessments in this tab yet.';
       $('assignmentPagination').innerHTML=matches.length?`<button type="button" data-assessment-page="${assignmentLibraryPage-1}" ${assignmentLibraryPage===1?'disabled':''}>← Previous</button><span>Page ${assignmentLibraryPage} of ${pages}</span><button type="button" data-assessment-page="${assignmentLibraryPage+1}" ${assignmentLibraryPage===pages?'disabled':''}>Next →</button>`:'';
     }
     const resetAssignmentFilters=()=>{assignmentLibraryPage=1;filterAssignmentCards();};
     $('assignmentSearch').addEventListener('input',resetAssignmentFilters);
+    $('clearAssessmentFilters').onclick=()=>{
+      $('assignmentClassFilter').value=$('assignmentTypeFilter').value=$('assignmentSearch').value='';
+      resetAssignmentFilters();
+    };
     for(const id of ['assignmentClassFilter','assignmentTypeFilter','assignmentSort'])$(id).addEventListener('change',resetAssignmentFilters);
     $('assignmentStatusTabs').addEventListener('click',e=>{const button=e.target.closest('[data-assignment-status]');if(button){assignmentStatusFilter=button.dataset.assignmentStatus;resetAssignmentFilters();}});
     $('assignmentPagination').addEventListener('click',event=>{const button=event.target.closest('[data-assessment-page]');if(!button||button.disabled)return;assignmentLibraryPage=Number(button.dataset.assessmentPage);filterAssignmentCards();$('assignmentFilters').scrollIntoView({block:'start'});});
@@ -10565,6 +10626,11 @@ This removes the task and closes its link.`)) return;
       games=(games||[]).slice(start,start+7);
       if(!games.length){
         wrap.innerHTML=allGames.length?'<div class="empty-state"><p>No content matches these filters.</p><p class="hint">Try another topic, class or access state.</p></div>':'<div class="empty-state"><p>Your games will live here</p><p class="hint">Create lesson content to get started.</p></div>';
+        const next=document.createElement('button');next.className='btn ghost';next.type='button';
+        next.textContent=allGames.length?'Clear filters':'Create a question set';
+        next.onclick=()=>{if(!allGames.length)return $('createGameContentBtn').click();
+          $('gamesSearch').value='';$('gamesClassFilter').value=$('gamesStatusFilter').value='all';gameLibraryPage=1;applyFilters();};
+        wrap.querySelector('.empty-state')?.append(next);
         GamesHub.decorate(wrap,[],allGames,gameClassNames);
         return;
       }
@@ -10923,7 +10989,9 @@ This removes the task and closes its link.`)) return;
     async function loadRosters(populatePicker=true){
       const wrap=$('rosterList'); if(wrap) wrap.innerHTML='<span class="status">Loading…</span>';
       try{
-        const d=await (await fetch('/api/rosters')).json();
+        const response=await fetch('/api/rosters');
+        if(!response.ok)throw Error('Could not load classes.');
+        const d=await response.json();
         await loadRosterSharing(d.rosters||[]);
         if(populatePicker){
           const rosterOpts='<option value="">— No roster (free-form names) —</option>'+(d.rosters||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)} (${r.count} students)</option>`).join('');
@@ -10936,7 +11004,7 @@ This removes the task and closes its link.`)) return;
           if(assessmentPick){const cur=assessmentPick.value;assessmentPick.innerHTML=assessmentRosterOpts;if(cur)assessmentPick.value=cur;}
         }
         if(!wrap) return;
-        if(!d.rosters||!d.rosters.length){ wrap.innerHTML='<div class="empty-state"><svg class="ic" aria-hidden="true" style="width:36px;height:36px;opacity:.3"><use href="#i-doc"/></svg><p>No rosters yet</p><p style="font-size:13px;color:var(--muted)">Add your first class list below.</p></div>'; return; }
+        if(!d.rosters||!d.rosters.length){ wrap.innerHTML='<div class="empty-state"><svg class="ic" aria-hidden="true" style="width:36px;height:36px;opacity:.3"><use href="#i-doc"/></svg><p>No rosters yet</p><p style="font-size:13px;color:var(--muted)">Choose Add a class to upload your first list.</p></div>'; return; }
         wrap.innerHTML='';
         d.rosters.forEach(r=>{
           const item=document.createElement('div'); item.className='roster-row'; item.style.flexWrap='wrap';
@@ -11052,7 +11120,12 @@ This removes the task and closes its link.`)) return;
           actions.append(addBtn,pb,pinsBtn,db);
           item.append(icon,info,actions,pinsPanel); wrap.appendChild(item);
         });
-      }catch(e){ if(wrap) wrap.innerHTML='<p class="hint err">Could not load rosters.</p>'; }
+      }catch(e){
+        if(wrap){
+          wrap.innerHTML='<p class="hint err" role="alert">Could not load classes.</p><button type="button" class="btn ghost">Try again</button>';
+          wrap.querySelector('button').onclick=()=>loadRosters(populatePicker);
+        }
+      }
     }
 
     function openAddStudent(roster){
@@ -11480,8 +11553,9 @@ This removes the task and closes its link.`)) return;
       let insights=$('progressInsights');if(!insights){insights=document.createElement('div');insights.id='progressInsights';$('progressStats').after(insights);}insights.innerHTML=LearningReport.html(LearningReport.scores('Learner progress overview',view.map(s=>({name:s.name,value:s.avgPct,detail:s.gamesPlayed+' recorded activities'})),'Reflects the selected subject. This is an activity overview, not a term grade. Pending evidence is not scored.'));
 
       // Search + sort on filtered view
-      const q = ($('progressSearch').value || '').toLowerCase().trim();
-      let list = q ? view.filter(s => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)) : [...view];
+      const normalizeName=value=>String(value||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d').trim();
+      const q=normalizeName($('progressSearch').value);
+      let list=q?view.filter(s=>normalizeName(s.name).includes(q)||normalizeName(s.id).includes(q)):[...view];
       if      (currentSort === 'score')  list.sort((a, b) => (b.avgPct ?? -1) - (a.avgPct ?? -1));
       else if (currentSort === 'recent') list.sort((a, b) => (b.lastAt || '').localeCompare(a.lastAt || ''));
       else                               list.sort((a, b) => a.name.localeCompare(b.name));
@@ -11691,7 +11765,7 @@ This removes the task and closes its link.`)) return;
         steps:[
           {label:'Sign in',text:'Choose Log in or Sign up. Your password is entered only on EducScope.'},
           {label:'Switch apps',text:'Use the app-grid button in the top bar to move between EducScope, LessonScope, and TeacherScope.'},
-          {label:'Use the menu',text:'Plan starts new work. My lessons reopens saved planning, while Rosters, My assignments, My games, Marks, and Usage keep class work organised.'},
+          {label:'Use the menu',text:'Choose Home to start planning or My lessons to reopen a lesson. Use Find a task on desktop or Menu on mobile to search for a tool.'},
         ],
         tip:'If a session ends, sign in through EducScope again. Do not create a second LessonScope account.',
       },
@@ -11699,9 +11773,9 @@ This removes the task and closes its link.`)) return;
         section:'Start a lesson', title:'Choose the right starting point',
         subtitle:'The first screen offers three paths. Choose the one that matches what you already have.',
         steps:[
-          {label:'Start with objectives',text:'Create a new lesson from typed objectives or objectives selected from a pacing guide.'},
-          {label:'I already have a lesson plan',text:'Upload a Word, PDF, or text plan and create matching slides without retyping it.'},
-          {label:'I already have slides',text:'Upload a PowerPoint, then create a lesson plan, worksheet, quiz, exit ticket, or game from it.'},
+          {label:'Plan from objectives',text:'Create a new lesson from typed objectives or objectives selected from a pacing guide.'},
+          {label:'Import a lesson plan',text:'Upload a Word, PDF, or text plan and create matching slides without retyping it.'},
+          {label:'Use a PowerPoint',text:'Upload a PowerPoint, then create a lesson plan, worksheet, quiz, exit ticket, or game from it.'},
         ],
         tip:'You can return to this choice at any time with Choose a different starting point.',
       },
@@ -11819,7 +11893,7 @@ This removes the task and closes its link.`)) return;
         section:'Prepare the class', title:'Create and verify class rosters',
         subtitle:'Rosters connect student names and IDs to assignments, games, submissions, and marks.',
         steps:[
-          {label:'Upload or paste',text:'Import an Excel/CSV class list or paste CSV data manually.'},
+          {label:'Upload or paste',text:'Open Classes & students, choose Add a class, then upload Excel or CSV or paste a class list.'},
           {label:'Confirm the columns',text:'Choose the real student-ID and name columns, then inspect the complete preview before saving.'},
           {label:'Protect matching',text:'Use stable student codes where possible so results match correctly even when names or letter casing differ.'},
         ],
@@ -11889,15 +11963,28 @@ This removes the task and closes its link.`)) return;
     ];
     let wzStep=0;
 
+    let guideReturnFocus;
+    $('guideTopic').onchange=()=>{wzStep=Number($('guideTopic').value);renderWzStep();};
+    $('wizardOverlay').addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();closeWizard();return;}
+      if(e.key!=='Tab')return;
+      const first=$('wizardCloseBtn'),last=$('wizardNextBtn');
+      if(e.shiftKey&&e.target===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus();}
+    });
     function openWizard(){
+      guideReturnFocus=document.activeElement;
+      $('guideTopic').replaceChildren(...WZ_STEPS.map((step,i)=>new Option((i+1)+' · '+step.title,String(i))));
       const saved=Number(sessionStorage.getItem('lc_wizard_step'));
       wzStep=Number.isInteger(saved)&&saved>=0&&saved<WZ_STEPS.length?saved:0;
       renderWzStep();
       $('wizardOverlay').style.display='flex';
+      $('guideTopic').focus();
       document.body.style.overflow='hidden';
     }
     function closeWizard(complete=false){
       $('wizardOverlay').style.display='none';
+      guideReturnFocus?.focus({preventScroll:true});
       document.body.style.overflow='';
       localStorage.setItem('lc_wizard_done','1');
       if(complete) sessionStorage.removeItem('lc_wizard_step');
@@ -11913,6 +12000,8 @@ This removes the task and closes its link.`)) return;
       if(s.body) html+=`<p class="wz-body">${esc(s.body)}</p>`;
       if(s.tip) html+=`<div class="wz-tip">${ICON('i-alert')}<span>${esc(s.tip)}</span></div>`;
       $('wizardBodyEl').innerHTML=html;
+      $('wizardBodyEl').scrollTop=0;
+      $('guideTopic').value=String(wzStep);
       const isLast=wzStep===tot-1;
       $('wizardBackBtn').style.visibility=wzStep===0?'hidden':'visible';
       $('wizardNextBtn').textContent=isLast?'Finish guide':'Next →';
@@ -11978,6 +12067,6 @@ This removes the task and closes its link.`)) return;
     })();
   </script>
   <script src="/byte-feedback.js"></script>
-<link rel="stylesheet" href="/student-profiles.css?v=20261024-summary2"><script src="/student-profiles.js?v=20261111-clear-preview" defer></script>
+<link rel="stylesheet" href="/student-profiles.css?v=20261024-summary2"><script src="/student-profiles.js?v=desk1" defer></script>
 <script src="/admin-account-overview.js?v=1" defer></script></body>
 </html>
