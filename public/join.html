@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-scope="student" lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -20,7 +20,7 @@
     .code-input { font-size:26px; font-weight:800; letter-spacing:6px; text-align:center; text-transform:uppercase; font-family:ui-monospace,Menlo,Consolas,monospace; }
     .sid-input { font-family:ui-monospace,Menlo,Consolas,monospace; letter-spacing:1px; }
     .btn { display:block; width:100%; padding:14px; font-size:15px; font-weight:700; border:none; border-radius:12px; cursor:pointer; background:var(--primary); color:#fff; transition:.15s; }
-    .btn:hover { background:#1346888; }
+    .btn:hover { background:#0e493a; }
     .btn:disabled { opacity:.6; cursor:not-allowed; }
     .err { color:var(--err); font-size:13px; margin-top:10px; min-height:18px; }
     .divider { border:none; border-top:1px solid var(--border); margin:20px 0; }
@@ -33,17 +33,12 @@
     .name-grid-hint { margin:0 0 16px; }
   </style>
   <link rel="stylesheet" href="/byte-feedback.css" />
-<link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=1"></script><script defer src="/ui-language.js?v=1"></script></head>
+<link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=1"></script><script defer src="/ui-language.js?v=1"></script><link rel="stylesheet" href="/educscope.css?v=1">
+</head>
 <body data-byte-ui="student">
   <div class="logo">
-    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="40" height="40" rx="10" fill="#1a56a0"/>
-      <rect x="10" y="10" width="8" height="8" rx="2" fill="white"/>
-      <rect x="22" y="10" width="8" height="8" rx="2" fill="white" opacity=".7"/>
-      <rect x="10" y="22" width="8" height="8" rx="2" fill="white" opacity=".7"/>
-      <rect x="22" y="22" width="8" height="8" rx="2" fill="#e8833a"/>
-    </svg>
-    <span>Lesson<span class="cope">Cope</span></span>
+    <img src="/lessonscope-mark.svg" width="36" height="36" alt="">
+    <span>Lesson<span class="cope">Scope</span></span>
   </div>
 
   <div class="card">

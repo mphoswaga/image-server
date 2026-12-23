@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-scope="workspace" lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -2674,9 +2674,10 @@
 <link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=5"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
   <link rel="stylesheet" href="/teacher-workspace.css?v=7">
   <link rel="stylesheet" href="/lesson-desk.css?v=2">
-  <script defer src="/lesson-desk.js?v=1"></script>
+  <script defer src="/lesson-desk.js?v=2"></script>
 <link rel="stylesheet" href="/paper.css?v=1">
 <script src="/paper.js?v=1"></script>
+<link rel="stylesheet" href="/educscope.css?v=1">
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -9166,7 +9167,7 @@
     const pctTxt=p=>p==null?'—':Math.round(p*100)+'%';
 
     async function loadGradebookClasses(){
-      $('marksBody').innerHTML='<span class="status"><span class="spinner"></span>Loading…</span>';
+      $('marksBody').innerHTML='<span class="status" role="status"><span class="spinner" aria-hidden="true"></span>Loading…</span>';
       $('marksClassBar').innerHTML='';
       try{
         const response=await fetch('/api/gradebook');
@@ -9258,7 +9259,7 @@
       }
     }
     async function loadGradebook(rosterId){
-      $('marksBody').innerHTML='<span class="status"><span class="spinner"></span>Loading marks…</span>';
+      $('marksBody').innerHTML='<span class="status" role="status"><span class="spinner" aria-hidden="true"></span>Loading marks…</span>';
       try{
         const response=await fetch('/api/gradebook/'+encodeURIComponent(rosterId));
         if(!response.ok)throw Error('Could not load this class.');

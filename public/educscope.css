@@ -1,0 +1,507 @@
+/* EducScope workspace primitives. Kept identical in both standalone deployments.
+   Scope by entry point so print layouts and the classroom stage keep their own controls. */
+@media screen {
+  html[data-scope] {
+    --es-ink: #173d34;
+    --es-muted: #496159;
+    --es-rule: var(--edge, #d3dfd8);
+    --es-page: var(--sheet, #fff);
+    --es-tint: #e3f2e9;
+    --es-radius: 12px;
+    --es-control: 8px;
+    --es-space: clamp(16px, 2vw, 24px);
+    --es-title: 600 clamp(21px, 1.8vw, 26px) / 1.22 Fraunces, Georgia, serif;
+  }
+  html[data-scope]
+    :where(button, a, summary, input, textarea, select):focus-visible {
+    outline: 3px solid #11765d;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px white;
+  }
+  html[data-scope] :where(button, a, summary, input, textarea, select) {
+    scroll-margin-block: 84px 28px;
+  }
+  html[data-scope] :where(button[disabled], button[aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+  html[data-scope] :where(button[aria-busy="true"]) {
+    cursor: progress;
+  }
+  html[data-scope] :where(h1, h2, h3) {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  html[data-scope] :where(.hint, .sub, .muted, .mc-sub, .desk-task small) {
+    text-wrap: pretty;
+  }
+  html[data-scope] :where(.metric, .gb-summary, .stats, .desk-stats, td) {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-scope]
+      :where(button, .nav-link, .app-menu-button, .work-card, .mission-card) {
+      transition:
+        background-color 0.14s ease,
+        border-color 0.14s ease,
+        color 0.14s ease;
+    }
+    html[data-scope] :is(#deskDialog, #taskDialog)[open] {
+      animation: es-arrive 0.16s ease-out;
+    }
+    @keyframes es-arrive {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+    }
+  }
+  @media (max-width: 680px) {
+    html[data-scope]
+      :is(input[type="search"], input[type="text"], textarea, select):focus {
+      font-size: max(16px, 1em);
+    }
+  }
+  html[data-scope="workspace"] {
+    & :is(#deskDialog, #taskDialog) {
+      padding: 18px;
+      border-radius: 16px;
+      max-height: calc(100dvh - 32px);
+      width: min(560px, calc(100vw - 28px));
+      box-sizing: border-box;
+    }
+    & :is(#deskDialog, #taskDialog) :is(.desk-results, #taskResults) {
+      margin: 10px -4px 0;
+      padding: 4px;
+      max-height: min(48dvh, 460px);
+      overscroll-behavior: contain;
+    }
+    & :is(#deskDialog, #taskDialog) :is(.desk-result, .task-result) {
+      background: transparent;
+      border-radius: var(--es-control);
+      padding: 10px 12px;
+      gap: 12px;
+      font-size: 15px;
+    }
+    &
+      :is(#deskDialog, #taskDialog)
+      :is(.desk-result, .task-result):is(:hover, :focus-visible),
+    & :is(#deskDialog, #taskDialog):has(input:focus) button[data-best-match] {
+      background: var(--es-tint);
+      box-shadow: inset 3px 0 #17765a;
+    }
+    & :is(#deskDialog, #taskDialog) small {
+      margin-top: 2px;
+      line-height: 1.45;
+      color: var(--es-muted);
+    }
+    & :is(#deskDialog, #taskDialog) .paper-choice {
+      margin-top: 8px;
+    }
+    & :is(#workspaceHub, #modeSelect) :is(.desk-banner, .today-banner) {
+      border-radius: 16px;
+    }
+    & :is(#workspaceHub, #modeSelect) :is(.desk-inline button, .desk-action) {
+      border-radius: var(--es-control);
+    }
+    &
+      :is(#workspaceHub, #modeSelect)
+      :is(.desk-tour, #deskGuide):not(:hover, :focus-visible) {
+      background: none;
+      border-color: transparent;
+      box-shadow: none;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      text-decoration-color: #ffffff80;
+    }
+    & :is(#workspaceHub, #app) .empty-state {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--es-muted);
+      line-height: 1.55;
+    }
+    & :is(#workspaceHub, #app) .empty-state :is(strong, p:first-of-type) {
+      display: block;
+      color: var(--es-ink);
+      font:
+        600 19px/1.35 Georgia,
+        serif;
+      margin: 0 auto 6px;
+      max-width: 55ch;
+    }
+    & :is(#workspaceHub, #app) .empty-state > svg.ic {
+      opacity: 1 !important;
+      margin: 0 auto 10px;
+    }
+    & :is(#workspaceHub, #app) .empty-state button {
+      margin-top: 14px;
+    }
+    &
+      :is(#workspaceHub, #app)
+      :is(
+        .library-row,
+        .assessment-library-row,
+        .roster-row,
+        .tracker-home-units article
+      ):focus-within {
+      background-color: #ecf6f0;
+    }
+    &
+      :is(#workspaceHub, #app)
+      :is(
+        .library-filters,
+        .assessment-library-filters,
+        .dashboard-filter-bar,
+        .marks-search
+      ) {
+      gap: 12px;
+      box-shadow: none;
+      border-radius: var(--es-control);
+    }
+    &
+      :is(#appMenu, #mainNavMenu)
+      :is(.app-menu-button, .nav-link):focus-visible {
+      outline: 2px solid #e7b955;
+      outline-offset: -2px;
+    }
+    & :is(#appMenu, #mainNavMenu) :is(.rail-section, .nav-group-label) {
+      letter-spacing: 0.12em;
+      font-size: 11px;
+    }
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      & :is(#workspaceHub .desk-task, #modeSelect .mode-card) svg:first-child {
+        transition: transform 0.16s ease;
+      }
+      &
+        :is(#workspaceHub .desk-task, #modeSelect .mode-card):hover
+        svg:first-child {
+        transform: translateY(-2px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      &
+        :is(
+          .desk-task,
+          .mode-card,
+          .nav-link,
+          .app-menu-button,
+          .task-result,
+          .desk-result
+        ) {
+        transition: none;
+        transform: none;
+      }
+    }
+  }
+  html[data-scope]
+    :is(
+      .empty-state[data-loading],
+      #loading.card,
+      #app[aria-busy="true"]:empty
+    )::before {
+    content: "";
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    border: 3px solid #c5dfd3;
+    border-top-color: #17634e;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-scope]
+      :is(
+        .empty-state[data-loading],
+        #loading.card,
+        #app[aria-busy="true"]:empty
+      )::before {
+      animation: es-spin 0.8s linear infinite;
+    }
+    @keyframes es-spin {
+      to {
+        transform: rotate(1turn);
+      }
+    }
+  }
+}
+@media screen {
+  html[data-scope="workspace"] {
+    & #app #modeSelect {
+      column-gap: 0;
+      row-gap: 16px;
+    }
+    & #app #modeSelect > .desk-section {
+      font: var(--es-title);
+      margin: 10px 0 0;
+    }
+    & #app #modeSelect .mode-card {
+      border-radius: 0;
+      border: 0;
+      border-block: 1px solid var(--es-rule);
+      padding: 20px;
+      box-shadow: none;
+      transform: none;
+      background: transparent;
+      gap: 6px 12px;
+    }
+    & #app #modeSelect .mode-card + .mode-card {
+      border-inline-start: 1px solid var(--es-rule);
+    }
+    & #app #modeSelect .mode-card:is(:hover, :focus-visible) {
+      background: var(--es-page);
+    }
+    & #app #modeSelect .mode-card .mc-title {
+      font:
+        600 clamp(18px, 1.55vw, 21px) / 1.25 Fraunces,
+        Georgia,
+        serif;
+    }
+    & #app #modeSelect .mc-sub {
+      line-height: 1.45;
+      color: var(--es-muted);
+    }
+    & #app .lesson-desk-actions {
+      gap: 4px;
+      padding: 6px;
+      background: var(--es-page);
+      border: 1px solid var(--es-rule);
+      border-radius: var(--es-radius);
+    }
+    & #app .lesson-desk-actions button {
+      box-shadow: none;
+      border: 0;
+      border-radius: var(--es-control);
+      background: transparent;
+      padding: 10px;
+      min-height: 46px;
+    }
+    & #app .lesson-desk-actions button:is(:hover, :focus-visible) {
+      background: var(--es-tint);
+    }
+    &
+      #app
+      :is(
+        .library-list,
+        .game-library-list,
+        .assessment-library-list,
+        .gb-summary,
+        .gb-scroll,
+        .marks-overview,
+        .plan-section,
+        .panel-add
+      ) {
+      box-shadow: none;
+      border-radius: var(--es-radius);
+    }
+    & #app :is(.library-row, .assessment-library-row, .game-library-row) {
+      box-shadow: none;
+      border-radius: 0;
+    }
+    &
+      #app
+      :is(
+        .library-open,
+        .assessment-open,
+        .btn-progress,
+        .btn:not(.icon-only)
+      ) {
+      border-radius: var(--es-control);
+    }
+    & #app :is(.library-heading, .assessment-library-heading, .page-hd) p {
+      max-width: 65ch;
+      line-height: 1.5;
+    }
+    @media (max-width: 760px) {
+      & #app #modeSelect {
+        row-gap: 0;
+      }
+      & #app #modeSelect > .desk-section {
+        margin: 22px 0 12px;
+      }
+      & #app #modeSelect .mode-card {
+        padding: 16px 4px;
+      }
+      & #app #modeSelect .mode-card + .mode-card {
+        border-inline-start: 0;
+        border-top: 0;
+      }
+      & #app .lesson-desk-actions button {
+        justify-content: flex-start;
+      }
+    }
+  }
+  html[data-scope="student"] body {
+    --primary: #165b47;
+    --accent: #16704e;
+    --bg: #f6f3eb;
+    --border: #d6ddd3;
+    --ink: var(--es-ink);
+    --muted: var(--es-muted);
+    background: var(--bg);
+    line-height: 1.5;
+    & :is(.card, .work-card, .join-card, .practice-card) {
+      border: 1px solid var(--border);
+      border-radius: var(--es-radius);
+      box-shadow: none;
+    }
+    & :is(.card, .join-card, .practice-card):not(.live-state) {
+      background: #fffdf8;
+    }
+    & :is(.btn, .google-btn, .sid-input, .code-input) {
+      border-radius: var(--es-control);
+      min-height: 44px;
+    }
+    & :is(.greet, .activity-section h2, .card > h1, .card > h2) {
+      font-family: Georgia, serif;
+      letter-spacing: -0.02em;
+    }
+    & .activity-section {
+      border-top: 1px solid var(--border);
+    }
+    & .activity-section .work-card:not(.unverified) {
+      border-radius: 0;
+      margin-top: 0;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 16px 8px;
+      background: transparent;
+    }
+    & .activity-section .work-card:focus-within {
+      background: white;
+    }
+    & .empty {
+      padding: 20px;
+      color: var(--es-muted);
+      line-height: 1.6;
+    }
+  }
+  html[data-scope="academy"] #hub {
+    & .mission-card {
+      box-shadow: none;
+      border-radius: var(--es-radius);
+    }
+    & .grades {
+      gap: 8px;
+    }
+    & .grades button {
+      min-height: 44px;
+      border-radius: var(--es-control);
+    }
+    & .path-head h2 {
+      font: var(--es-title);
+    }
+  }
+  html[data-scope="newsletter"] {
+    & :is(.task-card, .report-preview-card, .choice) {
+      box-shadow: none;
+      border-radius: var(--es-radius);
+    }
+    & .task-description {
+      line-height: 1.5;
+      max-width: 62ch;
+    }
+    & .toolbar {
+      gap: 10px;
+    }
+    & .actions :is(button, .button) {
+      border-radius: var(--es-control);
+      min-height: 42px;
+    }
+  }
+  html[data-scope="family"] {
+    & :is(.language button, .text-button) {
+      min-height: 44px;
+    }
+    & .family-checklist {
+      border-radius: var(--es-radius);
+      box-shadow: none;
+    }
+    & .reading-heading {
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+  }
+  html[data-scope="practice"] {
+    & .practice-hero .intro {
+      max-width: 64ch;
+      line-height: 1.55;
+    }
+    & .practice-brand a {
+      padding-block: 10px;
+    }
+    & .desk-card {
+      box-shadow: none;
+      border-radius: var(--es-radius);
+    }
+    & .desk-heading {
+      gap: 12px;
+    }
+    & .controls button {
+      min-height: 42px;
+      border-radius: var(--es-control);
+    }
+  }
+}
+@media screen {
+  html[data-scope="student"] body {
+    & > .logo {
+      font:
+        700 24px/1.2 Georgia,
+        serif;
+      letter-spacing: -0.035em;
+    }
+    & .name-grid button.is-picked,
+    & .game-pill {
+      background: #def1e7;
+      color: var(--es-ink);
+    }
+    & .card .btn:not(.ghost):enabled:hover {
+      background: #0e493a;
+    }
+    & .card .code-input:focus {
+      font-size: 26px;
+    }
+  }
+  html[data-scope="participants"] {
+    & body {
+      background: #f6f3eb;
+      color: var(--es-ink);
+    }
+    & main {
+      margin: clamp(12px, 5vw, 52px) auto;
+      background: #fffdf8;
+      padding: var(--es-space);
+      border-color: var(--es-rule);
+      border-radius: var(--es-radius);
+    }
+    & h1 {
+      font:
+        600 clamp(26px, 3vw, 36px) / 1.2 Georgia,
+        serif;
+    }
+    & .row {
+      gap: 14px;
+      overflow-wrap: anywhere;
+    }
+    & .row button {
+      min-height: 44px;
+      flex-shrink: 0;
+    }
+  }
+  html[data-scope="family"] #entries {
+    & details {
+      border-radius: var(--es-radius);
+      box-shadow: none;
+      scroll-margin-top: 16px;
+    }
+    & summary {
+      min-height: 48px;
+    }
+    & .prose {
+      line-height: 1.7;
+      max-width: 68ch;
+    }
+  }
+}

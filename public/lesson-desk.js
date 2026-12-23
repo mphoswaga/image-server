@@ -61,12 +61,29 @@
     creditsBtn: ["Review your plan and usage.", "usage subscription credits"],
     adminBtn: ["Manage accounts and school tools.", "admin"],
   };
+  function orderMatches(list, query) {
+    list.scrollTop = 0;
+    if (!query) return;
+    const rows = [...list.querySelectorAll("button")];
+    const score = (row) => {
+      const title = row.dataset.searchTitle;
+      if (title === query) return 0;
+      if (title.startsWith(query)) return 1;
+      return title.includes(query) ? 2 : 3;
+    };
+    rows.sort((a, b) => score(a) - score(b));
+    if (rows.length) {
+      rows[0].dataset.bestMatch = "";
+      list.append(...rows);
+    }
+  }
   function row(control, title, help) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "task-result";
     const label = document.createElement("span"),
       detail = document.createElement("small");
+    button.dataset.searchTitle = fold(title);
     label.textContent = title;
     detail.textContent = help;
     label.append(detail);
@@ -129,7 +146,7 @@
       message.textContent = t("No tools found. Try a shorter search.");
       results.append(message);
     }
-    results.scrollTop = 0;
+    orderMatches(results, fold(input.value));
   }
   function open() {
     if (
