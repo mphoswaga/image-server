@@ -7281,6 +7281,16 @@ app.get('/api/v1/roster/:id/students', requireApiAccess, requireScope('rosters:r
   });
 });
 
+app.post('/api/v1/meeting-status', requireApiAccess, requireScope('results:read'), requireScope('rosters:read'), (req, res) => {
+  const {teacherId, rosterId, studentId} = req.body || {};
+  if (![teacherId, rosterId, studentId].every(x => typeof x === 'string' && /^[a-zA-Z0-9_.@-]{1,200}$/.test(x) && !x.includes('..')))
+    return res.sendStatus(400);
+  if (!req.apiIsAdmin && req.oauthTeacherId !== teacherId) return res.sendStatus(403);
+  const result = require('./meeting-status')({roster, assignments}, teacherId, rosterId, studentId);
+  if (!result) return res.sendStatus(404);
+  res.set('Cache-Control','no-store').json(result);
+});
+
 // Student progress for a roster — teacher-isolated.
 app.get('/api/v1/roster/:id/progress', requireApiAccess, requireScope('results:read'), (req, res) => {
   reconcileExternalRosterNames(req);
