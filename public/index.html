@@ -3471,6 +3471,7 @@
         <div class="result-actions">
           <button id="regenerateSlidesBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> Regenerate slides</button>
           <button id="downloadBtn" class="btn accent"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Download .pptx</button>
+          <button type="button" id="smartMathsBtn" class="btn ghost" style="display:none">Smart maths · Preview</button>
           <button id="driveExportBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> Save to Google Drive</button>
           <button id="slidesExportBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg> Save to Google Slides</button>
           <button id="restartBtn" class="btn ghost">Start over</button>
@@ -6151,7 +6152,23 @@
       }
       return response;
     }
+    let smartMathsPilot=false;
+    $('smartMathsBtn').onclick=async()=>{
+      const id=currentDeckId;
+      if(!smartMathsPilot||!id)return;
+      try{
+        await import('/smart-maths.js?v=1');
+        if(currentDeckId!==id)return;
+        await window.openMathsPreview({
+          id,title:$('deckTitle').textContent,
+          read:()=>currentDeckId===id?collectEdits(true):null,
+          approved:()=>acceptedSlideCount(id),
+          approve:o=>{if(!confirm(overflowQuestion(o)))return false; approveSlideCount(id,o.total);return true}
+        });
+      }catch{toast('Preview unavailable. You can still download the standard PowerPoint.')}
+    };
     function renderDeck(d,{preserveResources=false}={}){
+      $('smartMathsBtn').style.display=smartMathsPilot&&/^math(s|ematics)?$/i.test((d.context?.subject||ctx?.subject||'').trim())&&(d.lessonPurpose||'lesson')==='lesson'?'inline-flex':'none';
       lastDeckPreview=d;
       renderSlideOverflow(d);
       syncDeckDesign(d);
@@ -6252,14 +6269,14 @@
         }catch(err){ toast(err.message); b.disabled=false; b.innerHTML=REGEN_HTML; }
       }
     });
-    function collectEdits(){ return [...deckEl.querySelectorAll('.slide[data-index]')].map(card=>{
+    function collectEdits(includeClearedBullets=false){ return [...deckEl.querySelectorAll('.slide[data-index]')].map(card=>{
       const e={index:+card.dataset.index};
       const table=card.querySelector('.lesson-data-table');if(table)e.table={headers:[...table.querySelectorAll('th')].map(c=>c.innerText.trim()),rows:[...table.querySelectorAll('tbody tr')].map(row=>[...row.querySelectorAll('td')].map(c=>c.innerText.trim()))};
       const focus=card.querySelector('[data-table-focus]');if(e.table&&focus){const [kind,index]=focus.value.split(':');e.table.focus=kind?{kind,index:Number(index)}:null;}
       const t=card.querySelector('[data-field=title]'); if(t)e.title=t.innerText.trim();
       const su=card.querySelector('[data-field=subtitle]'); if(su)e.subtitle=su.innerText.trim();
       const ex=card.querySelector('[data-field=example]'); if(ex)e.example=ex.innerText.trim();
-      const bl=[...card.querySelectorAll('[data-field=bullet]')].map(x=>x.innerText.trim()).filter(Boolean); if(bl.length)e.bullets=bl;
+      const bl=[...card.querySelectorAll('[data-field=bullet]')].map(x=>x.innerText.trim()).filter(Boolean); if(bl.length||(includeClearedBullets&&card.querySelector('[data-field=bullet]')))e.bullets=bl;
       if(card.querySelector('.slide-reveals'))e.reveal=[...card.querySelectorAll('[data-field=reveal]')].map(x=>x.innerText.trim()).filter(Boolean);
       return e; }); }
     $('downloadBtn').addEventListener('click', async ()=>{
@@ -8085,6 +8102,7 @@
       loadLibrary(); loadTemplates(); loadWeekPlanner(); loadFrameworks(); loadRosters(true); loadPlanningSources(); loadAppConfig(); loadPracticeStatus(); loadPresets(); loadTeachingModels(); refreshCredits();
     }
     function showAuth(){
+      smartMathsPilot=false;
       ++deskVersion;
       $('taskDialog').close?.();
       // flex, not block — #authScreen centres the card with align-items/
@@ -12091,7 +12109,7 @@ This removes the task and closes its link.`)) return;
     (async function init(){
       const bridgedUser=await syncEducScopeSession();
       if(bridgedUser){ enterApp(bridgedUser); window._splashAuthReady?.(); return; }
-      try{ const r=await fetch('/api/me'); if(r.status===403){ const d=await r.json(); if(d.studentOnly){ location.replace('/start'); return; } } if(r.ok){ const {user}=await r.json(); enterApp(user); window._splashAuthReady?.(); return; } }catch{}
+      try{ const r=await fetch('/api/me'); if(r.status===403){ const d=await r.json(); if(d.studentOnly){ location.replace('/start'); return; } } if(r.ok){ const {user,smartMathsPilot:pilot}=await r.json(); smartMathsPilot=pilot===true; enterApp(user); window._splashAuthReady?.(); return; } }catch{}
       showAuth(); window._splashAuthReady?.();
     })();
   </script>

@@ -1,0 +1,14 @@
+# Smart maths pilot
+
+Off by default. Set SMART_MATHS_OWNER_ID to one administrator's user ID and restart the service for a private rehearsal. Reload LessonScope. Only that administrator's own decks qualify. Remove the setting and restart to disable. No schema changes or additional generation calls are required.
+
+Use a Grade 1–5 Maths lesson with an I do model slide containing a single calculation such as 58 + 99. Open Smart maths · Preview. Step through the working, choose up to eight examples and check the number of extra slides before downloading. Each demonstration precedes its source slide. The editor, saved deck and regular export remain separate. Rehearse again after edits.
+
+The pilot handles addition and non-negative subtraction with whole operands through 9,999. It skips ambiguous examples and pupil tasks. The animation worker falls back to the standard file on failure, timeout or input above 24 MiB. A failed standard export still requires resolving the original warning.
+
+## Before wider release
+
+- On Mac and Windows, run the downloaded file in PowerPoint Slide Show. Check the starting state, one reveal per click, previous and next, presenter notes, and transitions back to original slides.
+- Check 58 + 99 = 157, 999 + 1 = 1,000 and 1,000 − 456 = 544. Verify arrows, crossing out, place values and answer alignment on a classroom display.
+- Confirm all original slides, animations and media remain usable, including after saving and reopening. Test standard download independently.
+- Keep volunteer access disabled until desktop playback and owner review pass.

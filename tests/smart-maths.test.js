@@ -1,0 +1,248 @@
+const { test } = require("node:test"),
+  assert = require("node:assert/strict");
+const { worked, candidates } = require("../smart-maths");
+const { isolatedExport } = require("../smart-export");
+const { verifySlide } = require("../smart-deck");
+const Zip = require("pizzip");
+const routes = require("../smart-routes");
+const model = {
+  type: "content",
+  modelStage: "i_do",
+  alignment: { kind: "model" },
+  title: "Column addition",
+  bullets: ["58 + 99"],
+};
+const fixture = () => ({
+  grade: "Grade 2",
+  subject: "Mathematics",
+  ownerId: "demo",
+  images: [null, null],
+  slides: [{ type: "title", title: "Maths" }, structuredClone(model)],
+});
+const standard = (deck) =>
+  require("../generate")
+    .rebuildDeck(deck)
+    .write({ outputType: "nodebuffer" })
+    .then((b) => require("../animate-pptx").animateBuffer(b, "early"));
+const plan = () => ({ ...worked(58, "+", 99), page: 1, count: 2 });
+test("reference decks, anonymised: 20 pages, slide 13 is shared practice (38 vs 3 effects); no automatic answers", () => {
+  for (const clicks of [38, 3]) {
+    const deck = fixture();
+    deck.slides = Array.from({ length: 20 }, () => ({ type: "content" }));
+    deck.slides[12] = {
+      ...model,
+      modelStage: "you_do_together",
+      alignment: { kind: "practice" },
+      bullets: ["58 + 99", "99 + 58"],
+      clicks,
+    };
+    deck.slides[14] = {
+      ...model,
+      modelStage: "you_do_alone",
+      alignment: { kind: "independent" },
+      bullets: [clicks === 38 ? "(24 + 36) + 18" : "627"],
+    };
+    assert.deepEqual(candidates(deck), []);
+  }
+});
+test("roadmap examples, both orders, carries, and exchanges across zero", () => {
+  for (const [a, b] of [
+    [23, 14],
+    [58, 27],
+    [58, 99],
+    [276, 158],
+    [999, 1],
+    [9999, 9999],
+    [0, 0],
+  ]) {
+    for (const [l, r] of [
+      [a, b],
+      [b, a],
+    ])
+      assert.equal(worked(l, "+", r).answer, l + r);
+  }
+  const f = plan().frames;
+  assert.equal(f.length, 9);
+  assert.ok(f[2].objects.some((o) => o.text.includes("8 + 9 = 17")));
+  assert.equal(f[3].objects[0].text, "7");
+  assert.equal(f[4].objects[0].text, "1");
+  assert.deepEqual(
+    f[7].objects.map((o) => o.text),
+    ["5", "1"],
+  );
+  assert.ok(
+    !f.slice(0, -1).some((s) => s.objects.some((o) => o.text.includes("157"))),
+  );
+  for (const [a, b, res, c] of [
+    [52, 28, 24, 1],
+    [302, 178, 124, 2],
+    [1000, 456, 544, 3],
+  ]) {
+    const p = worked(a, "-", b);
+    assert.equal(p.answer, res);
+    const digits = p.frames
+      .flatMap((f) => f.objects.filter((o) => o.y === 355))
+      .reverse()
+      .map((o) => o.text)
+      .join("");
+    assert.equal(digits, String(res));
+    assert.equal(
+      p.frames.filter((s) => s.objects.some((o) => o.text.includes("→")))
+        .length,
+      c,
+    );
+  }
+  assert.throws(() => worked(1, "-", 2));
+});
+test("no quiz, ambiguous expression, conflicting answer or unapproved stage", () => {
+  const deck = fixture();
+  assert.equal(candidates(deck).length, 1);
+  for (const patch of [
+    { assessmentProtected: true },
+    { type: "check" },
+    { modelStage: "we_do" },
+    { alignment: { kind: "check" } },
+    { learnerTask: { required: true } },
+    ...[
+      "58 + 99 = 158",
+      "99 + 58 and 58 + 99",
+      "1.5 + 2",
+      "-4 + 5",
+      "(24 + 36) + 18",
+      "5 - 9",
+    ].map((example) => ({ bullets: [example] })),
+  ]) {
+    deck.slides[1] = { ...model, ...patch };
+    assert.deepEqual(candidates(deck), []);
+  }
+  for (const patch of [
+    { subject: "English" },
+    { grade: "Grade 8" },
+    { lessonPurpose: "test" },
+    { lessonPurpose: "project" },
+  ])
+    assert.deepEqual(candidates({ ...fixture(), ...patch }), []);
+});
+test("the new slide precedes its source with eight manual groups and paired notes, preserving every original slide", async () => {
+  const original = await standard(fixture());
+  const result = await isolatedExport(fixture(), async () => original, [
+    plan(),
+  ]);
+  assert.ok(result.animated);
+  const z = new Zip(result.buffer),
+    before = new Zip(original);
+  for (const name of Object.keys(before.files).filter(
+    (n) => n.startsWith("ppt/slides/") && !before.files[n].dir,
+  ))
+    assert.equal(z.file(name).asText(), before.file(name).asText());
+  const content = z.file("ppt/slides/slide3.xml").asText();
+  assert.equal(content.match(/nodeType="clickEffect"/g).length, 8);
+  assert.match(
+    z.file("ppt/presentation.xml").asText(),
+    /r:id="rIdTeaching3"\/><p:sldId id="257"/,
+  );
+  assert.match(z.file("ppt/notesSlides/notesSlide3.xml").asText(), /Click 8/);
+  assert.throws(() =>
+    verifySlide(content.replace(/spid="\d+"/, 'spid="9999"'), plan()),
+  );
+});
+test("worker failures, timeout and invalid steps preserve the original bytes and do not mutate the saved lesson", async () => {
+  const deck = fixture(),
+    orig = await standard(deck);
+  const build = async (d) => {
+    d.slides.length = 0;
+    return orig;
+  };
+  for (const opts of [
+    { timeout: 1 },
+    { workerFile: __dirname + "/absent-worker.js" },
+    {},
+  ]) {
+    const p = plan();
+    if (!Object.keys(opts).length) p.frames[3].objects[0].text = "9";
+    const r = await isolatedExport(deck, build, [p], opts);
+    assert.equal(r.animated, false);
+    assert.deepEqual(r.buffer, orig);
+    assert.deepEqual(deck, fixture());
+  }
+  await assert.rejects(
+    isolatedExport(deck, async () => {
+      throw Error("standard failed");
+    }, []),
+    /standard failed/,
+  );
+});
+test("private pilot enforces role, ownership, edit revision, and a bounded export", async (t) => {
+  const previous = process.env.SMART_MATHS_OWNER_ID;
+  t.after(() => {
+    if (previous === undefined) delete process.env.SMART_MATHS_OWNER_ID;
+    else process.env.SMART_MATHS_OWNER_ID = previous;
+  });
+  delete process.env.SMART_MATHS_OWNER_ID;
+  const deck = fixture(),
+    req = {
+      params: { id: "d", action: "preview" },
+      userId: "demo",
+      user: { role: "admin" },
+      body: {},
+    };
+  assert.equal(routes.enabled(req), false);
+  process.env.SMART_MATHS_OWNER_ID = "demo";
+  let handler;
+  routes.register(
+    {
+      post: (_, auth, h) => {
+        handler = h;
+      },
+    },
+    {
+      decks: new Map([["d", deck]]),
+      applyDeckEdits: (d, e) => {
+        if (e.length) d.slides[1].bullets = e[0].bullets;
+      },
+      deckPptxBuffer: standard,
+      deckFilename: () => "demo.pptx",
+    },
+  );
+  async function call() {
+    const res = {
+      code: 200,
+      set(k, v) {
+        this[k] = v;
+      },
+      status(n) {
+        this.code = n;
+        return this;
+      },
+      type() {
+        return this;
+      },
+      send(x) {
+        this.body = x;
+      },
+      json(x) {
+        this.body = x;
+      },
+    };
+    await handler(req, res);
+    return res;
+  }
+  req.user.role = "teacher";
+  assert.equal((await call()).code, 404);
+  req.user.role = "admin";
+  deck.ownerId = "x";
+  assert.equal((await call()).code, 404);
+  deck.ownerId = "demo";
+  const preview = await call();
+  assert.equal(preview.body.options.length, 1);
+  req.params.action = "download";
+  req.body = {
+    revision: preview.body.revision,
+    selection: [1],
+    edits: [{ index: 1, bullets: ["12 + 31"] }],
+  };
+  assert.equal((await call()).code, 409);
+  req.body.edits = [];
+  assert.equal((await call())["X-Smart-Result"], "animated");
+  assert.deepEqual(deck, fixture());
+});

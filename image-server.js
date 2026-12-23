@@ -673,7 +673,7 @@ app.get('/api/me', requireAuth, async (req, res) => {
       }
     } catch {}
   }
-  res.json({ user: req.user });
+  res.json({ user: req.user, smartMathsPilot: require('./smart-routes').enabled(req) });
 });
 
 // ── Passkeys (WebAuthn) ──────────────────────────────────────────────────
@@ -5655,6 +5655,8 @@ async function deckPptxBuffer(deck, edits, review = null) {
 function deckFilename(deck) {
   return `${deck.subject}-${deck.topic}.pptx`.replace(/[^a-z0-9.\-]/gi, '_');
 }
+
+require('./smart-routes').register(app, { requireAuth, decks, applyDeckEdits, deckPptxBuffer, deckFilename });
 
 // Download — merges any text edits from the client, rebuilds, streams the file.
 app.post('/api/download/:id', requireAuth, async (req, res) => {
