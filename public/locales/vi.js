@@ -1,5 +1,9 @@
 /* UI strings only; lesson content is never translated here. */
 window.LessonScopeVietnamese = {
+  "Appearance": "Giao diện",
+  "Warm Paper": "Giấy ấm",
+  "Smooth Ivory": "Trắng ngà mịn",
+  "Classic Light": "Sáng cổ điển",
   "Jump to a topic": "Chọn chủ đề",
   "Find a task": "Tìm công cụ",
   "Try slides, games or marks": "Thử tìm bài trình chiếu, trò chơi hoặc điểm",

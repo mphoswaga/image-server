@@ -2671,10 +2671,12 @@
     }
 </style>
   <link rel="stylesheet" href="/byte-feedback.css" />
-<link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=4"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
+<link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=5"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
   <link rel="stylesheet" href="/teacher-workspace.css?v=7">
   <link rel="stylesheet" href="/lesson-desk.css?v=1">
   <script defer src="/lesson-desk.js?v=1"></script>
+<link rel="stylesheet" href="/paper.css?v=1">
+<script src="/paper.js?v=1"></script>
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -2890,6 +2892,14 @@
     <header><strong id="taskHeading" data-ui-i18n>Find a task</strong><button type="button" aria-label="Close" id="taskClose">×</button></header>
     <input type="search" id="taskQuery" autocomplete="off" aria-label="Search teaching tools" placeholder="Try slides, games or marks" data-ui-placeholder>
     <div id="taskResults"></div>
+    <label class="paper-choice" for="deskAppearance">
+      <span data-ui-i18n>Appearance</span>
+      <select id="deskAppearance">
+        <option value="warm" data-ui-i18n>Warm Paper</option>
+        <option value="smooth" data-ui-i18n>Smooth Ivory</option>
+        <option value="classic" data-ui-i18n>Classic Light</option>
+      </select>
+    </label>
   </dialog>
   <aside id="assistantPanel" class="assistant-panel" aria-hidden="true" aria-labelledby="assistantTitle">
     <div class="assistant-head">
