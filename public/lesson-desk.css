@@ -641,3 +641,18 @@
     margin-inline: 16px;
   }
 }
+
+/* Optically sized illustrations for navigation and task cards. */
+#mainNavMenu .nav-link .ic, #taskDialog .task-result svg:first-child,
+#app .lesson-desk-actions .ic, #findTask .ic, #nav .app-tile-icon .ic {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+#app #modeSelect .mode-card[data-mode] .ic {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+#nav .app-tile-icon {background: transparent}
+#nav .app-tile-icon .ic {width:32px; height:32px; flex-basis:32px}
