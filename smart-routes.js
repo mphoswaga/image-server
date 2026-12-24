@@ -31,7 +31,10 @@ function register(
     },
     standardDownload,
   );
-  async function handle(req, res, action) {
+  return {
+    exportGoogleSlides: (req, res, save) => handle(req, res, "download", save),
+  };
+  async function handle(req, res, action, save = null) {
     res.set("Cache-Control", "private, no-store");
     const { id } = req.params;
     const deck = decks.get(id);
@@ -127,6 +130,7 @@ function register(
         /\.pptx$/,
         result.animated ? "-animated.pptx" : "-standard.pptx",
       );
+      if (save) return await save({ ...result, filename: name });
       res.set("X-Smart-Result", result.animated ? "animated" : "standard");
       res.set("Content-Disposition", 'attachment; filename="' + name + '"');
       res

@@ -5657,7 +5657,7 @@ function deckFilename(deck) {
   return `${deck.subject}-${deck.topic}.pptx`.replace(/[^a-z0-9.\-]/gi, '_');
 }
 
-require('./smart-routes').register(app, { requireAuth, decks, applyDeckEdits, deckPptxBuffer, deckFilename, standardDownload });
+const smartTeaching = require('./smart-routes').register(app, { requireAuth, decks, applyDeckEdits, deckPptxBuffer, deckFilename, standardDownload });
 
 // Download — merges any text edits from the client, rebuilds, streams the file.
 async function standardDownload(req, res) {
@@ -5882,22 +5882,31 @@ async function exportDeckToGoogle(req, res, { convertToSlides = false } = {}) {
       connectUrl: '/integrations/google-drive/connect',
     });
   }
+  const save = async ({ filename, buffer, animated }) => {
+    try {
+      const file = await googleDrive.uploadPptx(req.userId, { filename, buffer, convertToSlides });
+      audit.log(convertToSlides ? 'google_slides.export' : 'google_drive.export', { userId: req.userId, deckId: req.params.id, fileId: file.id, filename, ip: req.ip });
+      res.json({
+        ok: true,
+        kind: convertToSlides ? 'slides' : 'pptx',
+        ...(typeof animated === 'boolean' ? { teachingResult: animated ? 'animated' : 'standard' } : {}),
+        file: {
+          id: file.id,
+          name: file.name || filename,
+          mimeType: file.mimeType,
+          webViewLink: file.webViewLink,
+          webContentLink: file.webContentLink,
+        },
+      });
+    } catch (err) {
+      observability.recordFailure('export', { requestId: req.requestId, operation: convertToSlides ? 'google_slides' : 'google_drive', error: err.message });
+      return res.status(400).json({ error: err.message });
+    }
+  };
+  if (convertToSlides && req.body.teaching) return smartTeaching.exportGoogleSlides(req, res, save);
   try {
-    const filename = deckFilename(deck);
     const buffer = await deckPptxBuffer(deck, req.body.edits, {approvedSlideCount:req.body.approvedSlideCount});
-    const file = await googleDrive.uploadPptx(req.userId, { filename, buffer, convertToSlides });
-    audit.log(convertToSlides ? 'google_slides.export' : 'google_drive.export', { userId: req.userId, deckId: req.params.id, fileId: file.id, filename, ip: req.ip });
-    res.json({
-      ok: true,
-      kind: convertToSlides ? 'slides' : 'pptx',
-      file: {
-        id: file.id,
-        name: file.name || filename,
-        mimeType: file.mimeType,
-        webViewLink: file.webViewLink,
-        webContentLink: file.webContentLink,
-      },
-    });
+    return await save({ filename: deckFilename(deck), buffer });
   } catch (err) {
     if (err.slideOverflow) return res.status(409).json({error:err.message,slideOverflow:err.slideOverflow});
     observability.recordFailure('export', { requestId: req.requestId, operation: convertToSlides ? 'google_slides' : 'google_drive', error: err.message });

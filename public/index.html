@@ -6141,15 +6141,16 @@
     };
     async function exportWithSlideReview(url){
       const id=currentDeckId;
-      if(url==='/api/download/'+id&&pendingTeaching)await pendingTeaching;
+      const supportsTeaching=url==='/api/download/'+id||url==='/api/google-slides/export/'+id;
+      if(supportsTeaching&&pendingTeaching)await pendingTeaching;
       if(id!==currentDeckId)return null;
-      const useTeaching=url==='/api/download/'+id&&$('teachingOn').checked;
+      const useTeaching=supportsTeaching&&$('teachingOn').checked;
       const edits=collectEdits(useTeaching),initial=lastDeckPreview?.slideOverflow;
       let teaching;
       if(useTeaching){
         if(!lessonSteps||lessonSteps.id!==id||lessonSteps.key!==JSON.stringify(edits)){
           refreshTeaching();
-          toast('Slides changed. Check the teaching steps again before downloading.');
+          toast('Slides changed. Check the teaching steps again before exporting.');
           return null;
         }
         teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen],reducedMotion:lessonSteps.reducedMotion===true};
@@ -6359,8 +6360,10 @@
         const link=d.file&&d.file.webViewLink;
         const status=$('driveExportStatus');
         status.style.display='block';
-        status.innerHTML=`${ICON('i-check')} Saved to ${isSlides?'Google Slides':'Google Drive'}${link?` · <a href="${esc(link)}" target="_blank" rel="noopener">Open file</a>`:''}`;
-        toast(`Saved to ${isSlides?'Google Slides':'Google Drive'}.`,'ok');
+        const destination=isSlides?'Google Slides':'Google Drive';
+        const result=d.teachingResult==='animated'?' · Teaching animations included in the uploaded file':d.teachingResult==='standard'?' · Animations could not be added; saved standard slides':'';
+        status.innerHTML=`${ICON('i-check')} Saved to ${destination}${result}${link?` · <a href="${esc(link)}" target="_blank" rel="noopener">Open file</a>`:''}`;
+        toast(d.teachingResult==='standard'?'Animations could not be added. Saved standard slides.':`Saved to ${destination}.`,d.teachingResult==='standard'?'':'ok');
       }catch(err){ toast(err.message); btn.disabled=false; btn.innerHTML=orig; return; }
       btn.disabled=false; btn.innerHTML=orig;
     }
