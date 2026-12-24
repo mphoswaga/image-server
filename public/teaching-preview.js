@@ -107,7 +107,12 @@ window.rehearseTeaching = function (data, apply) {
  .ls-rehearsal.is-class [data-private],.ls-rehearsal:not(.is-class) [data-exit],.ls-rehearsal:not(.is-class) [data-ink],.ls-rehearsal:not(.is-class) [data-clear]{display:none!important}
  .ls-rehearsal.is-class section{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:6px}
  .ls-rehearsal.is-class svg{height:calc(100dvh - 110px);border:none!important;cursor:pointer}
- .ls-rehearsal.is-class .smart-row{justify-content:center;margin:0}
+ .ls-rehearsal.is-class .smart-row{justify-content:center;margin:0;gap:6px}
+ .ls-rehearsal:not(.is-class) [data-jump]{display:none!important}
+ .ls-rehearsal.is-class .smart-row select[data-jump]{flex:0 1 230px;min-width:120px}
+ .ls-rehearsal.is-class section>svg{min-height:0;flex:1}
+ .ls-rehearsal.is-class [data-launch-model]{background:#ffdb89;color:#143855;border-color:#ffdb89}
+ .ls-rehearsal.is-class svg:not(.inking) [data-live-title]{cursor:pointer;text-decoration:underline;fill:#1a5a98}
  .ls-rehearsal.is-class svg.inking{touch-action:none;cursor:crosshair}
  .ls-rehearsal [data-ink][aria-pressed=true]{background:#ffe0aa;color:#66270d}
  .ls-rehearsal [hidden]{display:none!important}
@@ -379,7 +384,30 @@ window.rehearseTeaching = function (data, apply) {
       classView(false);
     }
   };
-  svg.onclick = () => {
+  const jump = document.createElement("select");
+  jump.dataset.jump = "";
+  jump.setAttribute("aria-label", "Jump to teaching slide");
+  jump.hidden = data.options.length < 2;
+  data.options.forEach((item, i) =>
+    jump.add(
+      new Option(i + 1 + " · " + (item.task || item.kind || "Example"), i),
+    ),
+  );
+  jump.onchange = () => {
+    setPen(false);
+    select.selectedIndex = jump.selectedIndex;
+    select.onchange();
+  };
+  q("[data-first]").before(jump);
+  svg.onclick = (event) => {
+    if (
+      isClass() &&
+      !svg.classList.contains("inking") &&
+      event?.target?.closest?.("[data-live-title]")
+    ) {
+      q("[data-launch-model]").click();
+      return;
+    }
     if (isClass() && !svg.classList.contains("inking")) draw(step + 1);
   };
   dialog.onkeydown = (e) => {
@@ -412,6 +440,19 @@ window.rehearseTeaching = function (data, apply) {
     q("progress").max = frames.length - 1;
     q("progress").value = step;
     window.drawTeachingFrame(svg, frames, step, forward && !reduced.checked);
+    jump.selectedIndex = select.selectedIndex;
+    if (
+      isClass() &&
+      q("[data-launch-model]") &&
+      !q("[data-launch-model]").hidden &&
+      window.teachingLab?.modelFor(plan())
+    ) {
+      const heading = frames[0].objects.find((o) => o.text)?.text;
+      const node = Array.from(svg.querySelectorAll("text")).find(
+        (n) => n.textContent === heading,
+      );
+      if (node) node.dataset.liveTitle = "";
+    }
     svg.append(ink);
     q("strong").textContent = step + " / " + (frames.length - 1);
     q("[data-first]").disabled = q("[data-prev]").disabled = step === 0;
@@ -466,4 +507,6 @@ window.rehearseTeaching = function (data, apply) {
     dialog.close();
   };
   draw(0);
+  if (data.present) classView(true);
+  return dialog;
 };

@@ -59,3 +59,11 @@ In the pilot, open **Interactive tools** in lesson planning, or use the **Intera
 - Spreadsheet models use formulas, validation and cell diagrams. Touch gestures, ink and playback run in the browser. Inspect the input and result cells when a spreadsheet viewer does not recalculate automatically.
 
 Run `node --test tests/teaching-lab.test.js` for model, workbook, pilot access and deck link checks. Run `node scripts/build-teaching-player.cjs /tmp/lesson-player.html --portable` with a fresh path for the offline edition with embedded workbook templates. Drive saves and opening shared links require network access.
+
+## Presenting with an overlay
+
+In **Class view**, tap the underlined heading or **Explore live**. Use **Move left** or **Move right** to uncover the example. **Compact** hides the settings on larger screens. **Expand** fills the screen. **Back to slide** closes the model and retains the original reveal and pen marks. Changing slides starts the next example from the beginning. The board is an independent practice space and can start with different values from the explanation.
+
+Build both portable files with `node scripts/build-slide-overlay.cjs /tmp/slide-output` in a new output directory. Open LessonScope-Live.html directly for a six-topic presentation without an extension. For Google Slides, extract LessonScope-Slides.zip, then use Chrome's Load unpacked option to select the folder containing manifest.json. Keep that folder in place. Reload Google Slides, start Slideshow and tap a linked heading. Control-click or Command-click keeps the normal link behaviour.
+
+The extension runs locally in supported Google Slides presentation frames. Its script recognises only canonical LessonScope numeric model links. It has no background service, storage, analytics or remote code. It does not edit the deck. If Chrome extensions are unavailable or the slideshow uses an unsupported link format, use the ordinary link or LessonScope Class view.

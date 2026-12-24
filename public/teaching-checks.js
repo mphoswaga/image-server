@@ -464,6 +464,7 @@
       simulate(plan().kind);
     });
     const live = button("Explore live", null, "go");
+    live.dataset.launchModel = "";
     nav.append(live, start, vary);
     function refresh() {
       const p = plan(),
@@ -476,6 +477,7 @@
         live.onclick = () => {
           stopMusic();
           window.openTeachingBoard(match, {
+            overlay: true,
             online,
             check:
               match && g

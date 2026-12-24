@@ -2678,7 +2678,7 @@
 <link rel="stylesheet" href="/paper.css?v=1">
 <script src="/paper.js?v=1"></script>
 <link rel="stylesheet" href="/educscope.css?v=1">
-<link rel="stylesheet" href="/teaching-board.css?v=1"/>
+<link rel="stylesheet" href="/teaching-board.css?v=2"/>
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -6206,7 +6206,7 @@
         open.dataset.liveBoard=match.id;
         open.textContent='Explore live';
         open.title=window.teachingLab.models.get(match.id).name+' · Opens an interactive practice board';
-        open.onclick=()=>window.openTeachingBoard(match,{online:true});
+        open.onclick=()=>window.openTeachingBoard(match,{online:true,overlay:true});
         actions.prepend(open);
       }
     }
@@ -6269,7 +6269,7 @@
     });
     async function loadTeachingTools(){
       await import('/teaching-lab.js?v=1');
-      await import('/teaching-board.js?v=1');
+      await import('/teaching-board.js?v=2');
     }
     $('interactiveTools').onclick=async()=>{
       if(!smartMathsPilot)return;
@@ -6278,7 +6278,7 @@
     $('teachingHistory').onclick=async()=>{
       if(!smartMathsPilot)return;
       try{
-        await import('/teaching-checks.js?v=2');
+        await import('/teaching-checks.js?v=3');
         await window.lessonChecks.history({focus:$('focus'),subject:$('subject'),grade:$('grade'),notify:toast});
       }catch{toast('Could not open class evidence. Your lesson is unchanged.')}
     };
@@ -6286,7 +6286,7 @@
       if(!smartMathsPilot)return;
       const button=$('teachingExamples');button.disabled=true;
       try{
-        const [examples]=await Promise.all([import('/teaching-library.js?v=4'),import('/teaching-preview.js?v=6'),import('/teaching-checks.js?v=2'),loadTeachingTools().catch(()=>{})]);
+        const [examples]=await Promise.all([import('/teaching-library.js?v=4'),import('/teaching-preview.js?v=7'),import('/teaching-checks.js?v=3'),loadTeachingTools().catch(()=>{})]);
         await examples.browseExamples({grade:$('grade'),subject:$('subject'),topic:$('topic'),focus:$('focus'),notify:toast});
       }catch{toast('Could not open teaching examples. Please try again.')}
       finally{button.disabled=false}
@@ -6296,7 +6296,7 @@
       const active=lessonSteps;
       if(!active)return;
       try{
-        await Promise.all([import('/teaching-preview.js?v=6'),import('/teaching-checks.js?v=2'),loadTeachingTools().catch(()=>{})]);
+        await Promise.all([import('/teaching-preview.js?v=7'),import('/teaching-checks.js?v=3'),loadTeachingTools().catch(()=>{})]);
         if(active!==lessonSteps)return;
         window.rehearseTeaching({...active,startIndex,connected:true},(chosen,reducedMotion,designs)=>{
           if(active!==lessonSteps)return;

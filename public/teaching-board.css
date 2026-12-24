@@ -386,3 +386,104 @@ dialog.ls-board {
     gap: 4px;
   }
 }
+
+/* Size the live diagram against the slide, not the machine's display size. */
+dialog.ls-board.lb-floating {
+  inset: 0 1.5vw 0 auto;
+  margin: auto 0;
+  width: min(70vw, 1200px);
+  min-width: min(835px, 97vw);
+  height: min(85dvh, 850px);
+  border: 1px solid #fff9;
+  border-radius: 20px;
+  box-shadow: 0 18px 65px #0923304a;
+  container: board / inline-size;
+}
+dialog.ls-board.lb-floating.lb-left {
+  inset: 0 auto 0 1.5vw;
+}
+dialog.ls-board.lb-floating::backdrop {
+  background: rgba(10, 31, 45, 0.18);
+}
+.lb-floating .lb-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(248px, 24cqw, 310px);
+  padding: 12px;
+  gap: 12px;
+  min-height: 335px;
+}
+.lb-floating .lb-top,
+.lb-floating .lb-tools {
+  gap: 6px;
+  padding: 9px 12px;
+}
+.lb-floating .lb-top button,
+.lb-floating .lb-tools button,
+.lb-floating .lb-top select {
+  font-size: 14px;
+  padding: 7px 10px;
+}
+.lb-floating .lb-top select {
+  flex: 1;
+  min-width: 100px;
+}
+.lb-floating .lb-side {
+  gap: 9px;
+}
+.lb-floating .lb-result {
+  min-height: 48px;
+  padding: 8px;
+}
+@container board (max-width: 960px) {
+  .lb-top .lb-mark {
+    display: none;
+  }
+  .lb-fields {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 860px), (max-height: 580px) {
+  dialog.ls-board.lb-floating {
+    width: 97vw;
+    height: 96dvh;
+    border-radius: 12px;
+  }
+  .lb-floating .lb-top button:first-of-type {
+    display: none;
+  }
+}
+@media (min-width: 861px) and (min-height: 581px) {
+  dialog.ls-board.lb-floating.lb-compact {
+    width: clamp(485px, 46vw, 850px);
+    min-width: 0;
+    height: min(84dvh, calc(27vw + 322px));
+  }
+  .lb-floating.lb-compact .lb-layout {
+    grid-template-columns: 1fr;
+    min-height: 230px;
+    padding: 8px;
+  }
+  .lb-floating.lb-compact .lb-side,
+  .lb-floating.lb-compact .lb-mark {
+    display: none;
+  }
+  .lb-floating.lb-compact .lb-top select {
+    flex-basis: 100%;
+    height: 36px;
+    min-height: 36px;
+  }
+  .lb-floating.lb-compact .lb-top {
+    justify-content: space-between;
+  }
+  .lb-floating.lb-compact .lb-top button:first-of-type {
+    margin-left: 0;
+  }
+  .lb-floating.lb-compact .lb-tools button {
+    padding: 5px 9px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 860px), (max-height: 580px) {
+  .lb-floating .lb-top button:nth-of-type(2) {
+    display: none;
+  }
+}

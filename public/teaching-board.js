@@ -16,7 +16,14 @@
     document.createElementNS("http://www.w3.org/2000/svg", name);
   function openBoard(
     start,
-    { online = false, standalone = false, reduce = false, check = null } = {},
+    {
+      online = false,
+      standalone = false,
+      overlay = false,
+      mount = null,
+      reduce = false,
+      check = null,
+    } = {},
   ) {
     const { models, clean, link } = window.teachingLab;
     const dialog = make("dialog", "ls-board");
@@ -576,7 +583,41 @@
     const close = button(standalone ? "Close" : "Back to slide", () =>
       dialog.close(),
     );
-    top.append(make("span", "lb-mark", "LessonScope"), picker, close);
+    top.append(make("span", "lb-mark", "LessonScope"), picker);
+    if (overlay) {
+      dialog.classList.add("lb-floating");
+      const sideButton = button("Move left", () => {
+        const left = dialog.classList.toggle("lb-left");
+        sideButton.textContent = left ? "Move right" : "Move left";
+      });
+      const compactButton = button("Compact", () => {
+        const compact = dialog.classList.toggle("lb-compact");
+        compactButton.textContent = compact ? "Controls" : "Compact";
+        compactButton.setAttribute("aria-pressed", String(compact));
+      });
+      // Challenges need the question and feedback panel.
+      challenge.addEventListener("click", () => {
+        if (dialog.classList.contains("lb-compact")) compactButton.click();
+      });
+      const sizeButton = button("Expand", () => {
+        const floating = dialog.classList.toggle("lb-floating");
+        sizeButton.textContent = floating ? "Expand" : "Restore";
+        sideButton.hidden = compactButton.hidden = !floating;
+        sizeButton.setAttribute("aria-pressed", String(!floating));
+      });
+      top.append(sideButton, compactButton, sizeButton);
+      dialog.addEventListener("keydown", (event) => {
+        if (
+          event.key === "Escape" &&
+          !event.isComposing &&
+          event.target.tagName !== "SELECT"
+        ) {
+          event.preventDefault();
+          dialog.close();
+        }
+      });
+    }
+    top.append(close);
     svg.setAttribute("role", "img");
     svg.setAttribute("viewBox", "0 0 800 470");
     ink.setAttribute("pointer-events", "none");
@@ -613,6 +654,7 @@
       reset,
       random,
     );
+    step.dataset.boardStep = "";
     dialog.append(top, main, tools);
     dialog.onkeydown = (e) => {
       e.stopPropagation();
@@ -642,13 +684,22 @@
       },
       { once: true },
     );
-    document.body.append(dialog);
-    dialog.showModal();
-    choose(start?.id, start?.v, start?.exact);
+    (mount || document.body).append(dialog);
+    try {
+      dialog.showModal();
+      choose(start?.id, start?.v, start?.exact);
+      if (overlay) close.focus({ preventScroll: true });
+    } catch (error) {
+      document.removeEventListener("visibilitychange", visibility);
+      dialog.remove();
+      throw error;
+    }
     return dialog;
   }
   window.openTeachingBoard = openBoard;
-  const launch = document.getElementById("lab-launch");
+  const launch =
+    location.hostname !== "docs.google.com" &&
+    document.getElementById("lab-launch");
   if (launch) {
     const open = () => {
       if (document.querySelector("dialog.ls-board[open]")) return;

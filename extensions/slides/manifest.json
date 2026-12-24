@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "LessonScope for Google Slides",
+  "version": "1.0.0",
+  "description": "Open LessonScope diagrams over a running Google Slides presentation. Return to the same slide and reveal.",
+  "content_scripts": [
+    {
+      "matches": ["https://docs.google.com/presentation/*"],
+      "include_globs": [
+        "*/localpresent*",
+        "*/present",
+        "*/present?*",
+        "*/present#*",
+        "*/preview*",
+        "*/pub",
+        "*/pub?*",
+        "*/pub#*",
+        "*/embed*"
+      ],
+      "all_frames": true,
+      "run_at": "document_start",
+      "js": ["teaching-lab.js", "teaching-board.js", "style.js", "overlay.js"]
+    }
+  ]
+}
