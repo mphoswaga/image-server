@@ -2226,7 +2226,7 @@ app.post('/api/import/lesson-plan', requireAuth, upload.single('file'), requireU
     const materialText = sourceMaterialText(req.body);
     const materialImages = sourceMaterialImages(req.body);
     const groundedPlanText = mergeSourceIntoPlanText(planText, materialText);
-    const built = await buildDeck({ subject, topic, slideCount, grade, tone, focus, objectives: '', lessonPlanText: groundedPlanText, sourceMaterialText: materialText, sourceImages: materialImages, teachingModelId, extras: {lessonSettings}, skipAssemble: true, presetId: presetId || null });
+    const built = await buildDeck({ subject, topic, slideCount, grade, tone, focus, objectives: '', lessonPlanText: groundedPlanText, sourceMaterialText: materialText, sourceImages: materialImages, teachingModelId, extras: {lessonSettings,teachingAnimations:require("./smart-routes").enabled(req)}, skipAssemble: true, presetId: presetId || null });
     const id = crypto.randomUUID();
     decks.set(id, {
       ownerId: req.userId,
@@ -5201,6 +5201,7 @@ async function generateDeckRequest(req, res) {
     const lessonPlanText = mergeSourceIntoPlanText(resolvePlanText(req.body) || (unitBlock || ''), materialText);
     const built = await buildDeck({ subject, topic, slideCount, grade, tone, focus, objectives, lessonPlanText, sourceMaterialText: materialText, sourceImages: materialImages, teachingModelId, extras: {
       regenerate: !!regenerate, lessonSequence, lessonPurpose, lessonSettings,
+      teachingAnimations: require("./smart-routes").enabled(req),
       learningOutcome: lessonLearning.cleanOutcome(req.body.lessonPlan?.learningOutcome ?? req.body.learningOutcome),
       successCriteria: Array.isArray(req.body.lessonPlan?.successCriteria)&&req.body.lessonPlan.successCriteria.length?req.body.lessonPlan.successCriteria:(Array.isArray(req.body.successCriteria)?req.body.successCriteria:[]),
       ...generationAssessment,

@@ -6152,7 +6152,7 @@
           toast('Slides changed. Check the teaching steps again before downloading.');
           return null;
         }
-        teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen]};
+        teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen],reducedMotion:lessonSteps.reducedMotion===true};
       }
       if(initial&&acceptedSlideCount(id)<initial.total){
         if(!confirm(overflowQuestion(initial)))return null;
@@ -6192,7 +6192,7 @@
           if(!r.ok)return;
           const {revision,options}=await r.json();
           if(run!==teachingRun||id!==currentDeckId||!options.length)return;
-          lessonSteps={id,revision,options,key:JSON.stringify(edits),chosen:new Set(options.slice(0,8).map(p=>p.index))};
+          lessonSteps={id,revision,options,reducedMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true,key:JSON.stringify(edits),chosen:new Set(options.slice(0,8).map(p=>p.index))};
           $('teachingOn').checked=teachingAuto;
           showTeachingCount();
           $('teachingReview').hidden=false;
@@ -6208,11 +6208,11 @@
       const active=lessonSteps;
       if(!active)return;
       try{
-        await import('/teaching-preview.js?v=2');
+        await import('/teaching-preview.js?v=3');
         if(active!==lessonSteps)return;
-        window.rehearseTeaching(active,chosen=>{
+        window.rehearseTeaching(active,(chosen,reducedMotion)=>{
           if(active!==lessonSteps)return;
-          active.chosen=chosen;active.custom=true;teachingAuto=true;
+          active.chosen=chosen;active.reducedMotion=reducedMotion;active.custom=true;teachingAuto=true;
           $('teachingOn').checked=true;
           showTeachingCount();
         });

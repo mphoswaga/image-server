@@ -67,14 +67,27 @@ function layout(plan, source) {
         size: 21,
       });
   }
-  return frames;
+  const { fit } = require("./teaching-fit");
+  if (plan.kind) return fit(frames);
+  // Existing place-value columns have fixed geometry. Only fit the custom heading and caption.
+  return fit([{ objects: caption ? [start[1], start.at(-1)] : [start[1]] }])
+    ? frames
+    : null;
+}
+function readablePrimary(preset) {
+  const fallback = "124B42";
+  if (!preset || preset.dark || !/^([0-9a-f]{6})$/i.test(preset.primary))
+    return fallback;
+  const [r, g, b] = preset.primary
+    .match(/../g)
+    .map((x) => parseInt(x, 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (lum + 0.05) >= 4.5 ? preset.primary : fallback;
 }
 function automaticPlans(deck) {
   const preset = getPreset(deck.presetId);
-  const primary =
-    preset && !preset.dark && /^[0-6][0-9a-f]{5}$/i.test(preset.primary)
-      ? preset.primary
-      : "124B42";
+  const primary = readablePrimary(preset);
   if (
     (deck.lessonPurpose && deck.lessonPurpose !== "lesson") ||
     deck.assessmentDraft
@@ -101,12 +114,16 @@ function automaticPlans(deck) {
       s.learnerTask?.required ||
       s.table?.rows?.length ||
       s._taskText ||
+      s.pictureMode === "show" ||
       /\b(?:quiz|test|your turn|independent|exit ticket|try yourself)\b/i.test(
         [title, ...(s.bullets || []), s.example].join(" "),
       ) ||
       s._overflowContinuation ||
-      s.visual?.type === "diagram" ||
       s.visual?.type === "illustration" ||
+      /^(?:answer|solution|answer key)\s*:/i.test(title || "") ||
+      (s.bullets || []).some((t) =>
+        /^\s*(?:answer|solution|answer key)\s*:/i.test(t),
+      ) ||
       s.learnerTask?.question ||
       s.assessmentProtected ||
       s.assessmentPhaseType ||
@@ -123,6 +140,35 @@ function automaticPlans(deck) {
       s.learnerTask?.stimulus?.length
     )
       continue;
+    if (s.visual?.type === "diagram") {
+      const diagram = require("./teaching-diagrams").detectDiagram(s);
+      if (diagram) {
+        const source = { title, primary };
+        options.push({
+          ...diagram,
+          index,
+          source,
+          level: diagram.kind,
+          frames: layout(diagram, source),
+        });
+      }
+      continue;
+    }
+    const special = require("./teaching-models-visual").detectVisual(
+      s,
+      deck.subject?.trim(),
+    );
+    if (special) {
+      const source = { title, primary };
+      options.push({
+        ...special,
+        index,
+        source,
+        level: special.kind,
+        frames: layout(special, source),
+      });
+      continue;
+    }
     if (!plan) {
       const detected = require("./teaching-patterns").detect(s);
       if (detected) {
@@ -137,7 +183,8 @@ function automaticPlans(deck) {
       }
       continue;
     }
-    if (s.vocab?.length || s.shortcuts?.length) continue;
+    if (s.teachingVocabulary?.length || s.vocab?.length || s.shortcuts?.length)
+      continue;
     const body = [...(s.bullets || []), s.example].filter(Boolean);
     if (!plan.kind && s.worked?.steps?.length) {
       const guided = sequence(s.worked.task, s.worked.steps);
@@ -173,6 +220,6 @@ function automaticPlans(deck) {
         level: plan.kind === "sequence" ? "Guided" : "Demonstration",
       });
   }
-  return options;
+  return options.filter((p) => p.frames);
 }
 module.exports = { layout, automaticPlans };

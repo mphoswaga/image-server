@@ -60,6 +60,24 @@ function register(
           .json({ error: "Please reopen the slide editor." });
       const snapshot = structuredClone(deck);
       applyDeckEdits(snapshot, edits);
+      const pages = require("./generate").paginateSlides(
+        snapshot.slides,
+        require("./grade").gradeProfile(snapshot.grade).theme,
+        require("./slide-presets").getPreset(snapshot.presetId),
+      );
+      // A single demonstration must never displace a continuation or move to the wrong page.
+      const bySource = new Map();
+      pages.forEach((page, i) => {
+        const id = page._sourceIndex;
+        bySource.set(id, bySource.has(id) ? -1 : i);
+      });
+      const options = automaticPlans(snapshot)
+        .filter((p) => bySource.get(p.index) >= 0)
+        .map((p) => ({
+          ...p,
+          page: bySource.get(p.index),
+          count: pages.length,
+        }));
       const token = digest(
         JSON.stringify([
           deck.slides,
@@ -68,18 +86,27 @@ function register(
           deck.subject,
           deck.presetId,
           deck.images,
+          options,
+          deck.lessonPurpose,
+          deck.teachingModelId,
         ]),
       );
-      const options = automaticPlans(snapshot);
+
       if (action === "preview") return res.json({ revision: token, options });
       if (token !== revision)
         return res.status(409).json({
           error:
             "Your slides changed. Preview the new working before downloading.",
         });
-      const plans = options.filter(
-        (p) => Array.isArray(selection) && selection.includes(p.index),
-      );
+      if (
+        !Array.isArray(selection) ||
+        selection.length > 8 ||
+        !selection.every(Number.isInteger)
+      )
+        return res
+          .status(400)
+          .json({ error: "Choose one to eight worked examples." });
+      const plans = options.filter((p) => selection.includes(p.index));
       if (
         !plans.length ||
         plans.length > 8 ||
@@ -88,19 +115,8 @@ function register(
         return res
           .status(400)
           .json({ error: "Choose one to eight worked examples." });
-      const pages = require("./generate").paginateSlides(
-        snapshot.slides,
-        require("./grade").gradeProfile(snapshot.grade).theme,
-        require("./slide-presets").getPreset(snapshot.presetId),
-      );
-      for (const plan of plans) {
-        plan.count = pages.length;
-        plan.page = pages.findIndex((p) => p._sourceIndex === plan.index);
-        if (plan.page < 0)
-          return res
-            .status(409)
-            .json({ error: "The example moved. Please reopen the preview." });
-      }
+      for (const plan of plans)
+        plan.reducedMotion = req.body.teaching.reducedMotion === true;
       const result = await isolatedExport(
         snapshot,
         (copy) => deckPptxBuffer(copy, [], { approvedSlideCount }),

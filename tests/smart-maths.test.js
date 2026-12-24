@@ -249,6 +249,23 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
   };
   assert.equal((await call()).code, 409);
   req.body.edits = [];
+  assert.equal(preview.body.options[0].page, 1);
+  for (const selection of [[], [1, 1], ["1"], [null], [0], {}, null]) {
+    req.body.teaching.selection = selection;
+    assert.equal((await call()).code, 400);
+  }
+  req.body.teaching.selection = [1];
+  deck.teachingModelId = "five_e";
+  assert.equal((await call()).code, 409);
+  delete deck.teachingModelId;
+  req.body.teaching.reducedMotion = true;
+  const calm = await call();
+  assert.equal(calm["X-Smart-Result"], "animated");
+  assert.doesNotMatch(
+    new Zip(calm.body).file("ppt/slides/slide2.xml").asText(),
+    /dur="280"|<p:transition/,
+  );
+  delete req.body.teaching.reducedMotion;
   assert.equal((await call())["X-Smart-Result"], "animated");
   assert.deepEqual(deck, fixture());
 });

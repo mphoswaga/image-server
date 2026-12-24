@@ -1221,7 +1221,15 @@ async function buildDeck({ subject, topic, slideCount = 4, grade = 'middle schoo
   const profile = gradeProfile(grade);
   const slides = await generateContent(subject, topic, slideCount, grade, tone, focus, { objectives, lessonPlanText, sourceMaterialText, teachingModelId, ...extras, presentationStyle:primaryDesign.isPrimary(preset)?'primary':undefined });
   const safeSlides = paginateSlides(slides, profile.theme, preset).map(({ _sourceIndex, ...slide }) => slide);
-  const images = await selectImages(safeSlides, subject, topic, sourceImages, preset, {grade});
+  // For an opted-in text demonstration avoid a redundant stock-photo lookup.
+  // Keep uploads, explicit picture choices and lessons outside the pilot untouched.
+  let imageSlides = safeSlides;
+  if (extras.teachingAnimations && !sourceImages?.length && !primaryDesign.isPrimary(preset) && (!extras.lessonPurpose || extras.lessonPurpose === 'lesson')) {
+    const plans = require('./teaching-layout').automaticPlans({slides:safeSlides,subject,grade,presetId,teachingModelId,lessonPurpose:extras.lessonPurpose,assessmentDraft:extras.assessmentDraft});
+    const native = new Set(plans.map(p=>p.index));
+    imageSlides = safeSlides.map((s,i)=>native.has(i) && !s.pictureMode && s.layoutHint==='TEXT_HEAVY' ? {...s,pictureMode:'hide'} : s);
+  }
+  const images = await selectImages(imageSlides, subject, topic, sourceImages, preset, {grade});
   const aligned = safeSlides.some(s => s.alignment || s.learnerTask?.required);
   if (skipAssemble && !aligned) return { slides: safeSlides, images, band: profile.band, preset };
   if (aligned) {

@@ -27,6 +27,16 @@ function draw(ppt, plan) {
         w: o.w / 100,
         h: o.h / 100,
       };
+      if (o.shape === "line") {
+        slide.addShape(ppt.ShapeType.line, {
+          ...opts,
+          flipH: o.flipH,
+          flipV: o.flipV,
+          line: { color: o.line, width: o.weight * 0.72 },
+        });
+        return;
+      }
+      if (o.rotate) opts.rotate = o.rotate;
       if (o.fill) opts.fill = { color: o.fill };
       if (o.text)
         slide.addText(o.text, {
@@ -41,13 +51,20 @@ function draw(ppt, plan) {
           wrap: false,
         });
       else
-        slide.addShape(ppt.ShapeType.rect, {
-          ...opts,
-          fill: opts.fill || { color: "FFFFFF", transparency: 100 },
-          line: o.line
-            ? { color: o.line, width: 2 }
-            : { color: "FFFFFF", transparency: 100 },
-        });
+        slide.addShape(
+          o.shape === "ellipse"
+            ? ppt.ShapeType.ellipse
+            : o.shape === "roundRect"
+              ? ppt.ShapeType.roundRect
+              : ppt.ShapeType.rect,
+          {
+            ...opts,
+            fill: opts.fill || { color: "FFFFFF", transparency: 100 },
+            line: o.line
+              ? { color: o.line, width: 2 }
+              : { color: "FFFFFF", transparency: 100 },
+          },
+        );
     }),
   );
   slide.addNotes(
@@ -62,6 +79,21 @@ function verifySlide(content, plan) {
   const ids = new Map(
     nodes("cNvPr").map((n) => [n.getAttribute("id"), n.getAttribute("name")]),
   );
+  // A correct timing tree is not enough if a label was lost or swapped.
+  // Check the final serialized file in shape order, including initial givens.
+  const shapes = nodes("sp");
+  const expectedShapes = plan.frames.flatMap((f) => f.objects);
+  check(
+    shapes.length === expectedShapes.length &&
+      ids.size === nodes("cNvPr").length,
+  );
+  shapes.forEach((shape, i) => {
+    const actual = Array.from(
+      shape.getElementsByTagName("a:t"),
+      (n) => n.textContent,
+    ).join("");
+    check(actual === (expectedShapes[i].text || ""));
+  });
   const effects = nodes("cTn").filter((n) => n.hasAttribute("presetClass"));
   const expected = plan.frames.flatMap((f, i) =>
     i
@@ -90,16 +122,23 @@ async function enhance(original, plans) {
   ppt.layout = "LAYOUT_16x9";
   for (const plan of plans) {
     const canonical =
-      plan.kind === "cycle" || plan.kind === "sequence"
-        ? require("./teaching-steps")[plan.kind](plan.task, plan.steps)
-        : plan.kind
-          ? require("./teaching-patterns").pattern(
-              plan.kind,
-              plan.task,
-              plan.steps,
-              plan.context,
-            )
-          : worked(plan.a, plan.op, plan.b);
+      plan.kind === "Label the diagram"
+        ? require("./teaching-diagrams").labelled(plan.task, plan.steps[0])
+        : plan.kind === "cycle" || plan.kind === "sequence"
+          ? require("./teaching-steps")[plan.kind](plan.task, plan.steps)
+          : plan.kind
+            ? require("./teaching-models-visual").visual(
+                plan.kind,
+                plan.task,
+                plan.steps,
+              ) ||
+              require("./teaching-patterns").pattern(
+                plan.kind,
+                plan.task,
+                plan.steps,
+                plan.context,
+              )
+            : worked(plan.a, plan.op, plan.b);
     check(
       canonical &&
         plan.source &&
@@ -128,7 +167,13 @@ async function enhance(original, plans) {
     check(plan.count === count && !changed.has(target));
     const old = xml(base, target);
     check(!/<p:(?:pic|graphicFrame|oleObj)\b|<a:hlink|<p:extLst/.test(old));
-    const content = xml(extra, "ppt/slides/slide" + (k + 1) + ".xml");
+    let content = xml(extra, "ppt/slides/slide" + (k + 1) + ".xml");
+    if (plan.reducedMotion) {
+      // Preserve the visibility changes and the teacher's click groups.
+      content = content
+        .replace(/<p:transition\b[^>]*>[\s\S]*?<\/p:transition>/, "")
+        .replaceAll('dur="280"', 'dur="1"');
+    }
     verifySlide(content, plan);
     const prior = xml(base, notes);
     const prompts = plan.frames

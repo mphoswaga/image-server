@@ -104,7 +104,7 @@ function pattern(kind, title, items, context = []) {
           ),
         ),
       ];
-      if (kind === "Vocabulary" || kind === "Timeline") {
+      if ((kind === "Vocabulary" && !a.endsWith(":")) || kind === "Timeline") {
         const separator = head.at(-1).text.slice(-1);
         head.at(-1).text = head.at(-1).text.slice(0, -1).trim();
         if (!head.at(-1).text) return null;
@@ -189,6 +189,22 @@ function detect(s) {
     extra = s.example ? [s.example] : [],
     v = s.visual;
   if (s.worked?.steps?.length || s.worked?.task) return null;
+  if (s.teachingVocabulary?.length) {
+    const terms = s.teachingVocabulary;
+    if (
+      s.shortcuts?.length ||
+      v?.items?.length ||
+      terms.length !== b.length ||
+      terms.some(({ term, definition }, i) => b[i] !== term + ": " + definition)
+    )
+      return null;
+    return pattern(
+      "Vocabulary",
+      title,
+      terms.map(({ term, definition }) => [term + ":", definition]),
+      extra,
+    );
+  }
   if (s.vocab?.length) {
     if (
       s.shortcuts?.length ||
