@@ -3214,6 +3214,7 @@
           </div>
           <!-- Manual tab -->
           <div id="ptab-manual">
+            <div id="teachingExamplesWrap" hidden><button type="button" class="btn ghost" id="teachingExamples">Browse animated teaching examples</button></div>
             <div class="grid2" style="margin-top:4px">
               <div><label for="subject">Subject <span class="hint-i" tabindex="0" role="img" aria-label="The subject area — e.g. Maths, English, ICT." data-tip="The subject area.">i</span></label><input id="subject" list="subjectList" autocomplete="off" placeholder="e.g. Mathematics, ICT, English" maxlength="60" /><datalist id="subjectList"></datalist><div id="subjErr" class="field-err">Add a subject.</div></div>
               <div><label for="topic">Topic <span class="hint-i" tabindex="0" role="img" aria-label="The specific topic, e.g. adding fractions or the water cycle." data-tip="The specific topic.">i</span></label><input id="topic" list="topicList" autocomplete="off" placeholder="e.g. What is a Computer?" maxlength="80" /><datalist id="topicList"></datalist><div id="topicErr" class="field-err">Add a topic.</div></div>
@@ -3478,9 +3479,11 @@
       </div>
       <div id="teachingReview" hidden>
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0">
-          <label><input type="checkbox" id="teachingOn"> Animate teaching steps in PowerPoint</label>
+          <label><input type="checkbox" id="teachingOn"> Animate teaching steps</label>
           <span id="teachingCount" class="hint" role="status"></span>
           <button class="btn ghost" type="button" id="rehearseTeaching">Preview and choose</button>
+          <label id="stepPagesWrap" hidden><input type="checkbox" id="stepPages"> <span id="stepPageCount"></span></label>
+          <small id="stepPagesHelp" class="hint" style="flex-basis:100%">PowerPoint uses click animations. For Google Slides, choose separate pages to keep the reveals if conversion drops animations.</small>
         </div>
       </div>
       <section id="slideOverflowReview" class="card wide" style="display:none;margin:12px 0;border-color:#c9a875" aria-labelledby="slideOverflowTitle">
@@ -6141,7 +6144,7 @@
     };
     async function exportWithSlideReview(url){
       const id=currentDeckId;
-      const supportsTeaching=url==='/api/download/'+id||url==='/api/google-slides/export/'+id;
+      const supportsTeaching=url==='/api/download/'+id||url==='/api/google-slides/export/'+id||url==='/api/google-drive/export/'+id;
       if(supportsTeaching&&pendingTeaching)await pendingTeaching;
       if(id!==currentDeckId)return null;
       const useTeaching=supportsTeaching&&$('teachingOn').checked;
@@ -6154,6 +6157,11 @@
           return null;
         }
         teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen],reducedMotion:lessonSteps.reducedMotion===true};
+      }
+      if(useTeaching&&$('stepPages').checked){
+        const {total}=teachingPageCounts();
+        if(total>160){toast('Select fewer demonstrations for a maximum of 160 pages.');return null}
+        teaching.mode='pages';teaching.confirmedPages=total;
       }
       if(initial&&acceptedSlideCount(id)<initial.total){
         if(!confirm(overflowQuestion(initial)))return null;
@@ -6173,7 +6181,17 @@
       return response;
     }
     let smartMathsPilot=false,lessonSteps=null,teachingRun=0,teachingTimer,pendingTeaching,finishTeaching,teachingAuto=true;
+    function teachingPageCounts(){
+      const active=lessonSteps.options.filter(p=>lessonSteps.chosen.has(p.index));
+      const base=active[0]?.count||0;
+      return {base,total:base+active.reduce((n,p)=>n+p.frames.length-1,0)};
+    }
     function showTeachingCount(){
+      const {base,total}=teachingPageCounts();
+      $('stepPagesWrap').hidden=$('stepPagesHelp').hidden=!$('teachingOn').checked;
+      $('stepPages').checked=false;
+      $('stepPages').disabled=total>160;
+      $('stepPageCount').textContent=total>160?'Choose fewer examples to use separate pages':'Use separate pages for each step ('+base+' → '+total+' slides)';
       const n=lessonSteps.chosen.size;
       $('teachingCount').textContent=$('teachingOn').checked?n+' slide'+(n===1?'':'s')+' animated':lessonSteps.options.length+' available';
     }
@@ -6205,11 +6223,20 @@
       if(lessonSteps?.custom){teachingAuto=false;toast('Review your custom animation choices after editing.');}
       refreshTeaching(600);
     });
+    $('teachingExamples').onclick=async()=>{
+      if(!smartMathsPilot)return;
+      const button=$('teachingExamples');button.disabled=true;
+      try{
+        const [examples]=await Promise.all([import('/teaching-library.js?v=1'),import('/teaching-preview.js?v=4')]);
+        await examples.browseExamples({subject:$('subject'),topic:$('topic'),focus:$('focus'),notify:toast});
+      }catch{toast('Could not open teaching examples. Please try again.')}
+      finally{button.disabled=false}
+    };
     $('rehearseTeaching').onclick=async()=>{
       const active=lessonSteps;
       if(!active)return;
       try{
-        await import('/teaching-preview.js?v=3');
+        await import('/teaching-preview.js?v=4');
         if(active!==lessonSteps)return;
         window.rehearseTeaching(active,(chosen,reducedMotion)=>{
           if(active!==lessonSteps)return;
@@ -6361,7 +6388,7 @@
         const status=$('driveExportStatus');
         status.style.display='block';
         const destination=isSlides?'Google Slides':'Google Drive';
-        const result=d.teachingResult==='animated'?' · Teaching animations included in the uploaded file':d.teachingResult==='standard'?' · Animations could not be added; saved standard slides':'';
+        const result=d.teachingResult==='pages'?' · Each teaching step is on its own page':d.teachingResult==='animated'?(isSlides?' · Uploaded with animations. Check playback after Google conversion.':' · Teaching animations included'):d.teachingResult==='standard'?' · Animations could not be added. Saved standard slides.':'';
         status.innerHTML=`${ICON('i-check')} Saved to ${destination}${result}${link?` · <a href="${esc(link)}" target="_blank" rel="noopener">Open file</a>`:''}`;
         toast(d.teachingResult==='standard'?'Animations could not be added. Saved standard slides.':`Saved to ${destination}.`,d.teachingResult==='standard'?'':'ok');
       }catch(err){ toast(err.message); btn.disabled=false; btn.innerHTML=orig; return; }
@@ -8133,6 +8160,7 @@
       if(user.role==='admin'){
         try{const me=await fetch('/api/me');smartMathsPilot=me.ok&&(await me.json()).smartMathsPilot===true;}catch{}
       }
+      $('teachingExamplesWrap').hidden=!smartMathsPilot;
       appReady=true;
       workspaceRecoveryKey = user.id ? 'ls_pending_lesson_saves_' + user.id : '';
       if (workspaceRecoveryKey && !pendingWorkspaceSaves.size) {
@@ -8162,7 +8190,7 @@
       loadLibrary(); loadTemplates(); loadWeekPlanner(); loadFrameworks(); loadRosters(true); loadPlanningSources(); loadAppConfig(); loadPracticeStatus(); loadPresets(); loadTeachingModels(); refreshCredits();
     }
     function showAuth(){
-      smartMathsPilot=false;refreshTeaching();
+      smartMathsPilot=false;$('teachingExamplesWrap').hidden=true;refreshTeaching();
       ++deskVersion;
       $('taskDialog').close?.();
       // flex, not block — #authScreen centres the card with align-items/

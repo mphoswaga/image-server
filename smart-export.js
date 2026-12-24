@@ -10,6 +10,7 @@ async function isolatedExport(
   plans,
   {
     validate,
+    pages = false,
     timeout = 15000,
     workerFile = require.resolve("./smart-worker"),
   } = {},
@@ -27,7 +28,7 @@ async function isolatedExport(
     try {
       if (original.length > 24 * 1024 * 1024) throw Error("size");
       worker = new Worker(workerFile, {
-        workerData: { original, plans },
+        workerData: { original, plans, pages },
         resourceLimits: {
           maxOldGenerationSizeMb: 192,
           maxYoungGenerationSizeMb: 16,
@@ -47,6 +48,15 @@ async function isolatedExport(
         throw Error("validation");
       const buffer = Buffer.from(result.file);
       if (validate) validate(buffer, deck);
+      if (pages) {
+        if (!(result.pages instanceof Uint8Array))
+          throw Error("missing stages");
+        return {
+          buffer: Buffer.from(result.pages),
+          animated: false,
+          staged: true,
+        };
+      }
       return { buffer, animated: true };
     } catch {
       if (digest(original) !== checksum)

@@ -229,4 +229,4 @@ async function demonstration(examples) {
   );
   return buffer;
 }
-module.exports = { enhance, verifySlide, demonstration };
+module.exports = { enhance, verifySlide, demonstration, draw };

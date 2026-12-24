@@ -5657,6 +5657,7 @@ function deckFilename(deck) {
   return `${deck.subject}-${deck.topic}.pptx`.replace(/[^a-z0-9.\-]/gi, '_');
 }
 
+require('./teaching-library').register(app,requireAuth);
 const smartTeaching = require('./smart-routes').register(app, { requireAuth, decks, applyDeckEdits, deckPptxBuffer, deckFilename, standardDownload });
 
 // Download — merges any text edits from the client, rebuilds, streams the file.
@@ -5882,14 +5883,14 @@ async function exportDeckToGoogle(req, res, { convertToSlides = false } = {}) {
       connectUrl: '/integrations/google-drive/connect',
     });
   }
-  const save = async ({ filename, buffer, animated }) => {
+  const save = async ({ filename, buffer, animated, staged }) => {
     try {
       const file = await googleDrive.uploadPptx(req.userId, { filename, buffer, convertToSlides });
       audit.log(convertToSlides ? 'google_slides.export' : 'google_drive.export', { userId: req.userId, deckId: req.params.id, fileId: file.id, filename, ip: req.ip });
       res.json({
         ok: true,
         kind: convertToSlides ? 'slides' : 'pptx',
-        ...(typeof animated === 'boolean' ? { teachingResult: animated ? 'animated' : 'standard' } : {}),
+        ...(typeof animated === 'boolean' ? { teachingResult: staged ? 'pages' : animated ? 'animated' : 'standard' } : {}),
         file: {
           id: file.id,
           name: file.name || filename,
@@ -5903,7 +5904,7 @@ async function exportDeckToGoogle(req, res, { convertToSlides = false } = {}) {
       return res.status(400).json({ error: err.message });
     }
   };
-  if (convertToSlides && req.body.teaching) return smartTeaching.exportGoogleSlides(req, res, save);
+  if (req.body.teaching) return smartTeaching.exportGoogleSlides(req, res, save);
   try {
     const buffer = await deckPptxBuffer(deck, req.body.edits, {approvedSlideCount:req.body.approvedSlideCount});
     return await save({ filename: deckFilename(deck), buffer });

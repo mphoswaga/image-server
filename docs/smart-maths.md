@@ -18,3 +18,11 @@ Teacher models across subjects can also use two to six short ordered steps or a 
 Teach, I Do, Model and Mini-Lesson can use the same layouts. Explain also qualifies in Explicit Instruction and 5E. Inquiry explanations and student activities stay on the standard path. An assigned alignment must identify a teacher model.
 
 Vocabulary and shortcut pairs use separate clicks for the cue and response. Comparisons reveal each side, concept diagrams add branches, and dated entries reveal in the supplied chronological order. Short explanations reveal one point at a time. The generator uses existing lesson content and does not infer missing definitions, dates or solutions. Unsupported combinations retain the standard slide.
+
+## Teaching library and export choices
+
+The manual subject and topic form includes **Browse animated teaching examples** for the owner pilot. Search the server-owned examples, preview in Class view, download a single editable PowerPoint, or use the example in the teaching focus. The last option fills the form, preserves existing focus text and asks before changing a populated subject or topic. Generation remains teacher initiated. An approved lesson takes precedence over the suggested model. No private lesson data is sent to the catalogue.
+
+Download, Save to Drive and Save to Google Slides share the verified animation selection. Native click playback depends on the destination application. To avoid relying on converted timings, select **Use separate pages for each step**. The checkbox shows the exact new count and resets after selection changes. Each selected model then gets one initial page followed by one page per click. Unselected pages retain their original content. The server rejects stale revisions, incorrect totals, more than eight selected examples and step copies over 160 pages. An unverifiable step copy never uploads automatically.
+
+To reproduce the subject packs run `node scripts/build-teaching-packs.cjs /tmp/animated.zip /tmp/pages.zip` with unused output names. The second archive is optional. Its short files contain up to eight examples and include an index of page ranges. Tests validate the generated files and a mock Google upload. Check actual converted playback before expanding the pilot.

@@ -255,13 +255,20 @@ window.rehearseTeaching = function (data, apply) {
     q("[data-prompt]").textContent = "Ask the class · " + frames[step].prompt;
     save.disabled = !chosen.size || chosen.size > 8;
     save.textContent =
-      "Apply to PowerPoint (" +
+      "Apply to export (" +
       chosen.size +
       " slide" +
       (chosen.size === 1 ? "" : "s") +
       ")";
   }
 
+  if (data.example) {
+    q("h2").textContent = data.options[0].task;
+    select.hidden = true;
+    include.parentElement.hidden = true;
+    save.parentElement.hidden = true;
+    q("small").hidden = true;
+  }
   q("section").hidden = false;
   select.onchange = () => draw(0);
   include.onchange = () => {

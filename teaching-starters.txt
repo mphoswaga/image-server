@@ -1,0 +1,448 @@
+[Mathematics]
+place value|4052
+partitioning|326
+expanded form|19008
+tens and ones|47
+hundreds and tens|680
+telling the time|3:45
+telling time|8:10
+analogue clocks|11:55
+reading clocks|12:00
+half past|6:30
+quarter past|2:15
+quarter to|9:45
+coordinates|(4, 7)
+cartesian plane|(0, 6)
+plotting points|(7, 3)
+ordered pairs|(3, 7)
+first quadrant|(5, 9)
+addition|58 + 99
+subtraction|1000 − 456
+multiplication|4 × 6
+division|24 ÷ 4
+equal groups|3 × 7
+equal sharing|20 ÷ 5
+arrays|5 × 8
+regrouping|999 + 1
+number bonds|7 + 3
+times tables|6 × 9
+fractions|2/8 + 3/8
+fraction bars|4/5 − 2/5
+decimals|Which is larger, 0.7 or 0.65?|Write 0.7 as 0.70.|70 hundredths is more than 65 hundredths.
+percentages|What is 25% of 60?|25% is one quarter.|60 ÷ 4 = 15
+ratio|Red and blue counters are in a 2 to 3 ratio. There are 20 counters.|Five equal parts make 20, so each part is 4.|There are 8 red and 12 blue counters.
+proportion|Three notebooks cost $6. What do five cost at the same rate?|One notebook costs $2.|Five cost $10.
+rounding|Round 347 to the nearest ten.|347 is 7 from 340 but only 3 from 350.|350 is closer.
+negative numbers|Start at −3 and move five steps right.|Three steps take you to zero.|Two more steps take you to 2.
+factors|Find the factor pairs of 18.|1 × 18 and 2 × 9 both make 18.|3 × 6 is the last pair before the pairs repeat.
+multiples|Is 42 a multiple of 7?|Count in sevens to 35, then add 7.|6 × 7 = 42, so it is.
+prime numbers|Which is prime, 11 or 12?|11 has just two positive factors, 1 and 11.|12 also divides by 2, so only 11 is prime.
+square numbers|A square has five rows of five dots.|Each row adds five more dots.|5 × 5 = 25, a square number.
+algebra|A bag holds n marbles. Add three more.|The starting amount is unknown.|The new amount is n + 3.
+equations|Solve x + 8 = 21.|Subtract 8 from both sides.|x = 13. Check that 13 + 8 = 21.
+sequences|Continue 4, 7, 10, 13 by the same step.|Each number increases by 3.|The next two numbers are 16 and 19.
+money|Pay $5 for a snack costing $3.65.|Count up 35 cents to $4, then add $1.|The change is $1.35.
+unit conversion|How many centimetres are in 2.4 m?|Each metre contains 100 centimetres.|2.4 × 100 = 240 cm
+elapsed time|How long from 09:45 to 10:20?|Allow 15 minutes to reach 10:00.|Add 20 more minutes for a total of 35.
+perimeter|A rectangle measures 6 cm by 4 cm.|Trace both long and both short sides.|6 + 4 + 6 + 4 = 20 cm
+area|A rectangle is 6 cm long and 4 cm wide.|Fit four rows of six unit squares inside.|The area is 24 cm².
+volume|A box measures 3 cm by 4 cm by 2 cm.|Each layer contains 12 unit cubes.|Two layers give 24 cm³.
+averages|Find the mean of 3, 5 and 10.|The total is 18 across three values.|18 ÷ 3 = 6
+probability|Pick one of three red and two blue beads at random.|Three of the five equally likely choices are red.|The probability of red is 3/5.
+angles|Is an angle of 75° acute or obtuse?|Compare it with a right angle of 90°.|75° is smaller, so the angle is acute.
+triangles|A triangle has sides of 5 cm, 5 cm and 6 cm.|Two sides have the same length.|This is an isosceles triangle.
+quadrilaterals|Is every square a rectangle?|A rectangle has four right angles.|A square meets that rule and also has four equal sides.
+polygons|Is a circle a polygon?|A polygon has straight sides.|A circle has a curved boundary, so it is not a polygon.
+symmetry|Fold a square along a diagonal.|The two triangles match exactly.|The diagonal is a line of symmetry.
+translation|Move (2, 3) four squares to the right.|Only the horizontal coordinate changes.|The new point is (6, 3).
+reflection|Reflect (3, 2) across the vertical axis.|Keep the height and reverse the horizontal distance.|The image is at (−3, 2).
+rotation|An arrow points north. Turn it a quarter turn clockwise.|A quarter turn is 90°.|The arrow now points east.
+3D shapes|How is a cube different from a square?|A square is flat. A cube has six square faces.|A cube has depth as well as length and width.
+nets|Could a row of six squares fold into a cube?|Four can wrap around the sides.|The row cannot close the top and bottom.
+capacity|Which holds more, 750 mL or 1 L?|Convert 1 L to 1000 mL.|The litre container holds 250 mL more.
+mass|Compare 1.2 kg with 950 g.|1.2 kg is 1200 g.|The first mass is 250 g greater.
+length|A ribbon runs from 3 cm to 16 cm on a ruler.|Subtract the starting mark from the end mark.|The ribbon is 13 cm long.
+[English]
+prefixes|un + kind = unkind
+suffixes|help + ful = helpful
+root words|play + er = player
+compound words|rain + bow = rainbow
+word families|play + ful = playful
+morphemes|re + read = reread
+nouns|The puppy sleeps.|Noun — puppy
+verbs|The kite rises.|Verb — rises
+adjectives|A bright star shines.|Adjective — bright
+adverbs|The rabbit hops quickly.|Adverb — quickly
+pronouns|She carries a basket.|Pronoun — She
+prepositions|A cat hides under my bed.|Preposition — under
+conjunctions|Ali sings and Jo dances.|Conjunction — and
+determiners|These shoes fit.|Determiner — These
+articles|An owl hoots.|Article — An
+subject and predicate|Birds sing.|Subject — Birds|Predicate — sing
+past tense|Mina walked home.|Past tense — walked
+present tense|Sam plays tennis.|Present tense — plays
+future tense|We will travel soon.|Modal verb — will|Main verb — travel
+parts of speech|The small bird sings.|Adjective — small|Noun — bird|Verb — sings
+grammar|They read quietly.|Pronoun — They|Verb — read|Adverb — quietly
+inference|Kai shook the drops from his umbrella. What might the weather be like?|An umbrella covered in drops is a clue.|It probably rained, but the text does not say so directly.
+comprehension|Mia fed the fish before she ate breakfast. What came first?|The word “before” tells us the order.|Mia fed the fish first.
+main idea|Bees carry pollen. Butterflies carry it too.|Both sentences describe the same job.|Different insects can help pollinate plants.
+prediction|The glass is wobbling near the edge of a table.|It is unstable and close to a drop.|It might fall unless someone steadies it.
+character traits|Noah returned the wallet without taking any money.|He could have kept it but chose to give it back.|His action suggests honesty.
+setting|Waves washed over our toes as we collected shells.|Waves and shells are clues to a place.|The scene is probably on a beach.
+point of view|I held my breath as the curtain rose.|The narrator uses “I” to describe the moment.|The story is told in the first person.
+author intent|Join our clean-up on Saturday and bring a friend!|The writer asks the reader to act.|The purpose is to persuade people to attend.
+fact and opinion|Our park has two slides. It is the best park.|We can count the slides.|“Best” expresses a personal judgement.
+similes|The pond was like a mirror.|“Like” connects two different things.|The simile suggests a smooth, reflective surface.
+metaphors|The classroom was a beehive.|A classroom is described as something else.|The metaphor suggests busy activity.
+personification|The wind whispered through the grass.|Whispering is a human action.|The writer gives the wind a human quality.
+alliteration|Six silver snakes slid silently.|Listen to the sound at the start of each word.|The repeated s sound creates alliteration.
+poetry|Soft rain falls. The quiet garden calls.|Read the two endings aloud.|“Falls” and “calls” rhyme.
+phonics|What sound starts the word ship?|Look at the letters sh together.|Two letters represent one sound, /sh/.
+blending|Blend the sounds /m/ /a/ /p/.|Say them slowly, then close the gaps.|The word is map.
+segmenting|How many sounds can you hear in fish?|Stretch the word into /f/ /i/ /sh/.|Four letters represent three sounds.
+syllables|Clap the parts of banana.|Say ba, na, na.|Banana has three syllables.
+spelling|Add ing to make.|Drop the final silent e before adding ing.|The new spelling is making.
+capital letters|Find the missing capitals in “mia visits hanoi.”|A sentence and each proper name need capitals.|Mia visits Hanoi.
+punctuation|Which mark belongs after “Where is my coat”?|The speaker asks a direct question.|Where is my coat?
+commas|I packed socks shoes and a hat.|Separate the first two items with a comma.|I packed socks, shoes and a hat.
+apostrophes|The bicycle belongs to one child.|Add an apostrophe and s to child.|The child’s bicycle is red.
+direct speech|Maya says she is ready. Write her exact words.|Put the spoken words inside quotation marks.|Maya said, “I am ready.”
+paragraphs|The first scene is in a garden. The next begins at school.|The place and time have changed.|Start a new paragraph for the school scene.
+story planning|A child loses a key. What could happen next?|A muddy trail leads to the dog’s bed.|The child finds the key under a blanket.
+persuasive writing|How could we persuade the class to plant a tree?|Give a reason the audience cares about.|Plant a tree so we can read in the shade.
+editing|The dogs runs fast. Which word needs changing?|The subject dogs is plural.|The dogs run fast.
+summarising|Jo packed a bag, boarded a bus and reached the beach.|Keep the main action and destination.|Jo travelled to the beach by bus.
+[Science]
+food chains|Grass|Rabbit|Fox
+food chain|Leaves|Caterpillar|Blue tit
+producers and consumers|Algae|Snail|Duck
+energy transfer in ecosystems|Grass|Cricket|Frog|Snake
+parts of a plant|diagram
+plant parts|diagram
+plant cell|diagram
+animal cell|diagram
+water cycle|diagram
+plant life cycle|Seed|Seedling|Adult plant|New seeds
+life cycles|Egg|Tadpole|Froglet|Adult frog
+germination|What might emerge first from a bean seed?|The seed takes up water and its coat splits.|A young root usually emerges before the shoot.
+pollination|A bee carries pollen from one flower to another.|Some pollen brushes onto the second flower’s stigma.|This transfer is pollination.
+metamorphosis|Egg|Caterpillar|Pupa|Butterfly
+rock cycle|How can loose sand become sandstone?|Layers of sediment build up and compact.|Minerals cement the grains together over time.
+carbon cycle|Where does the carbon in a leaf come from?|Plants take carbon dioxide from the air.|Photosynthesis uses that carbon to make sugars.
+phases of the moon|Why does the Moon seem to change shape?|The Sun lights half the Moon at a time.|As the Moon orbits Earth, we see different amounts of its lit half.
+habitats|Why might a frog live near a pond?|The pond provides water and places to shelter.|The habitat also supports its aquatic tadpoles.
+adaptations|How do broad paws help an animal on snow?|The paws spread its weight over a wider area.|It sinks less deeply into soft snow.
+vertebrates|A snake has no legs. Is it a vertebrate?|The key feature is a backbone, not legs.|Snakes have backbones, so they are vertebrates.
+invertebrates|A crab has a hard shell. Does it have a backbone?|Its supporting skeleton is on the outside.|Crabs lack a backbone and are invertebrates.
+classification|Group a bat, a robin and a cat by animal class.|Bats and cats feed milk to their young.|Both are mammals. A robin is a bird.
+solids and liquids|Move a stone and some water into a new container.|The stone keeps its shape. Water flows.|Liquid water takes the shape of its container.
+states of matter|What connects ice, liquid water and water vapour?|Each consists of water molecules.|The same substance can exist in three states.
+properties of materials|Which would make a better window, clear glass or wood?|Light passes through clear glass.|Transparency makes glass useful for windows.
+conductors and insulators|Why is the copper in a cable covered with plastic?|Copper conducts electricity well.|The plastic coating insulates the conductor.
+reversible changes|Can melted ice become solid again?|Liquid water freezes when cooled enough.|Melting ice is a reversible change.
+mixtures|How could you separate gravel from sand?|The particles have different sizes.|A suitable sieve retains gravel and lets sand through.
+solutions|Salt seems to disappear in water. Where is it?|The salt spreads through the water as dissolved particles.|The solution still contains the salt.
+acids and bases|Compare solutions at pH 3 and pH 9 at room temperature.|A pH below 7 is acidic. A pH above 7 is alkaline.|The first is acidic and the second is alkaline.
+renewable energy|Why is wind a renewable energy source?|Air movements continually form as Earth heats unevenly.|Using wind today does not exhaust a fixed fuel supply.
+photosynthesis|How does a leaf make sugar?|A plant uses light energy, carbon dioxide and water.|Photosynthesis produces sugars and releases oxygen.
+digestion|Why must large food molecules be broken down?|Many are too large to pass through the gut wall.|Digestion turns them into smaller molecules that can be absorbed.
+respiration|Why do active muscles need more oxygen?|Working muscles need more energy.|Aerobic respiration uses oxygen to release energy from food.
+circulation|How does oxygen get from the lungs to a foot?|Oxygen enters the blood in the lungs.|The heart pumps oxygen-rich blood towards the foot.
+skeleton|What protects the brain from many bumps?|Hard bones surround the brain.|Together these bones form the skull.
+muscles|How does the elbow bend?|The biceps contracts and pulls on a bone.|Muscles pull rather than push bones.
+senses|How could you recognise a bell with your eyes closed?|The ringing produces vibrations in the air.|Hearing helps you identify the source.
+nutrition|Why do different foods have different roles?|Beans supply protein. Fruit can supply vitamins and fibre.|A varied diet provides a range of nutrients.
+teeth|Which teeth help us grind food?|Look for broad surfaces near the back of the mouth.|Molars crush and grind food.
+evaporation|How does a wet towel dry without boiling?|Water molecules escape from the surface.|Liquid water changes into water vapour.
+condensation|Where do drops on the outside of a cold glass come from?|Water vapour in the surrounding air cools.|It condenses into liquid droplets.
+melting|Why does ice turn into water in a warm room?|Energy transfers from the room to the ice.|The solid melts into a liquid.
+freezing|What happens to liquid water in a freezer?|Water loses energy to the colder surroundings.|It freezes into solid ice.
+dissolving|How does stirring affect sugar dissolving in water?|Stirring moves fresh water past the sugar surface.|The sugar generally dissolves faster.
+filtration|Can filter paper separate sand and dissolved salt from water?|Sand is trapped, but dissolved salt passes through.|The filtered liquid is still salt water.
+electric circuits|Why does a bulb go out when a switch opens?|The switch breaks the conducting path.|Current stops flowing through the bulb.
+magnets|Bring two north poles close together. What force acts?|Like magnetic poles repel.|The magnets push apart.
+forces|Can a moving ball change direction without stopping?|A sideways force changes its motion.|A force can change direction as well as speed.
+gravity|What happens after a ball reaches the top of its flight?|Earth continues to pull it down.|The ball speeds up as it falls.
+friction|Why does a toy car often stop sooner on carpet?|Carpet resists the movement of its wheels.|More resistance slows the car sooner.
+sound|Why does a plucked string make a sound?|The string vibrates and moves nearby air.|The vibrations travel as sound waves.
+light|How can you see a book that makes no light?|Light from a source strikes the page.|Some light reflects into your eyes.
+shadows|Why does a book cast a shadow?|The book blocks light from reaching part of a surface.|The darker region is the shadow.
+reflection|A ray hits a mirror at 30° to the normal.|Measure both angles from the perpendicular line.|The reflected ray also makes an angle of 30°.
+earth and space|What keeps the Moon in orbit around Earth?|The Moon moves forward as gravity pulls it towards Earth.|Its path curves around Earth.
+solar system|What do Earth and Mars orbit?|Both are planets in the same solar system.|Both orbit the Sun.
+day and night|Why does the Sun seem to set?|Earth turns and our location faces away from the Sun.|Our part of Earth enters night.
+seasons|Why is June warmer in much of the Northern Hemisphere?|The north tilts towards the Sun in June.|Longer days and more direct sunlight increase heating.
+fair tests|Does a longer ramp change how far a toy car rolls?|Keep the car, surface and ramp angle the same.|Change the ramp length and repeat each measurement.
+[Geography]
+coordinates|(3, 6)
+plotting points|(6, 3)
+cartesian coordinates|(8, 2)
+water cycle|diagram
+hydrological cycle|diagram
+map reading|A map shows a small tent beside a lake. What does it mean?|Find the matching symbol in the map key.|If the key labels it as a campsite, that is what the tent marks.
+compass directions|Face north and turn a quarter turn left.|Follow the compass from north towards the left.|You now face west.
+map scale|On a map, 1 cm represents 2 km. A path measures 4 cm.|Each centimetre stands for two kilometres.|The path is 8 km long.
+grid references|A feature lies in the square east of line 23 and north of line 41.|Read the left edge before the bottom edge.|The four-figure grid reference is 2341.
+latitude|A town lies at 12° S. What does S tell us?|Latitude is measured north or south of the Equator.|The town lies 12 degrees south of the Equator.
+longitude|A city is at 30° E. What is the starting line?|Longitude is measured from the prime meridian.|The city is 30 degrees east of that meridian.
+time zones|It is noon at UTC+2. What time is it at UTC+7?|The difference between the offsets is five hours.|It is 17:00 at UTC+7.
+contours|Two slopes have the same contour interval. Which is steeper?|Look for the same rise over a shorter distance.|The closer contour lines indicate the steeper slope.
+erosion|A river carries pieces of its bank downstream.|The moving water removes material.|This removal is erosion.
+weathering|Water freezes in a crack and splits a rock.|The fragments have not yet moved away.|Breaking rock down in place is weathering.
+deposition|A river slows as it enters a lake.|The flow can carry less sediment.|Some sediment settles to the bottom.
+volcanoes|What do we call molten rock below and above the surface?|Underground, molten rock is magma.|Once it erupts onto the surface, it is lava.
+earthquakes|Why can the ground shake near a fault?|Stress builds as rocks resist movement.|A sudden slip sends out seismic waves.
+plate tectonics|What happens at a spreading ocean ridge?|Two plates move apart and magma rises.|Cooling magma forms new oceanic crust.
+flooding|Why might heavy rain flood a paved street?|Little water soaks through the paving.|Runoff can reach drains faster than they can carry it away.
+continents|How do Vietnam and South Africa differ in location?|Vietnam is in Asia. South Africa is in Africa.|The two countries are on different continents.
+oceans|Which ocean stretches from eastern Asia to western North America?|Look east of Japan and west of California.|The Pacific Ocean lies between them.
+countries|Is Africa a country?|Africa contains many countries, including Kenya and Ghana.|Africa is a continent.
+capital cities|Is Vietnam’s largest city its capital?|Ho Chi Minh City is larger by population.|Hanoi is the capital.
+rivers|Where does a river begin and end?|Its starting point is the source.|Its mouth is where it enters another body of water.
+mountains|Why might a mountain summit be cooler than the valley?|Air pressure decreases with height.|Rising air expands and cools.
+coasts|How can a headland form?|Softer rock can erode faster than nearby harder rock.|The more resistant rock projects into the sea.
+deserts|Can a desert be cold?|Deserts receive very little precipitation.|Parts of Antarctica are polar deserts.
+rainforests|Why is a tropical rainforest floor often dim?|Leaves in the canopy intercept sunlight.|Less light reaches the ground.
+biomes|Why do different regions support different plants?|Temperature and rainfall affect plant growth.|Similar climates can support similar biomes.
+climate zones|How do tropical and polar regions receive sunlight?|Sunlight usually strikes the tropics more directly.|Polar regions receive less solar energy per unit area.
+weather and climate|It rained today. Does that tell us the climate?|One wet day describes the weather.|Climate describes patterns over many years.
+settlements|Why might a settlement grow beside a river?|A river can provide water and transport.|Those benefits may attract people despite flood risk.
+urbanisation|The share of people living in towns rises from 40% to 60%.|A larger proportion of the population now lives in urban areas.|This change is urbanisation.
+migration|A family moves to another region to find work.|A job opportunity attracts the family.|Employment can be a pull factor in migration.
+population|Two towns have 5000 residents each. One covers half the area.|Compare people per square kilometre.|The smaller town has twice the population density.
+trade|A farmer sells coffee to another country.|The seller’s country exports coffee.|The buyer’s country imports it.
+natural resources|What connects timber, fresh water and sunlight?|People use all three and they occur in nature.|They are natural resources.
+sustainability|How could a school reduce waste from bottled water?|Provide refill stations and reusable bottles.|Count discarded bottles before and after the change.
+[ICT]
+input process output|Type a letter|Read the key|Show the letter
+ipo model|Enter 2 + 3|Add numbers|Display 5
+input processing output|Scan a code|Find item|Show price
+algorithms|A robot must move two squares and then turn left.|Move forward twice, then turn left.|Changing the order can change where the robot ends up.
+sequencing|A sprite must say hello after reaching the door.|Move to the door first.|Put the speech block after the movement block.
+debugging|A robot must move three squares. Its code says move, move.|Trace the two instructions. It stops one square early.|Add one more move and run the code again.
+variables|Set score to 2|Change score by 5|Change score by -3
+loops|A sprite takes 5 steps inside a loop that runs 4 times.|Each pass adds another 5 steps.|The sprite takes 20 steps in total.
+repetition|A robot flashes its light three times.|One flash means switching on and then off.|Repeat that pair three times.
+selection|If the path is clear, move. Otherwise, wait. A wall is ahead.|The condition is false.|The robot waits.
+conditionals|A game gives a badge if the score is at least 10.|The score is exactly 10.|The condition includes 10, so the player gets the badge.
+events|What starts a script that begins with “when space key pressed”?|The script waits for its event.|Pressing the space bar starts the script.
+scratch|Set lives to 3|Change lives by -1|Change lives by -1
+codequest|A pirate faces north. Turn right, then move one square.|The turn changes direction but not position.|The pirate ends one square east of the start.
+robotics|A rover stops when a sensor detects a nearby object.|The sensor provides an input to the controller.|The controller tells the motors to stop.
+flowcharts|A diamond asks whether a file exists.|Follow the yes branch if the file is present.|The no branch can lead to creating a new file.
+pseudocode|SET total TO 6. ADD 4 TO total. DISPLAY total.|Trace the stored value after the addition.|The displayed value is 10.
+computer parts|Monitor: Shows text and pictures.|Keyboard: Lets us type letters and numbers.|Mouse: Moves the pointer on the screen.|Speakers: Play sounds.
+parts of a computer|Webcam: Captures video.|Monitor: Shows the image.|Speakers: Play audio.
+parts of the computer|Keyboard: Enters text.|Mouse: Selects items.|Printer: Makes a paper copy.
+computer components|System unit: Houses the main processing components.|Monitor: Displays the results.
+computer hardware|Mouse: Controls the pointer.|Webcam: Captures images.|Printer: Produces printed pages.
+what is a computer|What happens when you type your name?|A computer receives keystrokes and processes them.|It can display the text and store it in a file.
+hardware|Screen: Displays visual output.|Keyboard: Sends key presses.|Speaker: Produces sound.
+software|Can you hold a drawing app in your hand?|You can hold the tablet that runs the app.|The app is software. The tablet is hardware.
+input devices|Keyboard: Enters letters and numbers.|Mouse: Sends clicks and movement.|Webcam: Captures images.
+output devices|Monitor: Shows images.|Speakers: Play sound.|Printer: Prints on paper.
+storage devices|A pupil saves a drawing to a USB drive.|The drive stores the file after the computer shuts down.|The pupil can open the saved file again later.
+operating systems|What helps different apps use the same printer?|The operating system manages access to devices.|It helps coordinate print requests from different apps.
+networks|Two computers use the same classroom printer.|The devices exchange data over a connection.|A network lets them share the printer.
+internet|How is the web different from the internet?|The internet connects networks around the world.|The web is one service that uses the internet.
+digital footprints|You post a drawing and later delete it.|Someone may already have saved a copy.|A digital footprint can remain after a post is removed.
+passwords|A friend wants to borrow your account for a game.|Sharing the password gives them access as you.|Keep it private and ask an adult to help them sign in separately.
+online safety|An unfamiliar player asks for your home address.|An address is private information.|Do not share it. Tell a trusted adult.
+cyberbullying|A group keeps sending unkind messages about a classmate.|Forwarding the messages can spread the harm.|Support the classmate and report it to a trusted adult.
+copyright|A picture appears in search results. Can you reuse it?|Finding the picture does not give permission.|Check its licence and follow the credit requirements.
+search engines|Your search for jaguar shows cars and animals.|Add words that identify the meaning you want.|Try “jaguar animal habitat” and check the sources.
+files and folders|Where should a saved picture called Turtle.png go?|A file holds the picture. A folder groups related files.|Move Turtle.png into the Animals folder.
+file management|Three files are all named Final in different folders.|Rename each file to describe its contents.|A name such as River_Map_v2 makes the correct version easier to find.
+document creation|How can you make a new document easy to find?|Give it a clear name and choose the correct folder.|Save it and reopen it from that folder to check.
+formatting|The heading looks the same as the paragraph.|Select just the heading and apply a heading style.|The title now stands out without changing the paragraph.
+copy and paste|How can you repeat a sentence without retyping it?|Select the sentence, copy it and place the cursor at the destination.|Paste and check that the original is still there.
+keyboard shortcuts|Copy: Ctrl + C|Paste: Ctrl + V|Undo: Ctrl + Z
+presentations|A slide contains a long paragraph and a tiny picture.|Choose the main idea and enlarge the relevant detail.|Move extra explanation into the speaker notes.
+spreadsheets|A cell in column B and row 4 holds the number 12.|The column letter comes before the row number.|Its address is B4. Its value is 12.
+cells and ranges|Which cells belong to A2 through A5?|Keep column A and include both end rows.|A2, A3, A4 and A5 make up the range A2:A5.
+formulas|A1 contains 6 and A2 contains 4. What does =A1+A2 show?|The formula adds the two cell values.|It shows 10. Changing A2 to 5 changes the result to 11.
+sorting|Sort 18, 4 and 12 in ascending order.|Start with the smallest number.|The order is 4, 12, 18. Keep related row data together.
+filtering|A table lists red, blue and green toys. Filter for blue.|The rows for other colours are hidden.|Clearing the filter shows every row again.
+data handling|Five pupils choose cats and three choose dogs.|Record the two totals under clear headings.|Two more pupils chose cats than dogs.
+databases|A library keeps one row for each book copy.|The title and copy number are separate fields.|Together the fields describe one record.
+digital research|Two websites give different facts about the same animal.|Check the author, date and evidence on each site.|Compare the claims with another reliable source.
+source evaluation|An unsigned post claims a new planet was found yesterday.|Look for the original announcement and its date.|Treat the claim as unverified until reliable evidence supports it.
+image editing|A photo has an unwanted border. Should you crop or resize?|Resizing changes the dimensions of the whole image.|Crop to remove the border and save a copy.
+animation|A ball appears farther right in each frame.|Show the frames in order.|Small changes in position create the impression of movement.
+email|A class email needs a subject line about Friday’s trip.|“Hello” gives little information.|“Friday trip departure time” helps readers find the message.
+[History]
+chronology|1903 — The Wright brothers make a powered flight.|1961 — Yuri Gagarin orbits Earth.|1969 — Apollo 11 lands on the Moon.
+timelines|1453 — Constantinople falls to Ottoman forces.|1492 — Columbus reaches the Caribbean.|1517 — Luther challenges the sale of indulgences.
+early civilisations|Why did many early settlements grow near rivers?|Rivers supplied water and fertile land for crops.|Reliable harvests could help support larger communities.
+ancient egypt|Why did the Nile matter to farmers in ancient Egypt?|Seasonal floods left fertile silt on the land.|Farmers used the floodplain to grow crops.
+ancient greece|Could everyone vote in ancient Athens?|Participation was limited to adult male citizens.|Women, enslaved people and resident foreigners were excluded.
+roman empire|How could a network of roads help Rome govern distant places?|Roads helped messengers and soldiers travel.|Orders and news could move between provinces.
+middle ages|Why might a medieval castle stand on a hill?|Height gave defenders a wider view.|Approaching groups could be spotted earlier.
+renaissance|How did printing help new ideas spread in Europe?|Printers could produce many copies of a text.|More readers could compare and discuss the same ideas.
+industrial revolution|What changed when spinning moved into factories?|Machines could spin several threads at once.|Production grew and many workers moved to factory towns.
+world war one|1914 — The First World War begins.|1918 — An armistice stops fighting on the Western Front.|1919 — The Treaty of Versailles is signed.
+world war two|1939 — Germany invades Poland.|1941 — Japan attacks Pearl Harbor.|1945 — The Second World War ends.
+independence|1947 — India gains independence.|1957 — Ghana gains independence.|1963 — Kenya gains independence.
+civil rights|1954 — Brown v. Board challenges school segregation.|1955 — The Montgomery bus boycott begins.|1964 — The US Civil Rights Act becomes law.
+space exploration|1957 — Sputnik 1 orbits Earth.|1961 — Yuri Gagarin becomes the first human in space.|1969 — Humans first walk on the Moon.
+inventions|1876 — Bell receives a US telephone patent.|1903 — The Wright brothers fly at Kitty Hawk.|1947 — A working transistor is demonstrated.
+history of transport|1825 — The Stockton and Darlington Railway opens.|1886 — Benz patents a motor car.|1903 — A powered aircraft flies at Kitty Hawk.
+primary sources|A sailor writes a diary during a voyage.|The writer records a first-hand experience.|The diary is a primary source for that voyage.
+secondary sources|A historian compares letters written during a voyage.|The historian interprets several original accounts.|The resulting history book is a secondary source for the voyage.
+artefacts|An old clay bowl has black marks underneath.|Heat from a fire might have caused the marks.|Cooking is one possible use. What else could explain them?
+oral history|Two people remember the same festival differently.|Each saw it from a different place.|Compare both accounts with photographs or programmes.
+local history|An old photograph shows a field where the school now stands.|Compare landmarks in the photograph with a current map.|The evidence can show how land use changed.
+historical evidence|A letter says a bridge opened in May. A newspaper says June.|Check whether each date refers to the same event.|One might describe first use and the other an official opening.
+historical significance|Why might a new railway matter long after it opens?|Look at changes to travel, trade and jobs.|A lasting change affecting many people can be historically significant.
+cause and effect|A bridge opens between two towns.|Travel between the towns becomes quicker.|More people may choose to work across the river.
+continuity and change|Compare a handwritten letter with an email.|Both let people send written messages.|The method and speed of delivery have changed.
+historical perspectives|How might a railway owner and a farmer view a new line?|The owner sees trade. The farmer may lose land.|Different interests can shape accounts of the same event.
+[Art and Design]
+primary colours|Which starting colours are used in a traditional school paint wheel?|Find red, yellow and blue.|These are the primary colours in this model.
+secondary colours|Which colour can yellow and blue paint make?|Mix a little blue into yellow.|The resulting green is a secondary colour in this paint model.
+colour mixing|What happens if you mix white paint into red?|White makes the red lighter.|The pink mixture is a tint of red.
+warm and cool colours|Compare a sunset painted orange with one painted blue.|Orange often feels warm. Blue often feels cool.|Colour choice can change the mood of a scene.
+complementary colours|Find blue on a traditional red, yellow and blue colour wheel.|Look directly across the circle.|Orange is opposite blue. They form a complementary pair.
+line|Draw a calm sea and then a stormy sea.|Compare long horizontal lines with short jagged ones.|The direction and shape of a line can suggest movement.
+texture|How could a flat drawing suggest rough bark?|Compare uneven marks with a smooth wash.|The marks create visual texture.
+shape|How can three straight lines enclose a space?|Join each end to the next.|The enclosed shape is a triangle.
+form|How could a circle look like a ball?|Shade one side and leave a highlight on the other.|Light and dark tones suggest three-dimensional form.
+tone|Draw three squares with the same pencil.|Change the pressure from light to firm.|The squares show a range of tones.
+contrast|Place a pale yellow star on white, then on dark blue.|Compare how clearly its edges stand out.|The darker background creates stronger tonal contrast.
+pattern|Circle, square, square, circle, square, square. What repeats?|Find the shortest repeating group.|One circle and two squares form the unit.
+symmetry|Fold paper and cut half a heart beside the fold.|Open the paper and compare the two sides.|The fold marks a line of symmetry.
+perspective|Why do railway tracks seem to meet in the distance?|The gap looks narrower farther away.|Draw the edges towards the same vanishing point.
+composition|Move the main object from the centre to one side.|Compare the empty space around it.|Placement changes the balance of the picture.
+portraits|How can a portrait suggest what someone enjoys?|Look at the objects beside the sitter.|A violin might suggest an interest in music.
+landscapes|How can a drawing show a distant hill?|Overlap part of it with a larger tree in front.|The overlap helps separate foreground and background.
+sculpture|What changes when you walk around a sculpture?|Different surfaces come into view.|A sculpture can be explored from several angles.
+collage|How could torn paper suggest waves?|Layer strips with uneven edges.|Overlapping edges suggest moving water.
+[Music]
+rhythm|clap rest clap clap
+beat|clap clap clap clap
+pulse|clap rest clap rest
+rests|rest clap rest clap
+rhythmic patterns|clap clap rest clap
+body percussion|clap clap clap rest
+pitch|Sing the same syllable on two different notes.|Keep the loudness similar.|The higher or lower sound is a change in pitch.
+tempo|Clap a pattern slowly, then repeat it faster.|Keep the pattern in the same order.|The speed of the beat is the tempo.
+dynamics|Say the same line softly, then loudly.|Keep the pace steady.|The change in loudness is a change in dynamics.
+timbre|A flute and a violin play the same note.|Listen for the different qualities of sound.|The distinctive sound of each instrument is its timbre.
+duration|Hold one note for one beat and another for four.|Compare how long the sounds last.|The second has four times the duration.
+instruments|What vibrates when a guitar is plucked?|The string moves back and forth.|The body helps transfer the vibration to the air.
+instrument families|Why are a violin and a cello in the same family?|Both use vibrating strings to create sound.|They belong to the string family.
+melody|Sing three notes in order, C, D, E.|Listen to the rise from one note to the next.|The sequence of pitches forms a short melody.
+harmony|Sing one note while a partner sings a different note.|Listen to the two pitches together.|The combination creates harmony.
+notation|A crotchet lasts one beat in this example.|A minim lasts twice as long.|One minim occupies the same time as two crotchets.
+ostinato|Repeat a short tapping pattern under a song.|Keep the pattern the same as the melody changes.|The repeated musical pattern is an ostinato.
+musical form|A song begins with A, changes to B and returns to A.|Listen for the return of the opening section.|The structure is ABA.
+[Physical Education]
+balance|Compare a narrow stance with a wider stance.|Notice the size of the base beneath you.|A wider base can make balancing easier.
+coordination|Watch a partner bounce and catch a ball.|Notice when the eyes follow the ball and the hands move.|The eyes and hands work together.
+agility|A player changes direction around a cone.|Look for a controlled change of speed and direction.|Agility combines quick movement with control.
+warm up|Which comes first, gentle movement or full-speed play?|Begin with gentle movements related to the activity.|Increase the pace gradually.
+cool down|How might a fast game end gradually?|Move from a light jog to a walk.|Notice how breathing changes as the pace slows.
+running|Compare two runners moving at the same speed.|One takes shorter, quicker steps.|Different combinations of stride length and rate can give the same speed.
+jumping|Compare the start and end of a small jump.|Watch how the knees bend on landing.|A controlled landing finishes in balance.
+throwing|Where should an underarm throw finish?|Watch the hand after the ball leaves it.|The hand follows through towards the target.
+catching|Why might a catcher move their hands back slightly?|The ball slows over a longer time.|This can make the catch softer.
+passing|A teammate is running into open space.|Predict where the teammate will be when the ball arrives.|A pass just ahead can meet the moving player.
+dribbling|How can a footballer keep the ball close?|Compare a hard kick with gentle touches.|Small touches make it easier to change direction.
+striking|A bat meets a ball off centre.|Watch where the ball travels.|The contact point and bat angle affect direction.
+gymnastics|How can two balances become a sequence?|Plan a controlled movement between them.|A clear start, transition and finish connect the balances.
+dance|Perform the same arm movement high and low.|Keep its timing the same.|Changing the level changes the shape of the dance.
+teamwork|One teammate has not received a pass.|Look for a safe chance to include them.|Calling a name and making space can help the team.
+fair play|Two players disagree about whether a ball went out.|Pause and listen to both views.|Use the agreed rule or ask the referee.
+[Languages]
+greetings|How could you greet someone in French during the day?|Listen to the phrase “Bonjour”.|It means hello or good day.
+introductions|A speaker says “Je m’appelle Lina.”|Listen for the name at the end.|The speaker is saying “My name is Lina.”
+numbers|Count three objects in Spanish.|Say “uno, dos, tres”.|“Tres” means three.
+colours|What colour is “un chat noir” in French?|The adjective noir follows the noun chat.|It means a black cat.
+family|A Spanish speaker says “mi hermana”.|“Mi” means my and “hermana” means sister.|The phrase means my sister.
+food|What does the French word “pain” mean in a bakery?|Use the setting as a clue.|In French, “pain” means bread.
+clothes|Which item is “un sombrero” in Spanish?|Think of something worn on the head.|The word means a hat.
+weather|In French, someone says “Il pleut.”|Imagine people opening umbrellas.|The sentence means “It is raining.”
+school|What does “mi escuela” mean in Spanish?|The word escuela means school.|The phrase means my school.
+directions|A French sign points “à gauche”.|Compare it with “à droite”, which means right.|“À gauche” means left.
+transport|A French speaker says “en train”.|The phrase describes a way to travel.|It means by train.
+daily routines|A Spanish speaker says “Leo cada día.”|“Cada día” means every day.|The sentence means “I read every day.”
+time|What time is “Il est deux heures” in French?|The number deux means two.|It is two o’clock.
+questions|What does “¿Dónde está el parque?” ask in Spanish?|“Dónde” asks about a place.|The question means “Where is the park?”
+conversation|Someone says “Gracias” in Spanish.|They are thanking you.|You could reply “De nada”, meaning “You’re welcome.”
+descriptions|What does the French phrase “une petite maison” describe?|“Petite” gives a clue about size.|It means a small house.
+animals|Which animal is “el gato” in Spanish?|Listen for the noun gato.|It means the cat.
+days of the week|What comes after lundi in French?|Lundi means Monday.|Mardi is Tuesday.
+[Design and Technology]
+design brief|A pupil needs a pencil holder for a narrow desk.|List the objects it must hold and the available space.|A useful brief states who needs it and what it must do.
+research|What should we find out before designing a lunch bag?|Ask users what they carry and measure their containers.|Use those findings to choose the dimensions.
+sketching|How can a sketch explain a folding stand?|Draw the open and folded positions.|Add an arrow to show the movement.
+prototyping|Why make a paper version of a box first?|A paper model lets us check size and folds.|Change the design before using the final material.
+testing|How could you compare two model bridges fairly?|Use the same span and add equal loads in the same way.|Record how much each bridge bends.
+evaluation|A holder fits six pens but tips over with one.|Compare the result with the original requirements.|A wider base may improve stability.
+structures|A square frame made of hinged sticks can lean sideways.|Add a diagonal brace to form triangles.|The braced frame resists changing shape.
+mechanisms|What moves when a door opens?|The door turns around the hinge.|The hinge guides the movement.
+levers|Why is a door handle usually far from the hinges?|A larger distance increases the turning effect of a force.|Less force is needed for the same turning effect.
+gears|Two touching spur gears turn together.|The first rotates clockwise.|The second rotates anticlockwise.
+pulleys|A rope passes over a fixed pulley.|Pull down on one end.|The load rises as the pulley changes the direction of the pull.
+bridges|Why might a paper bridge have folds?|Compare a flat sheet with a folded one across the same gap.|Folds can increase stiffness without adding material.
+materials|Choose a material for a reusable rain cover.|Compare absorbent cotton with waterproof fabric.|Waterproof fabric better meets the requirement.
+textiles|How does woven cloth hold together?|Look for threads crossing over and under each other.|The two sets of threads interlace.
+product design|A water bottle is easy to carry but hard to open.|Ask users where their grip slips.|Test a textured lid against the original.
+[Global Perspectives]
+community|Who uses the local park at different times?|Compare the needs of children, walkers and neighbours.|A plan can include space for both quiet and active use.
+rights and responsibilities|Everyone should have a chance to speak.|What helps another person exercise that right?|Listening and taking turns give others space to contribute.
+democracy|A class votes between two activities.|Count the votes using the agreed rules.|Discuss how to include those who preferred the other activity.
+elections|What makes a class election fair?|Give each candidate the same speaking time.|Use the same voting and counting rules for everyone.
+diversity|Two classmates celebrate different holidays.|Ask what each celebration means to the person.|People can share a classroom and have different traditions.
+culture|Two families prepare the same dish differently.|Compare ingredients and family stories.|One example cannot represent an entire culture.
+identity|Someone is a swimmer, a sibling and a reader.|Each role describes a different part of their life.|A person can have several overlapping identities.
+emotions|A pupil goes quiet before performing.|They might feel nervous or simply be concentrating.|Ask how they feel instead of assuming.
+friendship|A new pupil is standing alone at break.|A classmate invites them to join a game.|A friendly invitation leaves room to say yes or no.
+conflict resolution|Two pupils want the same art materials.|Ask each person what they need and when.|Agree on turns or a way to share.
+cooperation|A group must create one poster.|Choose roles and agree on a common message.|Check that the parts fit together before presenting.
+empathy|A classmate’s model breaks before the exhibition.|Imagine how much work went into it.|Ask what help they would like.
+global issues|Why might two cities respond differently to water shortages?|Compare rainfall, demand and available infrastructure.|A solution needs to fit local conditions.
+climate change|Can a single hot day establish a climate trend?|Compare temperature records across many years.|Long-term patterns provide stronger evidence than one day.
+recycling|Can every plastic container go in the same recycling bin?|Local facilities accept different materials.|Check the local collection rules first.
+research questions|How could we investigate waste at school?|Choose a measurable quantity and a time period.|How many paper cups does our class discard each week?
+bias|A toy company reviews its own new toy.|The company benefits if people buy it.|Compare the claims with an independent review.
+reliable sources|Two articles repeat the same claim.|Check whether they rely on the same original report.|Repeated wording may give only one source of evidence.
+[Business and Economics]
+needs and wants|A family has enough for groceries or a new game.|Food meets an essential need.|The game can wait if the budget is limited.
+goods and services|A shop sells bicycles and repairs them.|The bicycle is a physical product.|The repair is a service.
+scarcity|A class has six tablets for twelve pairs.|There are fewer tablets than groups wanting them.|The class must decide how to share a scarce resource.
+opportunity cost|A club can fund either a garden or a reading corner.|It chooses the garden.|The reading corner is the next best alternative forgone.
+supply and demand|A concert has 100 seats and 150 people want tickets at the current price.|Demand exceeds the number of seats available.|There is a shortage of 50 seats at that price.
+budgeting|A club has $40 and spends $15 on paper and $12 on paint.|The two costs add to $27.|The club has $13 left.
+saving|A pupil puts aside $3 each week for five weeks.|Add five equal amounts of $3.|The total saved is $15.
+costs|A stall pays $8 for a table and $2 per item for five items.|The items cost $10 together.|Total cost is $18.
+revenue|A stall sells six cards at $3 each.|Multiply the number sold by the selling price.|Revenue is $18 before costs.
+profit|A stall earns $30 in sales and has $19 in total costs.|Subtract costs from revenue.|The profit is $11.
+loss|Sales total $25 and costs total $32.|Costs exceed revenue by $7.|The business made a $7 loss.
+entrepreneurship|Pupils often forget bookmarks and use scraps of paper.|A team designs reusable bookmarks.|Ask potential users to try a sample before making more.
+marketing|Two posters advertise the same reusable bottle.|One lists its size. The other shows how it fits in a school bag.|Which message better addresses the intended user’s needs?
+cash flow|A club starts with $20, receives $12 and pays $18.|Add cash received and subtract cash paid.|The closing cash balance is $14.
+balance sheet|A small business has $90 in assets and owes $35.|Subtract liabilities from assets.|The owner’s equity is $55.
+[Drama]
+voice|Say “I found it” once quietly and once loudly.|Listen for a change in emphasis.|How does the volume change the meaning?
+gesture|Without speaking, invite someone to come closer.|Compare an open hand with a quick wave.|Discuss how each gesture might be understood.
+facial expression|Two actors say “What a surprise!”|One smiles and the other frowns.|The same line can suggest delight or concern.
+movement|Cross the stage as if late, then as if exploring.|Compare pace and direction.|Movement gives clues about a character’s purpose.
+improvisation|A partner says “The bridge has disappeared!”|Accept the idea and add a new possibility.|“Then we need to find a boat.” What happens next?
+characterisation|An actor plays a detective looking for a clue.|Notice the pauses and careful glances.|Repeated choices help the audience recognise the character.
+dialogue|One character asks, “Did you take the key?”|The other replies, “Which key?”|The reply can create doubt without giving an answer.
+role play|A visitor asks a guide for directions.|Choose a destination and describe a route.|Swap roles and check whether the directions are clear.
+stage directions|The script says that Lia pauses beside the door.|The actor stops but does not say the instruction aloud.|Stage directions guide what the audience sees.
+storytelling|A small boat drifts away from shore.|A sailor spots a rope and reaches for it.|How could the ending show whether the sailor succeeds?
+[Religious Education]
+beliefs|Two people give different reasons for helping a neighbour.|One refers to faith and the other to a personal value.|A shared action can have different motivations.
+festivals|Two families describe how they celebrate the same festival.|One highlights a meal and the other a gathering.|Celebrations can vary within a tradition.
+symbols|A dove appears in a picture about peace.|Look at the surrounding words and images.|Context helps explain what a symbol may represent.
+places of worship|A visitor notices a prayer hall and a gathering space.|Ask how the community uses each area.|A building can support worship and community life.
+sacred texts|Two readers discuss the same passage.|Each points to different words to explain their view.|Compare the interpretations with the passage itself.
+values|Someone admits a mistake even though it is difficult.|The action shows a willingness to tell the truth.|Honesty is one value the example illustrates.
+rituals|A group repeats a familiar action at a special gathering.|Ask participants what the action means to them.|Meaning and context help us understand a ritual.
+traditions|A family teaches a song to the next generation.|Compare how different generations sing it.|A tradition can continue while changing over time.
+moral dilemmas|A team must choose between equal turns and more practice for beginners.|One choice values equal time. The other responds to different needs.|How could the team balance both ideas of fairness?
+ethical reasoning|A pupil finds a pencil case with a name on it.|Consider who would be affected by keeping or returning it.|Explain a choice using a reason and its likely consequences.

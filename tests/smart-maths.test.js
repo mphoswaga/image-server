@@ -213,10 +213,14 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
   );
   const uploads = [];
   handlers.googleSlides = (req, res) =>
-    exports.exportGoogleSlides(req, res, async ({ buffer, filename, animated }) => {
-      uploads.push({ buffer, filename, animated });
-      res.json({ ok: true });
-    });
+    exports.exportGoogleSlides(
+      req,
+      res,
+      async ({ buffer, filename, animated }) => {
+        uploads.push({ buffer, filename, animated });
+        res.json({ ok: true });
+      },
+    );
   async function call() {
     const res = {
       code: 200,
@@ -287,8 +291,24 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
   assert.equal(uploads.length, 1);
   assert.equal(uploads[0].filename, "demo-animated.pptx");
   assert.equal(uploads[0].animated, true);
-  assert.equal(new Zip(uploads[0].buffer).file("ppt/slides/slide2.xml").asText()
-    .match(/nodeType="clickEffect"/g).length, 8);
+  assert.equal(
+    new Zip(uploads[0].buffer)
+      .file("ppt/slides/slide2.xml")
+      .asText()
+      .match(/nodeType="clickEffect"/g).length,
+    8,
+  );
+  req.body.teaching.mode = "pages";
+  req.body.teaching.confirmedPages = 9;
+  assert.equal((await call()).code, 409);
+  assert.equal(uploads.length, 1);
+  req.body.teaching.confirmedPages = 10;
+  assert.equal((await call()).code, 200);
+  assert.equal(uploads[1].filename, "demo-steps.pptx");
+  assert.equal(
+    new Zip(uploads[1].buffer).file(/^ppt\/slides\/slide\d+\.xml$/).length,
+    10,
+  );
   assert.deepEqual(deck, fixture());
 });
 const { suggestions } = require("../teaching-steps");

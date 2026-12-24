@@ -120,18 +120,43 @@ function register(
           .json({ error: "Choose one to eight worked examples." });
       for (const plan of plans)
         plan.reducedMotion = req.body.teaching.reducedMotion === true;
+      const staged = req.body.teaching?.mode === "pages";
+      if (staged) {
+        const total = require("./teaching-pages").countPages(plans);
+        if (total > 160 || req.body.teaching.confirmedPages !== total)
+          return res
+            .status(409)
+            .json({ error: "Review the new page count before exporting." });
+      }
       const result = await isolatedExport(
         snapshot,
         (copy) => deckPptxBuffer(copy, [], { approvedSlideCount }),
         plans,
-        { validate: require("./lesson-deck-export").validateAlignedExport },
+        {
+          validate: require("./lesson-deck-export").validateAlignedExport,
+          pages: staged,
+        },
       );
+      if (staged && !result.staged)
+        return res
+          .status(409)
+          .json({
+            error:
+              "No file was sent. The step pages could not be verified. Try fewer examples or choose the original slide count.",
+          });
       const name = deckFilename(snapshot).replace(
         /\.pptx$/,
-        result.animated ? "-animated.pptx" : "-standard.pptx",
+        result.staged
+          ? "-steps.pptx"
+          : result.animated
+            ? "-animated.pptx"
+            : "-standard.pptx",
       );
       if (save) return await save({ ...result, filename: name });
-      res.set("X-Smart-Result", result.animated ? "animated" : "standard");
+      res.set(
+        "X-Smart-Result",
+        result.staged ? "pages" : result.animated ? "animated" : "standard",
+      );
       res.set("Content-Disposition", 'attachment; filename="' + name + '"');
       res
         .type(
