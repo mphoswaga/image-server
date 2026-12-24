@@ -1,5 +1,5 @@
 const { digest, isolatedExport } = require("./smart-export");
-const { suggestions } = require("./teaching-steps");
+const { automaticPlans } = require("./teaching-layout");
 
 function enabled(req) {
   return Boolean(
@@ -70,7 +70,7 @@ function register(
           deck.images,
         ]),
       );
-      const options = suggestions(snapshot);
+      const options = automaticPlans(snapshot);
       if (action === "preview") return res.json({ revision: token, options });
       if (token !== revision)
         return res.status(409).json({
@@ -105,6 +105,7 @@ function register(
         snapshot,
         (copy) => deckPptxBuffer(copy, [], { approvedSlideCount }),
         plans,
+        { validate: require("./lesson-deck-export").validateAlignedExport },
       );
       const name = deckFilename(snapshot).replace(
         /\.pptx$/,

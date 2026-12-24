@@ -24,7 +24,8 @@ const standard = (deck) =>
     .rebuildDeck(deck)
     .write({ outputType: "nodebuffer" })
     .then((b) => require("../animate-pptx").animateBuffer(b, "early"));
-const plan = () => ({ ...worked(58, "+", 99), page: 1, count: 2 });
+const { automaticPlans } = require("../teaching-layout");
+const plan = () => ({ ...automaticPlans(fixture())[0], page: 1, count: 2 });
 test("reference decks, anonymised: 20 pages, slide 13 is shared practice (38 vs 3 effects); no automatic answers", () => {
   for (const clicks of [38, 3]) {
     const deck = fixture();
@@ -123,25 +124,31 @@ test("no quiz, ambiguous expression, conflicting answer or unapproved stage", ()
   ])
     assert.deepEqual(candidates({ ...fixture(), ...patch }), []);
 });
-test("the new slide precedes its source with eight manual groups and paired notes, preserving every original slide", async () => {
-  const original = await standard(fixture());
-  const result = await isolatedExport(fixture(), async () => original, [
-    plan(),
-  ]);
+test("the original slide keeps its position, notes and eight manual groups", async () => {
+  const deck = fixture();
+  deck.slides[1].speakerNotes = "Ask for an estimate.";
+  const original = await standard(deck);
+  const result = await isolatedExport(deck, async () => original, [plan()]);
   assert.ok(result.animated);
   const z = new Zip(result.buffer),
     before = new Zip(original);
+  assert.deepEqual(Object.keys(z.files), Object.keys(before.files));
   for (const name of Object.keys(before.files).filter(
-    (n) => n.startsWith("ppt/slides/") && !before.files[n].dir,
+    (n) =>
+      !before.files[n].dir &&
+      !["ppt/slides/slide2.xml", "ppt/notesSlides/notesSlide2.xml"].includes(n),
   ))
-    assert.equal(z.file(name).asText(), before.file(name).asText());
-  const content = z.file("ppt/slides/slide3.xml").asText();
+    assert.deepEqual(
+      z.file(name).asNodeBuffer(),
+      before.file(name).asNodeBuffer(),
+    );
+  const content = z.file("ppt/slides/slide2.xml").asText();
   assert.equal(content.match(/nodeType="clickEffect"/g).length, 8);
   assert.match(
-    z.file("ppt/presentation.xml").asText(),
-    /r:id="rIdTeaching3"\/><p:sldId id="257"/,
+    z.file("ppt/notesSlides/notesSlide2.xml").asText(),
+    /Ask for an estimate[\s\S]*Click 8/,
   );
-  assert.match(z.file("ppt/notesSlides/notesSlide3.xml").asText(), /Click 8/);
+  require("../lesson-deck-export").validateAlignedExport(result.buffer, deck);
   assert.throws(() =>
     verifySlide(content.replace(/spid="\d+"/, 'spid="9999"'), plan()),
   );
@@ -262,13 +269,13 @@ test("teacher models across subjects use complete step groups in the ordinary Po
       ],
     },
   };
-  const opts = suggestions(deck);
+  const opts = automaticPlans(deck);
   assert.equal(opts.length, 1);
   const result = await isolatedExport(deck, standard, [
     { ...opts[0], page: 1, count: 2 },
   ]);
   assert.equal(result.animated, true);
-  const xml = new Zip(result.buffer).file("ppt/slides/slide3.xml").asText();
+  const xml = new Zip(result.buffer).file("ppt/slides/slide2.xml").asText();
   assert.match(xml, /File &amp; Save As/);
   assert.equal(xml.match(/clickEffect/g).length, 3);
   for (const subject of ["Science", "Geography", "History", "English"]) {
@@ -307,7 +314,7 @@ test("a science cycle closes only on the last click and skips incomplete diagram
     items: ["Evaporation", "Condensation", "Precipitation", "Collection"],
   };
   deck.slides[1] = { ...model, title: "Water cycle", bullets: [], visual };
-  const [p] = suggestions(deck);
+  const [p] = automaticPlans(deck);
   assert.equal(p.frames.length, 6);
   const result = await isolatedExport(deck, standard, [
     { ...p, page: 1, count: 2 },
@@ -315,4 +322,102 @@ test("a science cycle closes only on the last click and skips incomplete diagram
   assert.equal(result.animated, true);
   visual.items.pop();
   assert.deepEqual(suggestions(deck), []);
+});
+test("mixed lesson selects levels, retains teacher wording and never adds slides", async () => {
+  const deck = fixture();
+  deck.presetId = "primary-ocean";
+  deck.slides.push(
+    {
+      ...model,
+      title: "Check your method",
+      bullets: [],
+      worked: {
+        task: "52 − 28",
+        steps: ["Exchange one ten", "Subtract the ones", "Subtract the tens"],
+      },
+    },
+    {
+      ...model,
+      modelStage: "you_do_alone",
+      title: "Your turn",
+      bullets: ["32 + 41"],
+      reveal: ["73"],
+    },
+  );
+  deck.images = [null, null, null, null];
+  const plans = automaticPlans(deck).map((p) => ({
+    ...p,
+    page: p.index,
+    count: 4,
+  }));
+  assert.deepEqual(
+    plans.map((p) => p.level),
+    ["Demonstration", "Guided"],
+  );
+  const original = await standard(deck);
+  const result = await isolatedExport(deck, async () => original, plans, {
+    validate: require("../lesson-deck-export").validateAlignedExport,
+  });
+  assert.equal(result.animated, true);
+  const zip = new Zip(result.buffer);
+  assert.equal(zip.file("ppt/slides/slide5.xml"), null);
+  assert.match(zip.file("ppt/slides/slide3.xml").asText(), /Exchange one ten/);
+  assert.equal(
+    zip.file("ppt/slides/slide4.xml").asText(),
+    new Zip(original).file("ppt/slides/slide4.xml").asText(),
+  );
+  const failed = await isolatedExport(deck, async () => original, plans, {
+    validate() {
+      throw Error("missing teaching text");
+    },
+  });
+  assert.deepEqual(failed.buffer, original);
+});
+test("skip competing media, answers, and additional text that would be obscured", () => {
+  for (const patch of [
+    { reveal: ["157"] },
+    { bullets: ["58 + 99", "Ask a partner"] },
+    { example: "Read this first" },
+    { bullets: ["58 + 99 = 157"] },
+    { visual: { type: "steps", items: ["1", "2"] } },
+  ]) {
+    const d = fixture();
+    Object.assign(d.slides[1], patch);
+    assert.deepEqual(automaticPlans(d), []);
+  }
+  const d = fixture();
+  d.images[1] = { relpath: "teacher.png" };
+  assert.deepEqual(automaticPlans(d), []);
+});
+test("classic export recovery retains independent answers alongside a demonstration", async () => {
+  const deck = fixture();
+  deck.images.push(null);
+  deck.slides.push({
+    ...model,
+    modelStage: "you_do_alone",
+    title: "Your turn",
+    bullets: ["32 + 41"],
+    reveal: ["73"],
+  });
+  const recovered = await require("../generate").validatedDeck(
+    deck,
+    async (pptx) =>
+      require("../animate-pptx").animateBuffer(
+        await pptx.write({ outputType: "nodebuffer" }),
+        "early",
+      ),
+  );
+  const opts = automaticPlans(deck).map((p) => ({ ...p, page: 1, count: 3 }));
+  const result = await isolatedExport(
+    deck,
+    async () => recovered.buffer,
+    opts,
+    { validate: require("../lesson-deck-export").validateAlignedExport },
+  );
+  const zip = new Zip(result.buffer);
+  assert.match(zip.file("ppt/slides/slide3.xml").asText(), /73/);
+  assert.deepEqual(
+    zip.file("ppt/slides/slide3.xml").asText(),
+    new Zip(recovered.buffer).file("ppt/slides/slide3.xml").asText(),
+  );
 });

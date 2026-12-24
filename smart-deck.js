@@ -1,5 +1,4 @@
-// Only called in the beta worker. Add new slide parts before the example instead
-// of rewriting the source slide, which may already contain timing and links.
+// Replace only selected model pages in the standard export. Preserve notes and relationships.
 const Pptx = require("pptxgenjs"),
   Zip = require("pizzip");
 const { animateBuffer } = require("./animate-pptx");
@@ -90,14 +89,17 @@ async function enhance(original, plans) {
   const ppt = new Pptx();
   ppt.layout = "LAYOUT_16x9";
   for (const plan of plans) {
+    const canonical =
+      plan.kind === "cycle" || plan.kind === "sequence"
+        ? require("./teaching-steps")[plan.kind](plan.task, plan.steps)
+        : worked(plan.a, plan.op, plan.b);
     check(
-      isDeepStrictEqual(
-        plan.frames,
-        ["sequence", "cycle"].includes(plan.kind)
-          ? require("./teaching-steps")[plan.kind](plan.task, plan.steps)
-              ?.frames
-          : worked(plan.a, plan.op, plan.b).frames,
-      ),
+      canonical &&
+        plan.source &&
+        isDeepStrictEqual(
+          plan.frames,
+          require("./teaching-layout").layout(canonical, plan.source),
+        ),
     );
     draw(ppt, plan);
   }
@@ -105,104 +107,46 @@ async function enhance(original, plans) {
     animateBuffer(await ppt.write({ outputType: "nodebuffer" }), "middle"),
   );
   const base = new Zip(original);
-  const pres = "ppt/presentation.xml",
-    rels = "ppt/_rels/presentation.xml.rels",
-    types = "[Content_Types].xml",
-    app = "docProps/app.xml";
-  let p = xml(base, pres),
-    r = xml(base, rels),
-    c = xml(base, types);
-  const slots = [...p.matchAll(/<p:sldId id="(\d+)" r:id="([^"]+)"\s*\/>/g)];
-  const count = slots.length;
+  const count = Object.keys(base.files).filter((k) =>
+    /^ppt\/slides\/slide\d+\.xml$/.test(k),
+  ).length;
   check(
-    count &&
-      p.includes('cx="9144000" cy="5143500"') &&
-      base.file("ppt/slideLayouts/slideLayout1.xml") &&
-      base.file("ppt/notesMasters/notesMaster1.xml"),
+    xml(base, "ppt/presentation.xml").includes('cx="9144000" cy="5143500"'),
   );
-  const largest = Math.max(...slots.map((m) => +m[1]));
-  const used = new Set();
+  const changed = new Set();
   plans.forEach((plan, k) => {
-    const idx = plan.page,
-      part = count + k + 1,
-      source = k + 1,
-      rid = "rIdTeaching" + part;
-    check(
-      slots[idx] && !used.has(idx) && plan.count === count && !r.includes(rid),
-    );
-    used.add(idx);
-    const target = "ppt/slides/slide" + part + ".xml",
-      notes = "ppt/notesSlides/notesSlide" + part + ".xml";
-    check(!base.file(target) && !base.file(notes));
-    const content = xml(extra, "ppt/slides/slide" + source + ".xml");
+    const n = plan.page + 1,
+      target = "ppt/slides/slide" + n + ".xml",
+      notes = "ppt/notesSlides/notesSlide" + n + ".xml";
+    check(plan.count === count && !changed.has(target));
+    const old = xml(base, target);
+    check(!/<p:(?:pic|graphicFrame|oleObj)\b|<a:hlink|<p:extLst/.test(old));
+    const content = xml(extra, "ppt/slides/slide" + (k + 1) + ".xml");
     verifySlide(content, plan);
+    const prior = xml(base, notes);
+    const prompts = plan.frames
+      .map(
+        (f, i) =>
+          "<a:p><a:r><a:t>" +
+          (i ? "Click " + i : "Start") +
+          " — " +
+          f.prompt
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;") +
+          "</a:t></a:r></a:p>",
+      )
+      .join("");
+    const pos = prior.indexOf("</p:txBody>", prior.indexOf('type="body"'));
+    check(prior.includes('type="body"') && pos > 0);
+    base.file(notes, prior.slice(0, pos) + prompts + prior.slice(pos));
     base.file(target, content);
-    const note = xml(extra, "ppt/notesSlides/notesSlide" + source + ".xml");
-    check(plan.frames.every((f) => note.includes(f.prompt)));
-    base.file(notes, note);
-    for (const [dir, name, ref] of [
-      ["slides", "slide", "notesSlide"],
-      ["notesSlides", "notesSlide", "slide"],
-    ]) {
-      const file = "ppt/" + dir + "/_rels/" + name;
-      const link = xml(extra, file + source + ".xml.rels");
-      check(link.includes("/" + ref + source + '.xml"'));
-      base.file(
-        file + part + ".xml.rels",
-        link.replace("/" + ref + source + '.xml"', "/" + ref + part + '.xml"'),
-      );
-      c = c.replace(
-        "</Types>",
-        '<Override PartName="/ppt/' +
-          dir +
-          "/" +
-          name +
-          part +
-          '.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.' +
-          name +
-          '+xml"/></Types>',
-      );
-    }
-    p = p.replace(
-      slots[idx][0],
-      '<p:sldId id="' +
-        (largest + k + 1) +
-        '" r:id="' +
-        rid +
-        '"/>' +
-        slots[idx][0],
-    );
-    r = r.replace(
-      "</Relationships>",
-      '<Relationship Id="' +
-        rid +
-        '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide' +
-        part +
-        '.xml"/></Relationships>',
-    );
-    check(p.includes(rid) && r.includes(rid) && c.includes("/" + target));
+    changed.add(notes);
+    changed.add(target);
   });
-  base.file(pres, p);
-  base.file(rels, r);
-  base.file(types, c);
-  const total = count + plans.length;
-  base.file(
-    app,
-    xml(base, app)
-      .replace(/<Slides>\d+<\/Slides>/, "<Slides>" + total + "</Slides>")
-      .replace(/<Notes>\d+<\/Notes>/, "<Notes>" + total + "</Notes>")
-      .replace(/<HeadingPairs>[\s\S]*?<\/TitlesOfParts>/, ""),
-  );
   const file = base.generate({ type: "nodebuffer", compression: "DEFLATE" });
-  const after = new Zip(file, { checkCRC32: true }),
-    before = new Zip(original);
-  for (const key of Object.keys(before.files)) {
-    if (before.files[key].dir || [pres, rels, types, app].includes(key))
-      continue;
-    check(
-      before.file(key).asNodeBuffer().equals(after.file(key).asNodeBuffer()),
-    );
-  }
+  const after = new Zip(file, { checkCRC32: true });
+  for (const name of changed) check(xml(after, name) === xml(base, name));
   return file;
 }
 async function demonstration(examples) {

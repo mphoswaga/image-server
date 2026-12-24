@@ -12,12 +12,12 @@ window.rehearseTeaching = function (data, apply) {
  <div class="smart-row"><h2 style="margin-right:auto;font:600 23px Georgia">Teaching preview</h2><button data-close>Close</button></div>
  <p role="status">Checking teacher examples…</p>
  <section hidden>
- <div class="smart-row"><select aria-label="Worked example"></select><label><input type="checkbox" checked> Include this slide</label></div>
+ <div class="smart-row"><select aria-label="Worked example"></select><label><input type="checkbox" checked> Animate this slide</label></div>
  <svg viewBox="0 0 1000 562.5" style="width:100%;border:1px solid #ded9c8" role="img" aria-label="Teaching steps"></svg>
  <div class="smart-row"><button data-first>Reset</button><button data-prev>Previous</button><strong aria-live="polite"></strong><button class="primary" data-next>Next</button><button data-last>Final</button></div>
  <p data-prompt aria-live="polite"></p>
  <div class="smart-row"><button class="primary" data-save></button></div>
- <small>Each example adds one slide before its original. The standard PowerPoint stays available. Please check playback in PowerPoint before class.</small>
+ <small>The slide count stays the same. Use Slide Show mode to play the animations.</small>
  </section>`;
   document.body.append(dialog);
   const q = (s) => dialog.querySelector(s),
@@ -33,7 +33,8 @@ window.rehearseTeaching = function (data, apply) {
   data.options.forEach((p, i) =>
     select.add(
       new Option(
-        "Slide " +
+        p.level +
+          " · Slide " +
           (p.index + 1) +
           " · " +
           (p.task || p.a + " " + p.op + " " + p.b) +
@@ -92,7 +93,7 @@ window.rehearseTeaching = function (data, apply) {
     q("[data-prompt]").textContent = "Ask the class · " + frames[step].prompt;
     save.disabled = !chosen.size || chosen.size > 8;
     save.textContent =
-      "Apply to PowerPoint (+" +
+      "Apply to PowerPoint (" +
       chosen.size +
       " slide" +
       (chosen.size === 1 ? "" : "s") +

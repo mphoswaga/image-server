@@ -8,7 +8,11 @@ async function isolatedExport(
   deck,
   build,
   plans,
-  { timeout = 15000, workerFile = require.resolve("./smart-worker") } = {},
+  {
+    validate,
+    timeout = 15000,
+    workerFile = require.resolve("./smart-worker"),
+  } = {},
 ) {
   if (busy)
     throw Object.assign(
@@ -41,7 +45,9 @@ async function isolatedExport(
         !result.verified
       )
         throw Error("validation");
-      return { buffer: Buffer.from(result.file), animated: true };
+      const buffer = Buffer.from(result.file);
+      if (validate) validate(buffer, deck);
+      return { buffer, animated: true };
     } catch {
       if (digest(original) !== checksum)
         throw Error("Standard copy changed. Download again.");

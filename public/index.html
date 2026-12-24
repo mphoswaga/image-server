@@ -3478,7 +3478,7 @@
       </div>
       <div id="teachingReview" hidden>
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0">
-          <label><input type="checkbox" id="teachingOn"> Add click-by-click teaching slides to PowerPoint</label>
+          <label><input type="checkbox" id="teachingOn"> Animate teaching steps in PowerPoint</label>
           <span id="teachingCount" class="hint" role="status"></span>
           <button class="btn ghost" type="button" id="rehearseTeaching">Preview and choose</button>
         </div>
@@ -6140,7 +6140,10 @@
       const card=deckEl.querySelector('.slide');(card||deckEl).scrollIntoView({behavior:'smooth',block:'start'});
     };
     async function exportWithSlideReview(url){
-      const id=currentDeckId, useTeaching=url==='/api/download/'+id&&$('teachingOn').checked;
+      const id=currentDeckId;
+      if(url==='/api/download/'+id&&pendingTeaching)await pendingTeaching;
+      if(id!==currentDeckId)return null;
+      const useTeaching=url==='/api/download/'+id&&$('teachingOn').checked;
       const edits=collectEdits(useTeaching),initial=lastDeckPreview?.slideOverflow;
       let teaching;
       if(useTeaching){
@@ -6168,45 +6171,48 @@
       }
       return response;
     }
-    let smartMathsPilot=false,lessonSteps=null,teachingRun=0,teachingTimer;
+    let smartMathsPilot=false,lessonSteps=null,teachingRun=0,teachingTimer,pendingTeaching,finishTeaching,teachingAuto=true;
     function showTeachingCount(){
       const n=lessonSteps.chosen.size;
-      $('teachingCount').textContent=$('teachingOn').checked?'+'+n+' extra slide'+(n===1?'':'s'):lessonSteps.options.length+' available';
+      $('teachingCount').textContent=$('teachingOn').checked?n+' slide'+(n===1?'':'s')+' animated':lessonSteps.options.length+' available';
     }
     function refreshTeaching(delay=0){
-      clearTimeout(teachingTimer);
+      clearTimeout(teachingTimer);finishTeaching?.();pendingTeaching=null;
       const run=++teachingRun,id=currentDeckId;
       lessonSteps=null;
       $('teachingReview').hidden=true;
       $('teachingOn').checked=false;
       if(!smartMathsPilot||!id||(lastDeckPreview?.lessonPurpose||'lesson')!=='lesson')return;
+      let done;
+      pendingTeaching=new Promise(resolve=>{done=finishTeaching=resolve});
       teachingTimer=setTimeout(async()=>{
         try{
           const edits=collectEdits(true);
-          const r=await fetch('/api/teaching-preview/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits})});
+          const r=await fetch('/api/teaching-preview/'+encodeURIComponent(id),{signal:AbortSignal.timeout(4000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits})});
           if(!r.ok)return;
           const {revision,options}=await r.json();
           if(run!==teachingRun||id!==currentDeckId||!options.length)return;
           lessonSteps={id,revision,options,key:JSON.stringify(edits),chosen:new Set(options.slice(0,8).map(p=>p.index))};
+          $('teachingOn').checked=teachingAuto;
           showTeachingCount();
           $('teachingReview').hidden=false;
-        }catch{/* Standard export remains available offline or after a failed preview. */}
+        }catch{/* Standard export remains available after a failed preview. */}finally{done()}
       },delay);
     }
-    $('teachingOn').onchange=showTeachingCount;
+    $('teachingOn').onchange=()=>{teachingAuto=$('teachingOn').checked;showTeachingCount()};
     deckEl.addEventListener('input',()=>{
-      if($('teachingOn').checked)toast('Teaching slides switched off while you edit. Review them again when ready.');
+      if(lessonSteps?.custom){teachingAuto=false;toast('Review your custom animation choices after editing.');}
       refreshTeaching(600);
     });
     $('rehearseTeaching').onclick=async()=>{
       const active=lessonSteps;
       if(!active)return;
       try{
-        await import('/teaching-preview.js');
+        await import('/teaching-preview.js?v=2');
         if(active!==lessonSteps)return;
         window.rehearseTeaching(active,chosen=>{
           if(active!==lessonSteps)return;
-          active.chosen=chosen;
+          active.chosen=chosen;active.custom=true;teachingAuto=true;
           $('teachingOn').checked=true;
           showTeachingCount();
         });
