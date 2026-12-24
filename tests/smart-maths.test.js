@@ -196,7 +196,7 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
   assert.equal(routes.enabled(req), false);
   process.env.SMART_MATHS_OWNER_ID = "demo";
   const handlers = {};
-  routes.register(
+  const exports = routes.register(
     {
       post: (_, auth, h) => {
         handlers[_.includes("download") ? "download" : "preview"] = h;
@@ -211,6 +211,12 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
       deckFilename: () => "demo.pptx",
     },
   );
+  const uploads = [];
+  handlers.googleSlides = (req, res) =>
+    exports.exportGoogleSlides(req, res, async ({ buffer, filename, animated }) => {
+      uploads.push({ buffer, filename, animated });
+      res.json({ ok: true });
+    });
   async function call() {
     const res = {
       code: 200,
@@ -267,6 +273,22 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
   );
   delete req.body.teaching.reducedMotion;
   assert.equal((await call())["X-Smart-Result"], "animated");
+  req.params.action = "googleSlides";
+  req.user.role = "teacher";
+  assert.equal((await call()).code, 404);
+  assert.equal(uploads.length, 0);
+  req.user.role = "admin";
+  const savedRevision = req.body.teaching.revision;
+  req.body.teaching.revision = "stale";
+  assert.equal((await call()).code, 409);
+  assert.equal(uploads.length, 0);
+  req.body.teaching.revision = savedRevision;
+  assert.deepEqual((await call()).body, { ok: true });
+  assert.equal(uploads.length, 1);
+  assert.equal(uploads[0].filename, "demo-animated.pptx");
+  assert.equal(uploads[0].animated, true);
+  assert.equal(new Zip(uploads[0].buffer).file("ppt/slides/slide2.xml").asText()
+    .match(/nodeType="clickEffect"/g).length, 8);
   assert.deepEqual(deck, fixture());
 });
 const { suggestions } = require("../teaching-steps");
