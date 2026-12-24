@@ -463,13 +463,35 @@
       stopMusic();
       simulate(plan().kind);
     });
-    nav.append(start, vary);
+    const live = button("Explore live", null, "go");
+    nav.append(live, start, vary);
     function refresh() {
       const p = plan(),
         g = custom.get(p.index) || p.coach;
       guide.hidden = start.hidden = !g;
+      live.hidden = !window.teachingLab || !window.openTeachingBoard;
+      if (!live.hidden) {
+        const match = window.teachingLab.modelFor(p);
+        live.textContent = match ? "Explore live" : "Interactive tools";
+        live.onclick = () => {
+          stopMusic();
+          window.openTeachingBoard(match, {
+            online,
+            check:
+              match && g
+                ? () => {
+                    replay();
+                    start.click();
+                  }
+                : null,
+            reduce: dialog.querySelector("[data-reduce]")?.checked,
+          });
+        };
+      }
       vary.hidden =
-        !online || !["Clock", "Coordinates", "Place value"].includes(p.kind);
+        !live.hidden ||
+        !online ||
+        !["Clock", "Coordinates", "Place value"].includes(p.kind);
       if (!g) return;
       const prior = saved.get(p.index);
       guide.replaceChildren(

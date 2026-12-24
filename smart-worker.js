@@ -7,9 +7,12 @@ require("./smart-deck")
     const pages = workerData.pages
       ? require("./teaching-pages").portable(file, workerData.plans)
       : null;
+    const interactiveLinks = workerData.liveLinks
+      ? require("./teaching-links").interactiveLinks
+      : (buffer) => buffer;
     parentPort.postMessage({
-      file,
-      pages,
+      file: pages ? file : interactiveLinks(file, workerData.plans),
+      pages: pages ? interactiveLinks(pages, workerData.plans, true) : null,
       verified: true,
       source: digest(source),
     });

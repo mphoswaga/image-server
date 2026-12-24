@@ -130,6 +130,47 @@ function register(app, auth, services) {
     max: 420,
   });
   const base = "/api/teaching-class";
+  const exportLimit = createRateLimiter({
+    name: "classroom-workbook",
+    windowMs: 60000,
+    max: 16,
+  });
+  for (const action of ["sheets", "workbook"]) {
+    app.post(
+      base + "/" + action,
+      auth,
+      pilot,
+      exportLimit,
+      async (req, res) => {
+        const drive = services.googleDrive || require("./google-drive");
+        const { workbook, validate } = require("./teaching-workbook");
+        const input = validate(req.body);
+        if (!input)
+          return res.status(400).json({ error: "Check the model settings." });
+        const filename = "LessonScope - " + input.model.name + ".xlsx";
+        try {
+          if (action === "sheets") {
+            if (!drive.configured()) return res.sendStatus(503);
+            if (!drive.connected(req.userId))
+              return res.status(409).json({ needsConnection: true });
+          }
+          const buffer = await workbook(req.body);
+          if (action === "sheets") {
+            const { id } = await drive.uploadWorkbook(req.userId, {
+              filename,
+              buffer,
+            });
+            return res.json({ id });
+          }
+          res.attachment(filename).type(drive.XLSX_MIME).send(buffer);
+        } catch {
+          res
+            .status(502)
+            .json({ error: "Could not confirm the spreadsheet export." });
+        }
+      },
+    );
+  }
   app.post(base + "/vote", limit, (req, res) => {
     const { code, token, choice } = req.body || {};
     res.set("Cache-Control", "no-store");

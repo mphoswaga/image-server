@@ -176,7 +176,10 @@ async function pack(indices) {
   plans.forEach((p, i) =>
     verifySlide(zip.file("ppt/slides/slide" + (i + 1) + ".xml").asText(), p),
   );
-  return file;
+  return require("./teaching-links").interactiveLinks(
+    file,
+    plans.map((p, page) => ({ ...p, page })),
+  );
 }
 module.exports = { entries, starter, pack };
 function source(i) {

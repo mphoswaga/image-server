@@ -2678,6 +2678,7 @@
 <link rel="stylesheet" href="/paper.css?v=1">
 <script src="/paper.js?v=1"></script>
 <link rel="stylesheet" href="/educscope.css?v=1">
+<link rel="stylesheet" href="/teaching-board.css?v=1"/>
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -3214,7 +3215,7 @@
           </div>
           <!-- Manual tab -->
           <div id="ptab-manual">
-            <div id="teachingExamplesWrap" hidden><button type="button" class="btn ghost" id="teachingExamples">Browse animated teaching examples</button> <button type="button" class="btn ghost" id="teachingHistory">Plan from class evidence</button></div>
+            <div id="teachingExamplesWrap" hidden><button type="button" class="btn ghost" id="teachingExamples">Browse animated teaching examples</button> <button type="button" class="btn ghost" id="interactiveTools">Interactive tools</button> <button type="button" class="btn ghost" id="teachingHistory">Plan from class evidence</button></div>
             <div class="grid2" style="margin-top:4px">
               <div><label for="subject">Subject <span class="hint-i" tabindex="0" role="img" aria-label="The subject area — e.g. Maths, English, ICT." data-tip="The subject area.">i</span></label><input id="subject" list="subjectList" autocomplete="off" placeholder="e.g. Mathematics, ICT, English" maxlength="60" /><datalist id="subjectList"></datalist><div id="subjErr" class="field-err">Add a subject.</div></div>
               <div><label for="topic">Topic <span class="hint-i" tabindex="0" role="img" aria-label="The specific topic, e.g. adding fractions or the water cycle." data-tip="The specific topic.">i</span></label><input id="topic" list="topicList" autocomplete="off" placeholder="e.g. What is a Computer?" maxlength="80" /><datalist id="topicList"></datalist><div id="topicErr" class="field-err">Add a topic.</div></div>
@@ -3482,8 +3483,9 @@
           <label><input type="checkbox" id="teachingOn"> Animate teaching steps</label>
           <span id="teachingCount" class="hint" role="status"></span>
           <button class="btn ghost" type="button" id="rehearseTeaching">Preview and choose</button>
+          <label id="liveLinksWrap" hidden><input type="checkbox" id="liveLinks" checked> Link interactive models from slide titles</label>
           <label id="stepPagesWrap" hidden><input type="checkbox" id="stepPages"> <span id="stepPageCount"></span></label>
-          <small id="stepPagesHelp" class="hint" style="flex-basis:100%">PowerPoint uses click animations. For Google Slides, choose separate pages to keep the reveals if conversion drops animations.</small>
+          <small id="stepPagesHelp" class="hint" style="flex-basis:100%">PowerPoint uses click animations. For Google Slides, choose separate pages to keep the reveals if conversion drops animations. Select an underlined model title to open its interactive practice board.</small>
         </div>
       </div>
       <section id="slideOverflowReview" class="card wide" style="display:none;margin:12px 0;border-color:#c9a875" aria-labelledby="slideOverflowTitle">
@@ -6158,7 +6160,7 @@
           toast('Slides changed. Check the teaching steps again before exporting.');
           return null;
         }
-        teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen],designs:lessonSteps.designs,reducedMotion:lessonSteps.reducedMotion===true};
+        teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen],designs:lessonSteps.designs,liveLinks:$('liveLinks').checked,reducedMotion:lessonSteps.reducedMotion===true};
       }
       if(useTeaching&&$('stepPages').checked){
         const {total}=teachingPageCounts();
@@ -6188,7 +6190,28 @@
       const base=active[0]?.count||0;
       return {base,total:base+active.reduce((n,p)=>n+p.frames.length-1,0)};
     }
+    function syncLiveBoards(){
+      deckEl.querySelectorAll('[data-live-board]').forEach(b=>b.remove());
+      if(!smartMathsPilot||!window.teachingLab||!window.openTeachingBoard||!currentDeckId||(lastDeckPreview?.lessonPurpose||'lesson')!=='lesson')return;
+      for(const slide of deckEl.querySelectorAll('.slide[data-index]')){
+        const actions=slide.querySelector('.card-actions');
+        if(!actions)continue;
+        const title=slide.querySelector('[data-field="title"]')?.textContent;
+        if(!title)continue;
+        const option=lessonSteps?.options.find(p=>p.index===Number(slide.dataset.index));
+        const match=window.teachingLab.modelFor({task:title,subject:lastDeckPreview?.subject,...option});
+        if(!match)continue;
+        const open=document.createElement('button');
+        open.type='button';
+        open.dataset.liveBoard=match.id;
+        open.textContent='Explore live';
+        open.title=window.teachingLab.models.get(match.id).name+' · Opens an interactive practice board';
+        open.onclick=()=>window.openTeachingBoard(match,{online:true});
+        actions.prepend(open);
+      }
+    }
     function syncDesignButtons(){
+      syncLiveBoards();
       deckEl.querySelectorAll('[data-teaching-design]').forEach(b=>b.remove());
       if(!lessonSteps)return;
       for(const option of lessonSteps.options){
@@ -6207,7 +6230,7 @@
     function showTeachingCount(){
       syncDesignButtons();
       const {base,total}=teachingPageCounts();
-      $('stepPagesWrap').hidden=$('stepPagesHelp').hidden=!$('teachingOn').checked;
+      $('liveLinksWrap').hidden=$('stepPagesWrap').hidden=$('stepPagesHelp').hidden=!$('teachingOn').checked;
       $('stepPages').checked=false;
       $('stepPages').disabled=total>160;
       $('stepPageCount').textContent=total>160?'Choose fewer examples to use separate pages':'Use separate pages for each step ('+base+' → '+total+' slides)';
@@ -6222,6 +6245,7 @@
       $('teachingReview').hidden=true;
       $('teachingOn').checked=false;
       if(!smartMathsPilot||!id||(lastDeckPreview?.lessonPurpose||'lesson')!=='lesson')return;
+      loadTeachingTools().then(()=>{if(run===teachingRun)syncLiveBoards()}).catch(()=>{});
       let done;
       pendingTeaching=new Promise(resolve=>{done=finishTeaching=resolve});
       teachingTimer=setTimeout(async()=>{
@@ -6243,10 +6267,18 @@
       if(lessonSteps?.custom){teachingAuto=false;toast('Review your custom animation choices after editing.');}
       refreshTeaching(600);
     });
+    async function loadTeachingTools(){
+      await import('/teaching-lab.js?v=1');
+      await import('/teaching-board.js?v=1');
+    }
+    $('interactiveTools').onclick=async()=>{
+      if(!smartMathsPilot)return;
+      try{await loadTeachingTools();window.openTeachingBoard(null,{online:true})}catch{toast('Could not open the classroom board. Please refresh and try again.')}
+    };
     $('teachingHistory').onclick=async()=>{
       if(!smartMathsPilot)return;
       try{
-        await import('/teaching-checks.js?v=1');
+        await import('/teaching-checks.js?v=2');
         await window.lessonChecks.history({focus:$('focus'),subject:$('subject'),grade:$('grade'),notify:toast});
       }catch{toast('Could not open class evidence. Your lesson is unchanged.')}
     };
@@ -6254,7 +6286,7 @@
       if(!smartMathsPilot)return;
       const button=$('teachingExamples');button.disabled=true;
       try{
-        const [examples]=await Promise.all([import('/teaching-library.js?v=3'),import('/teaching-preview.js?v=6'),import('/teaching-checks.js?v=1')]);
+        const [examples]=await Promise.all([import('/teaching-library.js?v=4'),import('/teaching-preview.js?v=6'),import('/teaching-checks.js?v=2'),loadTeachingTools().catch(()=>{})]);
         await examples.browseExamples({grade:$('grade'),subject:$('subject'),topic:$('topic'),focus:$('focus'),notify:toast});
       }catch{toast('Could not open teaching examples. Please try again.')}
       finally{button.disabled=false}
@@ -6264,7 +6296,7 @@
       const active=lessonSteps;
       if(!active)return;
       try{
-        await Promise.all([import('/teaching-preview.js?v=6'),import('/teaching-checks.js?v=1')]);
+        await Promise.all([import('/teaching-preview.js?v=6'),import('/teaching-checks.js?v=2'),loadTeachingTools().catch(()=>{})]);
         if(active!==lessonSteps)return;
         window.rehearseTeaching({...active,startIndex,connected:true},(chosen,reducedMotion,designs)=>{
           if(active!==lessonSteps)return;

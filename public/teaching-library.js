@@ -9,6 +9,7 @@ export async function browseExamples({ subject, topic, focus, grade, notify }) {
   dialog.innerHTML = `<style>
 .teaching-library{margin:auto;padding:clamp(14px,3vw,30px);color:#123d38;background:#fffcf4;max-width:min(880px,95vw);width:100%;max-height:92dvh;overflow:auto;border:0;border-radius:16px}
 .teaching-library::backdrop{background:#112c29ad}
+.teaching-library .filters .live-only{display:inline-flex;align-items:center;gap:6px;width:auto;margin:0}.teaching-library .filters .live-only input{width:18px;min-width:18px;height:18px;flex:none;padding:0}
 .teaching-library header,.teaching-library .filters,.teaching-library .example-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:transparent;position:static;padding:0;box-shadow:none;border:none}
 .teaching-library header h2{margin:0 auto 0 0;font:600 26px Georgia}
 .teaching-library input,.teaching-library select{width:auto;flex:1 1 180px;min-width:0;padding:10px;background:white;border:1px solid #acc3b9;border-radius:8px;color:inherit}
@@ -25,16 +26,18 @@ export async function browseExamples({ subject, topic, focus, grade, notify }) {
 </style>
 <header><h2>Teaching examples</h2><button class="btn ghost" data-close>Close</button></header>
 <p>Choose an example to rehearse it or use it as a starting point for a lesson.</p>
-<div class="filters"><input type="search" aria-label="Search topics" placeholder="Try computer parts or fractions"><select aria-label="Filter subject"><option value="">All subjects</option></select></div>
+<div class="filters"><input type="search" aria-label="Search topics" placeholder="Try computer parts or fractions"><select aria-label="Filter subject"><option value="">All subjects</option></select><label class="live-only"><input type="checkbox" data-live-only> Interactive only</label></div>
 <p role="status"></p><div class="example-layout"><div class="example-list"></div>
 <div class="example-info"><h3></h3><svg data-sample role="img" viewBox="0 0 1000 562.5" style="display:block;width:100%;margin-top:12px;border:1px solid #d8e2db" hidden></svg><p data-body></p><div class="example-actions">
 <button class="btn accent" data-preview>Play example</button>
+<button type="button" class="btn ghost" data-live hidden>Explore live</button>
 <button class="btn ghost" data-download>Download PowerPoint</button>
 <button class="btn ghost" data-use>Use in lesson</button></div>
 <p class="hint">Use in lesson fills the subject and topic, and adds this example to your teaching focus. Check the grade and objectives before generating.</p></div></div>`;
   const q = (s) => dialog.querySelector(s),
     search = q("input"),
     filter = q("select"),
+    liveOnly = q("[data-live-only]"),
     list = q(".example-list"),
     info = q(".example-info"),
     status = q("[role=status]");
@@ -70,6 +73,10 @@ export async function browseExamples({ subject, topic, focus, grade, notify }) {
       const d = await r.json();
       if (signal.aborted) return;
       current = { ...d, row };
+      const match = window.teachingLab?.modelFor(d.plan);
+      q("[data-live]").hidden = !match || !window.openTeachingBoard;
+      q("[data-live]").onclick = () =>
+        window.openTeachingBoard(match, { online: true });
       const sample = q("[data-sample]");
       window.drawTeachingFrame(sample, d.plan.frames);
       sample.removeAttribute("hidden");
@@ -86,6 +93,8 @@ export async function browseExamples({ subject, topic, focus, grade, notify }) {
     const rows = entries.filter(
       (r) =>
         (!filter.value || filter.value === r.subject) &&
+        (!liveOnly.checked ||
+          window.teachingLab?.modelFor({ task: r.title, level: r.subject })) &&
         [r.title, r.subject, r.format].join(" ").toLowerCase().includes(term),
     );
     list.replaceChildren();
@@ -101,7 +110,12 @@ export async function browseExamples({ subject, topic, focus, grade, notify }) {
       const b = document.createElement("button"),
         small = document.createElement("small");
       b.textContent = r.title;
-      small.textContent = r.subject + " · " + r.format;
+      const live = window.teachingLab?.modelFor({
+        task: r.title,
+        level: r.subject,
+      });
+      small.textContent =
+        r.subject + " · " + r.format + (live ? " · Interactive" : "");
       b.append(small);
       b.onclick = () => open(r, b);
       list.append(b);
@@ -178,7 +192,8 @@ export async function browseExamples({ subject, topic, focus, grade, notify }) {
     dialog.close();
     notify("Example added. Review the grade and objectives before generating.");
   };
-  search.oninput = filter.onchange = render;
+  liveOnly.parentElement.hidden = !window.teachingLab;
+  liveOnly.onchange = search.oninput = filter.onchange = render;
   document.body.append(dialog);
   dialog.showModal();
   render();

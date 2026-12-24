@@ -9,6 +9,8 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink,webContentLink';
 const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const GOOGLE_SHEETS_MIME = 'application/vnd.google-apps.spreadsheet';
 const GOOGLE_SLIDES_MIME = 'application/vnd.google-apps.presentation';
 
 function configured() {
@@ -142,7 +144,19 @@ async function uploadPptx(userId, { filename, buffer, convertToSlides = false })
   const metadata = convertToSlides
     ? { name: cleanName.replace(/\.pptx$/i, ''), mimeType: GOOGLE_SLIDES_MIME }
     : { name: cleanName.endsWith('.pptx') ? cleanName : `${cleanName}.pptx`, mimeType: PPTX_MIME };
-  const { boundary, body } = multipartBody(metadata, buffer, PPTX_MIME);
+  return uploadMedia(accessToken, metadata, buffer, PPTX_MIME);
+}
+
+async function uploadWorkbook(userId, { filename, buffer }) {
+  if (!configured()) throw new Error('Google Drive export is not configured yet.');
+  const token = await refreshAccessToken(userId);
+  const data = await uploadMedia(token, { name: filename.replace(/\.xlsx$/i, ''), mimeType: GOOGLE_SHEETS_MIME }, buffer, XLSX_MIME);
+  if (data.mimeType !== GOOGLE_SHEETS_MIME || !data.id) throw new Error('Spreadsheet conversion was not confirmed.');
+  return {id: data.id};
+}
+
+async function uploadMedia(accessToken, metadata, buffer, mime) {
+  const { boundary, body } = multipartBody(metadata, buffer, mime);
   const res = await fetch(UPLOAD_URL, {
     method: 'POST',
     headers: {
@@ -170,5 +184,8 @@ module.exports = {
   saveConnection,
   deleteConnection,
   uploadPptx,
+  uploadWorkbook,
+  XLSX_MIME,
+  GOOGLE_SHEETS_MIME,
   multipartBody,
 };

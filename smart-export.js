@@ -11,6 +11,7 @@ async function isolatedExport(
   {
     validate,
     pages = false,
+    liveLinks = false,
     timeout = 15000,
     workerFile = require.resolve("./smart-worker"),
   } = {},
@@ -28,7 +29,7 @@ async function isolatedExport(
     try {
       if (original.length > 24 * 1024 * 1024) throw Error("size");
       worker = new Worker(workerFile, {
-        workerData: { original, plans, pages },
+        workerData: { original, plans, pages, liveLinks },
         resourceLimits: {
           maxOldGenerationSizeMb: 192,
           maxYoungGenerationSizeMb: 16,

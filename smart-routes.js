@@ -159,6 +159,7 @@ function register(
         {
           validate: require("./lesson-deck-export").validateAlignedExport,
           pages: staged,
+          liveLinks: req.body.teaching.liveLinks === true,
         },
       );
       if (staged && !result.staged)

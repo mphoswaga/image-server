@@ -46,3 +46,16 @@ Device checks require a single server process. One room per owner, five minutes,
 Plan from class evidence uses a single recorded assessment and the matching roster. TeacherScope sync counts are labels only. Review the proposed focus before adding it. Student 360 can supply a separate editable skill prompt via copy and paste.
 
 The offline player supports the pen, guides, question editing, hand counts and review. Live polls, simulation inputs and assessment access require the server. The grade selector adapts coaching, not the source example.
+
+## Live classroom models
+
+In the pilot, open **Interactive tools** in lesson planning, or use the **Interactive only** filter in the examples library and choose **Explore live**. Matched lesson cards and class previews can also open a board. A board marked **Practice example** starts with a related demonstration. Only an exact supported match starts from the slide values. Opening, drawing on, or resetting a board leaves the source deck unchanged.
+
+- Drag a clock hand or edit the hour and minute. Moving the minute hand past 12 carries the hour. Try 3:45 plus 15 minutes. Use **Hide answer** before asking the class, then **Reveal**.
+- Use **Step** or the right arrow for one change, **Play** to advance, **Challenge** for a task and **Check** for feedback. The pen draws over the diagram. Lock stops changes to the model.
+- **Copy link** shares a snapshot of the model and its numeric controls. The public player at `/interactive.html` reads the URL fragment and does not require a login. Links exclude class names, lesson text, annotations, poll data and credentials. Anyone with a link can view the example.
+- Keep **Link interactive models from slide titles** selected when exporting teaching slides. The underlined title opens an external browser board. Use separate reveal pages for Google Slides when the order matters. PowerPoint click animations and the editable browser board are independent.
+- **Save to Google Sheets** creates a new file in the teacher's connected Drive. It uses the existing Drive connection. **Download workbook** creates an Excel file for local use or import. Only authenticated pilot teachers can use the server export routes. Edit the yellow cells on Explore. The link in B29 opens a snapshot of the current valid settings. Board edits do not write back to the spreadsheet.
+- Spreadsheet models use formulas, validation and cell diagrams. Touch gestures, ink and playback run in the browser. Inspect the input and result cells when a spreadsheet viewer does not recalculate automatically.
+
+Run `node --test tests/teaching-lab.test.js` for model, workbook, pilot access and deck link checks. Run `node scripts/build-teaching-player.cjs /tmp/lesson-player.html --portable` with a fresh path for the offline edition with embedded workbook templates. Drive saves and opening shared links require network access.
