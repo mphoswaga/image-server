@@ -1,10 +1,10 @@
-# Smart maths pilot
+# Teaching animations in the slide editor
 
 Off by default. Set SMART_MATHS_OWNER_ID to one administrator's user ID and restart the service for a private rehearsal. Reload LessonScope. Only that administrator's own decks qualify. Remove the setting and restart to disable. No schema changes or additional generation calls are required.
 
-Use a Grade 1–5 Maths lesson with an I do model slide containing a single calculation such as 58 + 99. Open Smart maths · Preview. Step through the working, choose up to eight examples and check the number of extra slides before downloading. Each demonstration precedes its source slide. The editor, saved deck and regular export remain separate. Rehearse again after edits.
+Use a Grade 1–5 Maths lesson with an I do model slide containing a single calculation such as 58 + 99. In the normal editor, select Preview and choose. Step through the working, choose up to eight examples and check the number of extra slides before using Download .pptx. Drive and Google Slides remain unchanged. Each demonstration precedes its source slide. The editor, saved deck and regular export remain separate. Rehearse again after edits.
 
-The pilot handles addition and non-negative subtraction with whole operands through 9,999. It skips ambiguous examples and pupil tasks. The animation worker falls back to the standard file on failure, timeout or input above 24 MiB. A failed standard export still requires resolving the original warning.
+Teacher models across subjects can also use two to six short ordered steps or a four-stage cycle. Review selections again after editing or switching decks. The pilot handles addition and non-negative subtraction with whole operands through 9,999. It skips ambiguous examples and pupil tasks. The animation worker falls back to the standard file on failure, timeout or input above 24 MiB. A failed standard export still requires resolving the original warning.
 
 ## Before wider release
 

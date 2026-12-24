@@ -188,11 +188,11 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
     };
   assert.equal(routes.enabled(req), false);
   process.env.SMART_MATHS_OWNER_ID = "demo";
-  let handler;
+  const handlers = {};
   routes.register(
     {
       post: (_, auth, h) => {
-        handler = h;
+        handlers[_.includes("download") ? "download" : "preview"] = h;
       },
     },
     {
@@ -224,7 +224,7 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
         this.body = x;
       },
     };
-    await handler(req, res);
+    await handlers[req.params.action](req, res);
     return res;
   }
   req.user.role = "teacher";
@@ -237,12 +237,82 @@ test("private pilot enforces role, ownership, edit revision, and a bounded expor
   assert.equal(preview.body.options.length, 1);
   req.params.action = "download";
   req.body = {
-    revision: preview.body.revision,
-    selection: [1],
+    teaching: { revision: preview.body.revision, selection: [1] },
     edits: [{ index: 1, bullets: ["12 + 31"] }],
   };
   assert.equal((await call()).code, 409);
   req.body.edits = [];
   assert.equal((await call())["X-Smart-Result"], "animated");
   assert.deepEqual(deck, fixture());
+});
+const { suggestions } = require("../teaching-steps");
+test("teacher models across subjects use complete step groups in the ordinary PowerPoint", async () => {
+  const deck = fixture();
+  deck.subject = "ICT";
+  deck.slides[1] = {
+    ...model,
+    title: "Save your work",
+    bullets: [],
+    worked: {
+      task: "Save a file",
+      steps: [
+        "Choose File & Save As",
+        "Select your folder",
+        "Name the file and click Save",
+      ],
+    },
+  };
+  const opts = suggestions(deck);
+  assert.equal(opts.length, 1);
+  const result = await isolatedExport(deck, standard, [
+    { ...opts[0], page: 1, count: 2 },
+  ]);
+  assert.equal(result.animated, true);
+  const xml = new Zip(result.buffer).file("ppt/slides/slide3.xml").asText();
+  assert.match(xml, /File &amp; Save As/);
+  assert.equal(xml.match(/clickEffect/g).length, 3);
+  for (const subject of ["Science", "Geography", "History", "English"]) {
+    const other = {
+      ...deck,
+      subject,
+      slides: [
+        {
+          type: "content",
+          modelStage: "i_do",
+          title: "Explain the sequence",
+          visual: { type: "steps", items: ["Observe", "Describe", "Explain"] },
+        },
+      ],
+    };
+    assert.equal(suggestions(other)[0].frames.length, 4);
+    assert.deepEqual(suggestions({ ...other, lessonPurpose: "test" }), []);
+  }
+  for (const extra of [
+    { learnerTask: { required: true } },
+    { modelStage: "we_do" },
+    { assessmentProtected: true },
+    { worked: { task: "Example", steps: ["a", "b".repeat(200)] } },
+  ]) {
+    assert.deepEqual(
+      suggestions({ ...deck, slides: [{ ...deck.slides[1], ...extra }] }),
+      [],
+    );
+  }
+});
+test("a science cycle closes only on the last click and skips incomplete diagrams", async () => {
+  const deck = fixture();
+  deck.subject = "Science";
+  const visual = {
+    type: "cycle",
+    items: ["Evaporation", "Condensation", "Precipitation", "Collection"],
+  };
+  deck.slides[1] = { ...model, title: "Water cycle", bullets: [], visual };
+  const [p] = suggestions(deck);
+  assert.equal(p.frames.length, 6);
+  const result = await isolatedExport(deck, standard, [
+    { ...p, page: 1, count: 2 },
+  ]);
+  assert.equal(result.animated, true);
+  visual.items.pop();
+  assert.deepEqual(suggestions(deck), []);
 });

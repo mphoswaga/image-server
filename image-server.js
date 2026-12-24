@@ -5656,10 +5656,10 @@ function deckFilename(deck) {
   return `${deck.subject}-${deck.topic}.pptx`.replace(/[^a-z0-9.\-]/gi, '_');
 }
 
-require('./smart-routes').register(app, { requireAuth, decks, applyDeckEdits, deckPptxBuffer, deckFilename });
+require('./smart-routes').register(app, { requireAuth, decks, applyDeckEdits, deckPptxBuffer, deckFilename, standardDownload });
 
 // Download — merges any text edits from the client, rebuilds, streams the file.
-app.post('/api/download/:id', requireAuth, async (req, res) => {
+async function standardDownload(req, res) {
   const deck = decks.get(req.params.id);
   if (!deck) return res.status(404).json({ error: 'Deck not found or expired — generate it again.' });
   try {
@@ -5673,7 +5673,7 @@ app.post('/api/download/:id', requireAuth, async (req, res) => {
     console.error('Download/rebuild failed:', err.message);
     res.status(400).json({ error: err.message });
   }
-});
+}
 
 app.post('/api/deck/:id/design', requireAuth, async (req, res) => {
   const deck = decks.get(req.params.id);

@@ -1,5 +1,5 @@
 const { digest, isolatedExport } = require("./smart-export");
-const { candidates } = require("./smart-maths");
+const { suggestions } = require("./teaching-steps");
 
 function enabled(req) {
   return Boolean(
@@ -10,11 +10,30 @@ function enabled(req) {
 }
 function register(
   app,
-  { requireAuth, decks, applyDeckEdits, deckPptxBuffer, deckFilename },
+  {
+    requireAuth,
+    decks,
+    applyDeckEdits,
+    deckPptxBuffer,
+    deckFilename,
+    standardDownload,
+  },
 ) {
-  app.post("/api/smart-maths/:id/:action", requireAuth, async (req, res) => {
+  app.post("/api/teaching-preview/:id", requireAuth, (req, res) =>
+    handle(req, res, "preview"),
+  );
+  app.post(
+    "/api/download/:id",
+    requireAuth,
+    (req, res, next) => {
+      if (!req.body?.teaching) return next();
+      return handle(req, res, "download");
+    },
+    standardDownload,
+  );
+  async function handle(req, res, action) {
     res.set("Cache-Control", "private, no-store");
-    const { id, action } = req.params;
+    const { id } = req.params;
     const deck = decks.get(id);
     if (
       !enabled(req) ||
@@ -24,7 +43,8 @@ function register(
     )
       return res.status(404).json({ error: "Preview unavailable." });
     try {
-      const { edits = [], revision, selection, approvedSlideCount } = req.body;
+      const { edits = [], approvedSlideCount } = req.body;
+      const { revision, selection } = req.body.teaching || {};
       if (
         !Array.isArray(edits) ||
         edits.length > 100 ||
@@ -50,15 +70,13 @@ function register(
           deck.images,
         ]),
       );
-      const options = candidates(snapshot);
+      const options = suggestions(snapshot);
       if (action === "preview") return res.json({ revision: token, options });
       if (token !== revision)
-        return res
-          .status(409)
-          .json({
-            error:
-              "Your slides changed. Preview the new working before downloading.",
-          });
+        return res.status(409).json({
+          error:
+            "Your slides changed. Preview the new working before downloading.",
+        });
       const plans = options.filter(
         (p) => Array.isArray(selection) && selection.includes(p.index),
       );
@@ -104,15 +122,13 @@ function register(
         return res
           .status(409)
           .json({ error: e.message, slideOverflow: e.slideOverflow });
-      return res
-        .status(e.status === 429 ? 429 : 400)
-        .json({
-          error:
-            e.status === 429
-              ? e.message
-              : "Could not prepare this deck. Check the standard download and review any slide warnings.",
-        });
+      return res.status(e.status === 429 ? 429 : 400).json({
+        error:
+          e.status === 429
+            ? e.message
+            : "Could not prepare this deck. Check the standard download and review any slide warnings.",
+      });
     }
-  });
+  }
 }
 module.exports = { enabled, register };

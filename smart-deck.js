@@ -91,7 +91,13 @@ async function enhance(original, plans) {
   ppt.layout = "LAYOUT_16x9";
   for (const plan of plans) {
     check(
-      isDeepStrictEqual(plan.frames, worked(plan.a, plan.op, plan.b).frames),
+      isDeepStrictEqual(
+        plan.frames,
+        ["sequence", "cycle"].includes(plan.kind)
+          ? require("./teaching-steps")[plan.kind](plan.task, plan.steps)
+              ?.frames
+          : worked(plan.a, plan.op, plan.b).frames,
+      ),
     );
     draw(ppt, plan);
   }

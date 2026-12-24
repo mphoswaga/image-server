@@ -3471,10 +3471,16 @@
         <div class="result-actions">
           <button id="regenerateSlidesBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> Regenerate slides</button>
           <button id="downloadBtn" class="btn accent"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Download .pptx</button>
-          <button type="button" id="smartMathsBtn" class="btn ghost" style="display:none">Smart maths · Preview</button>
           <button id="driveExportBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> Save to Google Drive</button>
           <button id="slidesExportBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg> Save to Google Slides</button>
           <button id="restartBtn" class="btn ghost">Start over</button>
+        </div>
+      </div>
+      <div id="teachingReview" hidden>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0">
+          <label><input type="checkbox" id="teachingOn"> Add click-by-click teaching slides to PowerPoint</label>
+          <span id="teachingCount" class="hint" role="status"></span>
+          <button class="btn ghost" type="button" id="rehearseTeaching">Preview and choose</button>
         </div>
       </div>
       <section id="slideOverflowReview" class="card wide" style="display:none;margin:12px 0;border-color:#c9a875" aria-labelledby="slideOverflowTitle">
@@ -6134,12 +6140,22 @@
       const card=deckEl.querySelector('.slide');(card||deckEl).scrollIntoView({behavior:'smooth',block:'start'});
     };
     async function exportWithSlideReview(url){
-      const id=currentDeckId,edits=collectEdits(),initial=lastDeckPreview?.slideOverflow;
+      const id=currentDeckId, useTeaching=url==='/api/download/'+id&&$('teachingOn').checked;
+      const edits=collectEdits(useTeaching),initial=lastDeckPreview?.slideOverflow;
+      let teaching;
+      if(useTeaching){
+        if(!lessonSteps||lessonSteps.id!==id||lessonSteps.key!==JSON.stringify(edits)){
+          refreshTeaching();
+          toast('Slides changed. Check the teaching steps again before downloading.');
+          return null;
+        }
+        teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen]};
+      }
       if(initial&&acceptedSlideCount(id)<initial.total){
         if(!confirm(overflowQuestion(initial)))return null;
         approveSlideCount(id,initial.total);renderSlideOverflow(lastDeckPreview);
       }
-      const send=()=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits,approvedSlideCount:acceptedSlideCount(id)})});
+      const send=()=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits,teaching,approvedSlideCount:acceptedSlideCount(id)})});
       let response=await send();
       if(response.status===409){
         const data=await response.clone().json().catch(()=>({}));
@@ -6152,23 +6168,51 @@
       }
       return response;
     }
-    let smartMathsPilot=false;
-    $('smartMathsBtn').onclick=async()=>{
-      const id=currentDeckId;
-      if(!smartMathsPilot||!id)return;
+    let smartMathsPilot=false,lessonSteps=null,teachingRun=0,teachingTimer;
+    function showTeachingCount(){
+      const n=lessonSteps.chosen.size;
+      $('teachingCount').textContent=$('teachingOn').checked?'+'+n+' extra slide'+(n===1?'':'s'):lessonSteps.options.length+' available';
+    }
+    function refreshTeaching(delay=0){
+      clearTimeout(teachingTimer);
+      const run=++teachingRun,id=currentDeckId;
+      lessonSteps=null;
+      $('teachingReview').hidden=true;
+      $('teachingOn').checked=false;
+      if(!smartMathsPilot||!id||(lastDeckPreview?.lessonPurpose||'lesson')!=='lesson')return;
+      teachingTimer=setTimeout(async()=>{
+        try{
+          const edits=collectEdits(true);
+          const r=await fetch('/api/teaching-preview/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits})});
+          if(!r.ok)return;
+          const {revision,options}=await r.json();
+          if(run!==teachingRun||id!==currentDeckId||!options.length)return;
+          lessonSteps={id,revision,options,key:JSON.stringify(edits),chosen:new Set(options.slice(0,8).map(p=>p.index))};
+          showTeachingCount();
+          $('teachingReview').hidden=false;
+        }catch{/* Standard export remains available offline or after a failed preview. */}
+      },delay);
+    }
+    $('teachingOn').onchange=showTeachingCount;
+    deckEl.addEventListener('input',()=>{
+      if($('teachingOn').checked)toast('Teaching slides switched off while you edit. Review them again when ready.');
+      refreshTeaching(600);
+    });
+    $('rehearseTeaching').onclick=async()=>{
+      const active=lessonSteps;
+      if(!active)return;
       try{
-        await import('/smart-maths.js?v=1');
-        if(currentDeckId!==id)return;
-        await window.openMathsPreview({
-          id,title:$('deckTitle').textContent,
-          read:()=>currentDeckId===id?collectEdits(true):null,
-          approved:()=>acceptedSlideCount(id),
-          approve:o=>{if(!confirm(overflowQuestion(o)))return false; approveSlideCount(id,o.total);return true}
+        await import('/teaching-preview.js');
+        if(active!==lessonSteps)return;
+        window.rehearseTeaching(active,chosen=>{
+          if(active!==lessonSteps)return;
+          active.chosen=chosen;
+          $('teachingOn').checked=true;
+          showTeachingCount();
         });
-      }catch{toast('Preview unavailable. You can still download the standard PowerPoint.')}
+      }catch{toast('Could not open the preview. Your standard slides are still available.')}
     };
     function renderDeck(d,{preserveResources=false}={}){
-      $('smartMathsBtn').style.display=smartMathsPilot&&/^math(s|ematics)?$/i.test((d.context?.subject||ctx?.subject||'').trim())&&(d.lessonPurpose||'lesson')==='lesson'?'inline-flex':'none';
       lastDeckPreview=d;
       renderSlideOverflow(d);
       syncDeckDesign(d);
@@ -6204,6 +6248,7 @@
       $('gameInfoTip').dataset.tip=$('gamePurposeHint').textContent;
       $('gameInfoTip').setAttribute('aria-label',$('gamePurposeHint').textContent);
       deckEl.className='deck'+(d.band?' band-'+d.band:''); deckEl.innerHTML=d.slides.map((s,i)=>cardHTML(s,i)).join('');
+      refreshTeaching();
       document.getElementById('lessonDeckReview')?.remove();
       const review=d.slides.find(s=>s.lessonReview)?.lessonReview;
       if(review){const panel=document.createElement('details');panel.id='lessonDeckReview';panel.className='info';panel.innerHTML='<summary>Lesson alignment and preparation</summary><p>'+esc(review.validation)+'</p><p>Timing allocations are proposed. Review pacing before teaching. Edits made after generation have not received the same AI review.</p><ul>'+[...(review.warnings||[]),...(review.externalResources||[]).map(r=>'Prepare: '+r)].map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul><ol>'+review.outline.map(step=>'<li>'+esc(step.startMinute+'–'+step.endMinute+' min · '+step.title)+'</li>').join('')+'</ol>';deckEl.before(panel);}
@@ -6282,7 +6327,9 @@
     $('downloadBtn').addEventListener('click', async ()=>{
       if(!currentDeckId) return; const dl=$('downloadBtn'); dl.disabled=true; const orig=dl.innerHTML; dl.innerHTML='<span class="spinner"></span>Preparing…';
       try{ const r=await exportWithSlideReview(`/api/download/${currentDeckId}`);if(!r)return; if(!r.ok){const d=await r.json().catch(()=>({error:'Download failed'}));throw new Error(d.error);}
-        const blob=await r.blob(), url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=$('deckTitle').textContent+'.pptx'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        const result=r.headers.get('X-Smart-Result');
+        if(result==='standard')toast('Animations could not be added. Downloading your standard PowerPoint.');
+        const blob=await r.blob(), url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=$('deckTitle').textContent+(result?'-'+result:'')+'.pptx'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
       }catch(err){ toast(err.message); }finally{dl.disabled=false; dl.innerHTML=orig;}
     });
     async function exportToGoogle(target){
@@ -8073,6 +8120,10 @@
       try { user=await window.GamesWelcome.claim(user); }
       catch(err){ showAuth(); $('authErr').textContent=err.message; return; }
       if (user.accessMode === 'newsletter' || sessionStorage.getItem('newsletter.invite')) { location.replace('/newsletters.html'); return; }
+      smartMathsPilot=false;
+      if(user.role==='admin'){
+        try{const me=await fetch('/api/me');smartMathsPilot=me.ok&&(await me.json()).smartMathsPilot===true;}catch{}
+      }
       appReady=true;
       workspaceRecoveryKey = user.id ? 'ls_pending_lesson_saves_' + user.id : '';
       if (workspaceRecoveryKey && !pendingWorkspaceSaves.size) {
@@ -8102,7 +8153,7 @@
       loadLibrary(); loadTemplates(); loadWeekPlanner(); loadFrameworks(); loadRosters(true); loadPlanningSources(); loadAppConfig(); loadPracticeStatus(); loadPresets(); loadTeachingModels(); refreshCredits();
     }
     function showAuth(){
-      smartMathsPilot=false;
+      smartMathsPilot=false;refreshTeaching();
       ++deskVersion;
       $('taskDialog').close?.();
       // flex, not block — #authScreen centres the card with align-items/
@@ -12109,7 +12160,7 @@ This removes the task and closes its link.`)) return;
     (async function init(){
       const bridgedUser=await syncEducScopeSession();
       if(bridgedUser){ enterApp(bridgedUser); window._splashAuthReady?.(); return; }
-      try{ const r=await fetch('/api/me'); if(r.status===403){ const d=await r.json(); if(d.studentOnly){ location.replace('/start'); return; } } if(r.ok){ const {user,smartMathsPilot:pilot}=await r.json(); smartMathsPilot=pilot===true; enterApp(user); window._splashAuthReady?.(); return; } }catch{}
+      try{ const r=await fetch('/api/me'); if(r.status===403){ const d=await r.json(); if(d.studentOnly){ location.replace('/start'); return; } } if(r.ok){ const {user}=await r.json(); enterApp(user); window._splashAuthReady?.(); return; } }catch{}
       showAuth(); window._splashAuthReady?.();
     })();
   </script>
