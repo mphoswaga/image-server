@@ -341,3 +341,14 @@ test("fitting rejects invalid geometry and refuses to make teaching text unreada
     );
   }
 });
+
+test("step cues replace generic playback directions without removing teacher notes", async () => {
+  const d = deck("Maths", fixtures[0][2]);
+  const [p] = automaticPlans(d);
+  const result = await isolatedExport(d, build, [{ ...p, count: 1, page: 0 }]);
+  const notes = new Zip(result.buffer).file("ppt/notesSlides/notesSlide1.xml").asText();
+  assert.match(notes, /Teacher note\./);
+  assert.match(notes, /Presentation: 6 clicks/);
+  assert.doesNotMatch(notes, /heading appears first/);
+  assert.equal(notes.match(/Click \d+ —/g).length, 6);
+});

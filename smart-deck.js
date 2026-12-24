@@ -175,7 +175,11 @@ async function enhance(original, plans) {
         .replaceAll('dur="280"', 'dur="1"');
     }
     verifySlide(content, plan);
-    const prior = xml(base, notes);
+    // Only replace the primary renderer's trailing stock direction. Keep authored notes.
+    const prior = xml(base, notes).replace(
+      /Presentation: the heading appears first\. Click once for each teaching point or problem\. Wait for pupils before revealing an answer\.(?=<\/a:t>)/,
+      "Presentation: " + (plan.frames.length - 1) + " clicks. Pause at each step for pupils to respond.",
+    );
     const prompts = plan.frames
       .map(
         (f, i) =>
