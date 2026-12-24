@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Class check · LessonScope</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f9f7ef;
+      color: #133a38;
+      font: 18px/1.5 system-ui;
+      margin: 0;
+    }
+    main {
+      max-width: 520px;
+      padding: 12vh 24px;
+      margin: auto;
+    }
+    small {
+      color: #14684f;
+      font-weight: 700;
+    }
+    h1 {
+      font: 700 36px Georgia;
+    }
+    input {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      font: 26px monospace;
+      letter-spacing: 0.15em;
+      border: 1px solid #708982;
+      border-radius: 9px;
+      margin-top: 5px;
+    }
+    div {
+      display: flex;
+      gap: 12px;
+      margin-top: 22px;
+    }
+    button {
+      flex: 1;
+      border: 0;
+      border-radius: 16px;
+      background: #115c52;
+      color: white;
+      font: 700 36px system-ui;
+      height: 108px;
+      cursor: pointer;
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 4px solid #dc9235;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    button[aria-pressed="true"] {
+      background: #174376;
+      opacity: 1;
+    }
+    p {
+      margin-bottom: 24px;
+    }
+  </style>
+  <main>
+    <small>LessonScope</small>
+    <h1>Class check</h1>
+    <p>Look at the board. Enter the eight digits, then tap your answer once.</p>
+    <label
+      >Class code<input
+        inputmode="numeric"
+        autocomplete="off"
+        maxlength="9"
+        placeholder="1234 5678"
+    /></label>
+    <div><button>A</button><button>B</button><button>C</button></div>
+    <p role="status"></p>
+    <small
+      >No name or sign-in needed. This check does not change your marks.</small
+    >
+  </main>
+  <script src="/class-vote.js"></script>
+</html>

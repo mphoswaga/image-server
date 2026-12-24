@@ -5658,6 +5658,7 @@ function deckFilename(deck) {
 }
 
 require('./teaching-library').register(app,requireAuth);
+require('./teaching-classroom').register(app,requireAuth,{assignments,gradebook,roster});
 const smartTeaching = require('./smart-routes').register(app, { requireAuth, decks, applyDeckEdits, deckPptxBuffer, deckFilename, standardDownload });
 
 // Download — merges any text edits from the client, rebuilds, streams the file.

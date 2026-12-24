@@ -16,8 +16,15 @@ function register(app, requireAuth) {
     )
       return res.status(400).json({ error: "Choose a topic." });
     const index = +req.query.id;
-    if (req.query.format !== "pptx")
-      return res.json({ plan: starter(index), example: source(index) });
+    if (req.query.format !== "pptx") {
+      const plan = starter(index);
+      plan.coach = require("./teaching-coach").coach(
+        plan,
+        entries[index].subject,
+        typeof req.query.grade === "string" ? req.query.grade.slice(0, 30) : "",
+      );
+      return res.json({ plan, example: source(index) });
+    }
     if (rendering)
       return res
         .status(429)

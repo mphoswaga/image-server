@@ -95,7 +95,16 @@ function register(
         ]),
       );
 
-      if (action === "preview") return res.json({ revision: token, options });
+      if (action === "preview") {
+        const { coach } = require("./teaching-coach");
+        return res.json({
+          revision: token,
+          options: options.map((p) => ({
+            ...p,
+            coach: coach(p, snapshot.subject, snapshot.grade),
+          })),
+        });
+      }
       if (token !== revision)
         return res.status(409).json({
           error:

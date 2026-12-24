@@ -330,4 +330,7 @@ function lookup(subject, topic) {
     list.find((r) => title.includes(" " + normalize(r.name) + " ")) || null
   );
 }
-module.exports = { lookup, catalog };
+function subjectName(subject) {
+  return subjects.get(normalize(subject))?.[0]?.subject;
+}
+module.exports = { lookup, catalog, subjectName };

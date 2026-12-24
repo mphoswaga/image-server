@@ -427,6 +427,14 @@ window.rehearseTeaching = function (data, apply) {
       ")";
   }
 
+  const refreshGuide = window.lessonChecks?.mount(
+    dialog,
+    plan,
+    data.connected === true,
+    () => classView(true),
+    stopRhythm,
+  );
+  refreshGuide?.();
   if (data.example) {
     q("h2").textContent = data.options[0].task;
     select.hidden = true;
@@ -437,6 +445,7 @@ window.rehearseTeaching = function (data, apply) {
   q("section").hidden = false;
   chooseLayout();
   select.onchange = () => {
+    refreshGuide?.();
     chooseLayout();
     draw(0);
   };

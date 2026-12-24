@@ -1,4 +1,4 @@
-export async function browseExamples({ subject, topic, focus, notify }) {
+export async function browseExamples({ subject, topic, focus, grade, notify }) {
   const url = "/api/teaching-examples";
   const res = await fetch(url);
   if (!res.ok) throw Error("Unavailable");
@@ -58,7 +58,14 @@ export async function browseExamples({ subject, topic, focus, notify }) {
     q("h3").textContent = row.title;
     q("[data-body]").textContent = "Loading example…";
     try {
-      const r = await fetch(url + "?id=" + row.index, { signal });
+      const r = await fetch(
+        url +
+          "?id=" +
+          row.index +
+          "&grade=" +
+          encodeURIComponent(grade?.value || ""),
+        { signal },
+      );
       if (!r.ok) throw Error();
       const d = await r.json();
       if (signal.aborted) return;
@@ -109,7 +116,12 @@ export async function browseExamples({ subject, topic, focus, notify }) {
   q("[data-preview]").onclick = () => {
     if (current)
       window.rehearseTeaching(
-        { options: [current.plan], chosen: [current.row.index], example: true },
+        {
+          options: [current.plan],
+          chosen: [current.row.index],
+          connected: true,
+          example: true,
+        },
         () => {},
       );
   };

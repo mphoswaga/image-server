@@ -3214,7 +3214,7 @@
           </div>
           <!-- Manual tab -->
           <div id="ptab-manual">
-            <div id="teachingExamplesWrap" hidden><button type="button" class="btn ghost" id="teachingExamples">Browse animated teaching examples</button></div>
+            <div id="teachingExamplesWrap" hidden><button type="button" class="btn ghost" id="teachingExamples">Browse animated teaching examples</button> <button type="button" class="btn ghost" id="teachingHistory">Plan from class evidence</button></div>
             <div class="grid2" style="margin-top:4px">
               <div><label for="subject">Subject <span class="hint-i" tabindex="0" role="img" aria-label="The subject area — e.g. Maths, English, ICT." data-tip="The subject area.">i</span></label><input id="subject" list="subjectList" autocomplete="off" placeholder="e.g. Mathematics, ICT, English" maxlength="60" /><datalist id="subjectList"></datalist><div id="subjErr" class="field-err">Add a subject.</div></div>
               <div><label for="topic">Topic <span class="hint-i" tabindex="0" role="img" aria-label="The specific topic, e.g. adding fractions or the water cycle." data-tip="The specific topic.">i</span></label><input id="topic" list="topicList" autocomplete="off" placeholder="e.g. What is a Computer?" maxlength="80" /><datalist id="topicList"></datalist><div id="topicErr" class="field-err">Add a topic.</div></div>
@@ -6243,12 +6243,19 @@
       if(lessonSteps?.custom){teachingAuto=false;toast('Review your custom animation choices after editing.');}
       refreshTeaching(600);
     });
+    $('teachingHistory').onclick=async()=>{
+      if(!smartMathsPilot)return;
+      try{
+        await import('/teaching-checks.js?v=1');
+        await window.lessonChecks.history({focus:$('focus'),subject:$('subject'),grade:$('grade'),notify:toast});
+      }catch{toast('Could not open class evidence. Your lesson is unchanged.')}
+    };
     $('teachingExamples').onclick=async()=>{
       if(!smartMathsPilot)return;
       const button=$('teachingExamples');button.disabled=true;
       try{
-        const [examples]=await Promise.all([import('/teaching-library.js?v=2'),import('/teaching-preview.js?v=5')]);
-        await examples.browseExamples({subject:$('subject'),topic:$('topic'),focus:$('focus'),notify:toast});
+        const [examples]=await Promise.all([import('/teaching-library.js?v=3'),import('/teaching-preview.js?v=6'),import('/teaching-checks.js?v=1')]);
+        await examples.browseExamples({grade:$('grade'),subject:$('subject'),topic:$('topic'),focus:$('focus'),notify:toast});
       }catch{toast('Could not open teaching examples. Please try again.')}
       finally{button.disabled=false}
     };
@@ -6257,9 +6264,9 @@
       const active=lessonSteps;
       if(!active)return;
       try{
-        await import('/teaching-preview.js?v=5');
+        await Promise.all([import('/teaching-preview.js?v=6'),import('/teaching-checks.js?v=1')]);
         if(active!==lessonSteps)return;
-        window.rehearseTeaching({...active,startIndex},(chosen,reducedMotion,designs)=>{
+        window.rehearseTeaching({...active,startIndex,connected:true},(chosen,reducedMotion,designs)=>{
           if(active!==lessonSteps)return;
           active.designs=designs;active.chosen=chosen;active.reducedMotion=reducedMotion;active.custom=true;teachingAuto=true;
           $('teachingOn').checked=true;

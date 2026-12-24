@@ -36,3 +36,13 @@ Computer parts, clocks, plotting, place value, supported food chains and input s
 In Studio rhythm examples, reveal all four beats, then use **Play rhythm**. The browser synthesises a short clap for each sounding beat and highlights every beat including rests. Audio is local and is not included in exported files. Reduced motion keeps the click sequence and removes entrance motion.
 
 Run `node scripts/benchmark-teaching.cjs /tmp/example.pptx --topics` to exercise the eight cross-subject examples across presets. The offline player build includes searchable visual thumbnails. Its first view is a teacher catalogue with final answers visible. Open the example and enter **Class view** before projecting.
+
+### Classroom checks in the owner pilot
+
+Open a teaching example or preview a model in the existing generator. Review the teacher guide and edit the question before projecting. Class view hides the guide. Check the class by hand or show the eight-digit code for /check-in.html. Explain the answer after reviewing responses. Use a fresh example to confirm understanding. A confidence response never counts as a correct answer.
+
+Device checks require a single server process. One room per owner, five minutes, at most 100 votes. Codes and tab tokens reduce accidental duplication but cannot verify identity. Never use this for grading. Poll results live in memory. Editing a question clears the prior comparison. Nothing from the check changes a saved slide, a student record or a report. With fewer than three answers, gather more evidence. Below 60% model again, below 80% practise together, otherwise try a new example. These are suggestions. The teacher chooses the next activity.
+
+Plan from class evidence uses a single recorded assessment and the matching roster. TeacherScope sync counts are labels only. Review the proposed focus before adding it. Student 360 can supply a separate editable skill prompt via copy and paste.
+
+The offline player supports the pen, guides, question editing, hand counts and review. Live polls, simulation inputs and assessment access require the server. The grade selector adapts coaching, not the source example.
