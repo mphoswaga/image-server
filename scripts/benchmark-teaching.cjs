@@ -9,79 +9,100 @@ const { validateAlignedExport } = require("../lesson-deck-export");
 const { PRESETS } = require("../slide-presets");
 const { animateBuffer } = require("../animate-pptx");
 const { rebuildDeck } = require("../generate");
-const examples = [
-  [
-    "Science",
-    { title: "Parts of a plant", visual: { type: "diagram", items: [] } },
-    "Point to the roots. Ask how water gets from the soil to a leaf.",
-  ],
-  [
-    "English",
-    {
-      title: "What does each word do?",
-      example: "The small bird sings.",
-      bullets: ["Adjective — small", "Noun — bird", "Verb — sings"],
-    },
-    "Invite a pupil to change one word and read the new sentence aloud.",
-  ],
-  [
-    "Maths",
-    { title: "Rows of counters", bullets: ["4 × 6"] },
-    "Ask pupils to sketch four rows of six. Turn the sketch through a quarter turn and count again.",
-  ],
-  [
-    "ICT",
-    {
-      title: "Track the score",
-      visual: {
-        type: "steps",
-        items: ["Set score to 2", "Change score by 5", "Change score by -3"],
-      },
-    },
-    "Pause before each instruction. Pupils can keep a running total on a whiteboard.",
-  ],
-  [
-    "Maths",
-    { title: "Add equal parts", bullets: ["2/8 + 3/8"] },
-    "Ask pupils to shade the two amounts in different colours on the same bar.",
-  ],
-  [
-    "History",
-    {
-      title: "The first journeys into space",
-      bullets: [
-        "1957 — Sputnik 1 orbits Earth.",
-        "1961 — Yuri Gagarin orbits Earth.",
-        "1969 — Apollo 11 lands on the Moon.",
-      ],
-    },
-    "What could people do in 1969 that they had yet to achieve in 1961?",
-  ],
-  [
-    "Geography",
-    {
-      title: "River features",
-      teachingVocabulary: [
-        { term: "Source", definition: "Where a river begins." },
-        {
-          term: "Tributary",
-          definition: "A stream or river that flows into another river.",
-        },
-        {
-          term: "Mouth",
-          definition:
-            "Where a river flows into the sea, a lake or another river.",
-        },
-      ],
-    },
-    "Trace a river on a map and ask pupils to point to each feature.",
-  ],
-  [
-    "Biology",
-    { title: "Plant cell", visual: { type: "diagram", items: [] } },
-    "Compare the cell wall and the cell membrane. Which one controls the movement of substances?",
-  ],
+const topics = process.argv.includes("--topics");
+const cues = [
+  "Point to each picture. Ask the class to name the device before revealing its function.",
+  "Ask pupils to explain why the hour hand is closer to four than to three.",
+  "Trace the horizontal distance first. Ask pupils to predict the height.",
+  "Cover the zero and ask what happens to the other digits if we remove it.",
+  "Invite pupils to trace the flow of energy from grass to fox.",
+  "Ask the class to suggest a different input and predict the new output.",
+  "Ask pupils to explain the meaning of each part before joining them.",
+  "Count four steady beats. Keep the third beat even after the rest.",
 ];
+const examples = topics
+  ? require("./teaching-examples.cjs").map(([subject, , title, data], i) => [
+      subject,
+      { title, ...data },
+      cues[i],
+    ])
+  : [
+      [
+        "Science",
+        { title: "Parts of a plant", visual: { type: "diagram", items: [] } },
+        "Point to the roots. Ask how water gets from the soil to a leaf.",
+      ],
+      [
+        "English",
+        {
+          title: "What does each word do?",
+          example: "The small bird sings.",
+          bullets: ["Adjective — small", "Noun — bird", "Verb — sings"],
+        },
+        "Invite a pupil to change one word and read the new sentence aloud.",
+      ],
+      [
+        "Maths",
+        { title: "Rows of counters", bullets: ["4 × 6"] },
+        "Ask pupils to sketch four rows of six. Turn the sketch through a quarter turn and count again.",
+      ],
+      [
+        "ICT",
+        {
+          title: "Track the score",
+          visual: {
+            type: "steps",
+            items: [
+              "Set score to 2",
+              "Change score by 5",
+              "Change score by -3",
+            ],
+          },
+        },
+        "Pause before each instruction. Pupils can keep a running total on a whiteboard.",
+      ],
+      [
+        "Maths",
+        { title: "Add equal parts", bullets: ["2/8 + 3/8"] },
+        "Ask pupils to shade the two amounts in different colours on the same bar.",
+      ],
+      [
+        "History",
+        {
+          title: "The first journeys into space",
+          bullets: [
+            "1957 — Sputnik 1 orbits Earth.",
+            "1961 — Yuri Gagarin orbits Earth.",
+            "1969 — Apollo 11 lands on the Moon.",
+          ],
+        },
+        "What could people do in 1969 that they had yet to achieve in 1961?",
+      ],
+      [
+        "Geography",
+        {
+          title: "River features",
+          teachingVocabulary: [
+            { term: "Source", definition: "Where a river begins." },
+            {
+              term: "Tributary",
+              definition: "A stream or river that flows into another river.",
+            },
+            {
+              term: "Mouth",
+              definition:
+                "Where a river flows into the sea, a lake or another river.",
+            },
+          ],
+        },
+        "Trace a river on a map and ask pupils to point to each feature.",
+      ],
+      [
+        "Biology",
+        { title: "Plant cell", visual: { type: "diagram", items: [] } },
+        "Compare the cell wall and the cell membrane. Which one controls the movement of substances?",
+      ],
+    ];
 function fixture(presetId) {
   const slides = examples.map(([, s, speakerNotes]) => ({
     type: "content",
@@ -143,7 +164,11 @@ async function run() {
         );
       }
       timings.push(Math.round(performance.now() - start));
-      if (process.argv[2] && id === "primary-ocean")
+      if (
+        process.argv[2] &&
+        process.argv[2] !== "--topics" &&
+        id === "primary-ocean"
+      )
         fs.writeFileSync(process.argv[2], result.buffer, { flag: "wx" });
     } catch (error) {
       failures.push([id, error.message.slice(0, 130)]);

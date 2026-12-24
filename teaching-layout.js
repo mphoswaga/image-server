@@ -8,6 +8,7 @@ function layout(plan, source) {
   const frames = structuredClone(plan.frames),
     start = frames[0].objects;
   const { title, primary, caption } = source;
+  if (source.topicQuestion) frames.at(-1).prompt = source.topicQuestion;
   if (plan.kind) {
     start[1].fill = primary;
     if (plan.kind === "sequence") {
@@ -154,10 +155,9 @@ function automaticPlans(deck) {
       }
       continue;
     }
-    const special = require("./teaching-models-visual").detectVisual(
-      s,
-      deck.subject?.trim(),
-    );
+    const special =
+      require("./teaching-topic-visuals").detectTopic(s, deck.subject) ||
+      require("./teaching-models-visual").detectVisual(s, deck.subject?.trim());
     if (special) {
       const source = { title, primary };
       options.push({
@@ -169,10 +169,12 @@ function automaticPlans(deck) {
       });
       continue;
     }
+    const route = require("./teaching-topics").lookup(deck.subject, title);
+    const topicCue = route ? { topicQuestion: route.question } : {};
     if (!plan) {
       const detected = require("./teaching-patterns").detect(s);
       if (detected) {
-        const source = { title, primary };
+        const source = { title, primary, ...topicCue };
         options.push({
           ...detected,
           index,
@@ -210,7 +212,12 @@ function automaticPlans(deck) {
       // Never show a supplied solution before the final click.
       if ([title, ...body].some((v) => /=\s*\d/.test(v))) continue;
     }
-    const source = { title, primary, caption: body[0] || "" };
+    const source = {
+      title,
+      primary,
+      caption: body[0] || "",
+      ...(plan.kind ? topicCue : {}),
+    };
     const frames = layout(plan, source);
     if (frames)
       options.push({

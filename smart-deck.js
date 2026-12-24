@@ -127,7 +127,12 @@ async function enhance(original, plans) {
         : plan.kind === "cycle" || plan.kind === "sequence"
           ? require("./teaching-steps")[plan.kind](plan.task, plan.steps)
           : plan.kind
-            ? require("./teaching-models-visual").visual(
+            ? require("./teaching-topic-visuals").topicVisual(
+                plan.kind,
+                plan.task,
+                plan.steps,
+              ) ||
+              require("./teaching-models-visual").visual(
                 plan.kind,
                 plan.task,
                 plan.steps,
@@ -178,7 +183,9 @@ async function enhance(original, plans) {
     // Only replace the primary renderer's trailing stock direction. Keep authored notes.
     const prior = xml(base, notes).replace(
       /Presentation: the heading appears first\. Click once for each teaching point or problem\. Wait for pupils before revealing an answer\.(?=<\/a:t>)/,
-      "Presentation: " + (plan.frames.length - 1) + " clicks. Pause at each step for pupils to respond.",
+      "Presentation: " +
+        (plan.frames.length - 1) +
+        " clicks. Pause at each step for pupils to respond.",
     );
     const prompts = plan.frames
       .map(

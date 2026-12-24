@@ -1,6 +1,6 @@
 // Guidance for existing structured fields. Do not change the schema, request
 // extra slides or add extra model calls. Teacher materials take precedence.
-function guidance(subject, extras) {
+function guidance(subject, extras, topic) {
   if (
     !extras.teachingAnimations ||
     (extras.lessonPurpose && extras.lessonPurpose !== "lesson") ||
@@ -22,6 +22,17 @@ function guidance(subject, extras) {
   else if (extras.presentationStyle === "primary")
     focus =
       "For two contrasting examples use visual.type compare with two complete items. For a connected concept use visual.type concept. Use cycle only for a true repeating process.";
+  const route = require("./teaching-topics").lookup(subject, topic);
+  if (route) {
+    focus +=
+      " When the approved lesson models " +
+      route.name +
+      ": " +
+      route.cue +
+      " Keep the specific topic visible in the model title. A possible teacher prompt is: " +
+      route.question +
+      " Use only supplied or lesson-appropriate content. Do not force this format on other slides.";
+  }
   return "\n" + common + " " + focus + "\n";
 }
 module.exports = { guidance };

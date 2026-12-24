@@ -1020,7 +1020,7 @@ async function generateContent(subject, topic, slideCount, grade = 'middle schoo
     assessmentDeckPolicyVersion: 4,
     activityQuestionPolicyVersion: 2,
     classroomVisualVersion: 7,
-    ...(extras.teachingAnimations && lessonPurpose==="lesson"?{teachingAnimationsVersion:1}:{}),
+    ...(extras.teachingAnimations && lessonPurpose==="lesson"?{teachingAnimationsVersion:2}:{}),
     successCriteriaSlideVersion: 1,
     successCriteria: extras.successCriteria || [],
     lessonAlignmentVersion: aligned ? 2 : 0,
@@ -1028,7 +1028,7 @@ async function generateContent(subject, topic, slideCount, grade = 'middle schoo
     regenerate: !!(extras && extras.regenerate),
   }, async () => {
     if (aligned) return finishLessonDeck(await require('./lesson-deck-alignment').generateAlignedDeck({ callModel, slideSchema: extras.presentationStyle==='primary'?classroom.schema(DECK_SCHEMA.properties.slides.items):DECK_SCHEMA.properties.slides.items, subject, topic, grade, tone, focus, extras, slideCount }),extras,lessonPurpose);
-    const prompt = buildPrompt(subject, topic, grade, slideCount, tone, focus, extras) + require("./teaching-guidance").guidance(subject,extras);
+    const prompt = buildPrompt(subject, topic, grade, slideCount, tone, focus, extras) + require("./teaching-guidance").guidance(subject,extras,topic);
     // Structured outputs enforce shape, but not the number of slides or the
     // assessment contract. Retry a weak response, then apply a deterministic
     // safety repair so a required phase can never disappear from the deck.
