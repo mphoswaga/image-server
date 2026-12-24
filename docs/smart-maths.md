@@ -67,3 +67,11 @@ In **Class view**, tap the underlined heading or **Explore live**. Use **Move le
 Build both portable files with `node scripts/build-slide-overlay.cjs /tmp/slide-output` in a new output directory. Open LessonScope-Live.html directly for a six-topic presentation without an extension. For Google Slides, extract LessonScope-Slides.zip, then use Chrome's Load unpacked option to select the folder containing manifest.json. Keep that folder in place. Reload Google Slides, start Slideshow and tap a linked heading. Control-click or Command-click keeps the normal link behaviour.
 
 The extension runs locally in supported Google Slides presentation frames. Its script recognises only canonical LessonScope numeric model links. It has no background service, storage, analytics or remote code. It does not edit the deck. If Chrome extensions are unavailable or the slideshow uses an unsupported link format, use the ordinary link or LessonScope Class view.
+
+## Teach live
+
+Use **Teach live** on a generated lesson to present current slide edits, or select **Teach live** in **My lessons** to present the saved snapshot. Opening that snapshot does not call the resume endpoint, regenerate slides, create a new version or update the editor. Where a lesson only has a plan, **Teach live · Goals** projects the topic, learning outcome and success criteria. Teacher-only sections remain private. Protected assessments and projects are excluded.
+
+Choose **Reveal** or the right arrow to advance. **Interact** opens a matching model and **Done** returns to the same step. For slides without a match, choose a model from **Interactive tools**. If the browser declines full screen, the player fills the tab. **Exit** returns to the launch point.
+
+Use `node scripts/build-teach-live.cjs /tmp/Teach-live.html` with a fresh file path for a portable demonstration. Run `node --test tests/teach-live.test.js` for the saved lesson access and portable example tests.

@@ -131,6 +131,7 @@ function summary(record) {
     topic: record.topic,
     grade: record.grade,
     stage: normalizeStage(record.stage),
+    canTeachLive: require('./live-lesson').canPresent(record),
     hasPlan: !!(record.plan && Array.isArray(record.plan.sections) && record.plan.sections.length)
       || !!(Array.isArray(record.sequencePlans) && record.sequencePlans.some(Boolean)),
     deckCount: Array.isArray(record.deckSnapshots) ? record.deckSnapshots.length : 0,

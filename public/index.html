@@ -2679,6 +2679,8 @@
 <script src="/paper.js?v=1"></script>
 <link rel="stylesheet" href="/educscope.css?v=1">
 <link rel="stylesheet" href="/teaching-board.css?v=2"/>
+  <link rel="stylesheet" href="/teach-live.css?v=1"/>
+  <script defer src="/teach-live.js?v=1"></script>
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -3457,6 +3459,7 @@
       <div id="autoAssessmentSummary" class="auto-assessment-summary" style="display:none"></div>
       <div class="wp-slot-mount" data-wp-mount="stage:plan" style="margin-top:16px"></div>
       <div class="plan-actions" style="margin-top:16px">
+        <button id="teachGoals" class="btn tl-launch" title="Present the lesson outcome and success criteria only">▶ Teach live · Goals</button>
         <button id="acceptBtn" class="btn accent"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg> Accept &amp; create slides</button>
         <button id="dlPlanBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Download lesson plan</button>
         <button id="regenPlanBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> Rebuild from learning objectives</button>
@@ -3471,10 +3474,11 @@
       <div class="bar">
         <div class="meta"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg> Your deck is ready — <b id="deckTitle"></b> <span id="deckCount" style="color:var(--muted)"></span></div>
         <div class="result-actions">
-          <button id="regenerateSlidesBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> Regenerate slides</button>
-          <button id="downloadBtn" class="btn accent"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Download .pptx</button>
-          <button id="driveExportBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> Save to Google Drive</button>
+          <button id="teachLive" class="btn tl-launch"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg> Teach live</button>
           <button id="slidesExportBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg> Save to Google Slides</button>
+          <button id="downloadBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Download PowerPoint</button>
+          <button id="driveExportBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> Save to Google Drive</button>
+          <button id="regenerateSlidesBtn" class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> Regenerate slides</button>
           <button id="restartBtn" class="btn ghost">Start over</button>
         </div>
       </div>
@@ -5549,6 +5553,7 @@
       return /assessment|evaluat|marking|assessment\s+(?:flow|phase)/i.test(identity);
     }
     function paintPlan(d){
+      $('teachGoals').hidden=(d.lessonPurpose||ctx?.lessonPurpose||'lesson')!=='lesson'||!!d.assessmentDraft;
       planTemplateId=d.templateId||null;
       let outcomeReview=$('planOutcomeReview');
       if(!outcomeReview){outcomeReview=document.createElement('div');outcomeReview.id='planOutcomeReview';$('planSections').before(outcomeReview);}
@@ -6267,6 +6272,18 @@
       if(lessonSteps?.custom){teachingAuto=false;toast('Review your custom animation choices after editing.');}
       refreshTeaching(600);
     });
+    function presentLive(source){
+      if(!window.launchTeachLive){toast('Refresh LessonScope to load Teach live.');return}
+      window.launchTeachLive(source,{pilot:smartMathsPilot});
+    }
+    $('teachGoals').onclick=()=>presentLive(()=>[{subject:ctx?.subject,plan:{...collectPlan(),topic:ctx?.topic||'Today’s lesson'}}]);
+    $('teachLive').onclick=()=>presentLive(()=>{
+      const edits=collectEdits(true);
+      const deck=applyEditsToDeck(lastDeckPreview,edits);
+      const options=lessonSteps?.id===currentDeckId&&lessonSteps.key===JSON.stringify(edits)&&$('teachingOn').checked
+        ?lessonSteps.options.filter(p=>lessonSteps.chosen.has(p.index)).map(p=>({...p,frames:p.alternatives?.[lessonSteps.designs?.[p.index]]||p.frames})):[];
+      return [{...deck,options}];
+    });
     async function loadTeachingTools(){
       await import('/teaching-lab.js?v=1');
       await import('/teaching-board.js?v=2');
@@ -6307,6 +6324,7 @@
       }catch{toast('Could not open the preview. Your standard slides are still available.')}
     };
     function renderDeck(d,{preserveResources=false}={}){
+      $('teachLive').hidden=(d.lessonPurpose||'lesson')!=='lesson'||!d.slides?.length||d.slides.some(s=>s.assessmentProtected||s.assessmentPhaseType);
       lastDeckPreview=d;
       renderSlideOverflow(d);
       syncDeckDesign(d);
@@ -9028,7 +9046,7 @@
         const title=lesson.topic||lesson.title||'Untitled lesson',numbered=title.match(/^(\d+)\s+(.+)$/s);
         const resources=[lesson.hasPlan?'Plan':'',lesson.deckCount?lesson.deckCount+' deck'+(lesson.deckCount===1?'':'s'):'',lesson.resourceCount?lesson.resourceCount+' resource'+(lesson.resourceCount===1?'':'s'):'',lesson.assignmentCount?lesson.assignmentCount+' assignment'+(lesson.assignmentCount===1?'':'s'):'',lesson.gameCount?lesson.gameCount+' game'+(lesson.gameCount===1?'':'s'):''].filter(Boolean).join(' · ');
         const date=edited(lesson)?new Date(lesson.updatedAt).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Not recorded';
-        return `<article class="library-row lesson-workspace-card" data-workspace-id="${esc(lesson.id)}"><div class="library-lesson"><span class="library-unit" aria-hidden="true">${numbered?esc(numbered[1]):ICON('i-doc')}</span><div><h3 title="${esc(title)}">${esc(numbered?numbered[2]:title)}</h3><p>${esc(lesson.subject||'Lesson')}${lesson.grade?' <span>/</span> '+esc(lesson.grade):''}</p><small>${esc(resources||'Set-up saved')}${recoveryDrafts(lesson.id).length?' · Unsynced edits retained':''}</small></div></div><div class="library-state ${lesson.stage==='assigned'?'shared':''}"><i aria-hidden="true"></i>${esc(WORKSPACE_STAGE_LABELS[lesson.stage]||'In progress')}</div><time ${edited(lesson)?'datetime="'+esc(lesson.updatedAt)+'"':''} title="${esc(fmtDateTime(lesson.updatedAt))}">${esc(date)}</time><div class="library-actions"><button type="button" class="library-open" data-workspace-resume="${esc(lesson.id)}">Open lesson <span aria-hidden="true">↗</span></button><details class="library-action-menu"><summary aria-label="Actions for ${esc(title)}">⋯</summary><div class="library-menu-items">${recoveryDrafts(lesson.id).length?`<button type="button" data-workspace-recovery="${esc(lesson.id)}">Download unsynced edits</button>`: ''}${lesson.assignmentCount?`<button type="button" data-workspace-assignments="${esc(lesson.id)}">Assignments</button>`:''}${lesson.gameCount?`<button type="button" data-workspace-games="${esc(lesson.id)}">Games</button>`:''}${lesson.hasPlan?`<button type="button" data-workspace-rebuild="${esc(lesson.id)}">Rebuild from learning objectives</button>`:''}<button type="button" class="library-archive" data-workspace-archive="${esc(lesson.id)}">Archive lesson</button></div></details></div></article>`;
+        return `<article class="library-row lesson-workspace-card" data-workspace-id="${esc(lesson.id)}"><div class="library-lesson"><span class="library-unit" aria-hidden="true">${numbered?esc(numbered[1]):ICON('i-doc')}</span><div><h3 title="${esc(title)}">${esc(numbered?numbered[2]:title)}</h3><p>${esc(lesson.subject||'Lesson')}${lesson.grade?' <span>/</span> '+esc(lesson.grade):''}</p><small>${esc(resources||'Set-up saved')}${recoveryDrafts(lesson.id).length?' · Unsynced edits retained':''}</small></div></div><div class="library-state ${lesson.stage==='assigned'?'shared':''}"><i aria-hidden="true"></i>${esc(WORKSPACE_STAGE_LABELS[lesson.stage]||'In progress')}</div><time ${edited(lesson)?'datetime="'+esc(lesson.updatedAt)+'"':''} title="${esc(fmtDateTime(lesson.updatedAt))}">${esc(date)}</time><div class="library-actions">${(lesson.deckCount||lesson.hasPlan)&&lesson.canTeachLive!==false?`<button type="button" class="tl-launch" data-live-id="${esc(lesson.id)}" title="Present the saved version">▶ Teach live${lesson.deckCount?'':' · Goals'}</button>`:''}<button type="button" class="library-open" data-workspace-resume="${esc(lesson.id)}">Open lesson <span aria-hidden="true">↗</span></button><details class="library-action-menu"><summary aria-label="Actions for ${esc(title)}">⋯</summary><div class="library-menu-items">${recoveryDrafts(lesson.id).length?`<button type="button" data-workspace-recovery="${esc(lesson.id)}">Download unsynced edits</button>`: ''}${lesson.assignmentCount?`<button type="button" data-workspace-assignments="${esc(lesson.id)}">Assignments</button>`:''}${lesson.gameCount?`<button type="button" data-workspace-games="${esc(lesson.id)}">Games</button>`:''}${lesson.hasPlan?`<button type="button" data-workspace-rebuild="${esc(lesson.id)}">Rebuild from learning objectives</button>`:''}<button type="button" class="library-archive" data-workspace-archive="${esc(lesson.id)}">Archive lesson</button></div></details></div></article>`;
       }).join('');
       const pageNumbers=[...new Set([1,lessonLibraryPage-1,lessonLibraryPage,lessonLibraryPage+1,pages].filter(p=>p>0&&p<=pages))].sort((a,b)=>a-b);
       $('lessonsPagination').innerHTML=`<span role="status">Showing ${start+1}–${Math.min(start+LESSON_LIBRARY_PAGE_SIZE,lessons.length)} of ${lessons.length} lessons</span><div><button type="button" data-lesson-page="${lessonLibraryPage-1}" ${lessonLibraryPage===1?'disabled':''}>← Previous</button>${pageNumbers.map((n,i)=>(i&&n>pageNumbers[i-1]+1?'<span aria-hidden="true">…</span>':'')+`<button type="button" data-lesson-page="${n}" aria-label="Page ${n}" ${n===lessonLibraryPage?'class="current" aria-current="page"':''}>${n}</button>`).join('')}<button type="button" data-lesson-page="${lessonLibraryPage+1}" ${lessonLibraryPage===pages?'disabled':''}>Next →</button></div>`;
@@ -9075,6 +9093,16 @@
     document.addEventListener('click',event=>$('lessonsList').querySelectorAll('.library-action-menu[open]').forEach(menu=>{if(!menu.contains(event.target)||event.target.closest('button'))menu.open=false;}));
     document.addEventListener('keydown',event=>{if(event.key==='Escape')$('lessonsList').querySelectorAll('.library-action-menu[open]').forEach(menu=>{menu.open=false;menu.querySelector('summary').focus();});});
     $('lessonsList').addEventListener('click',async e=>{
+      const live=e.target.closest('[data-live-id]');
+      if(live){
+        const id=live.dataset.liveId;
+        presentLive(async signal=>{
+          const r=await fetch('/api/lesson-workspaces/'+encodeURIComponent(id)+'/live',{signal,cache:'no-store'});
+          if(!r.ok)throw Error('Could not open this saved lesson. Check your connection and sign-in.');
+          return (await r.json()).decks;
+        });
+        return;
+      }
       const recovery=e.target.closest('[data-workspace-recovery]');
       if(recovery){downloadRecoveryDrafts(recovery.dataset.workspaceRecovery);return;}
       const rebuild=e.target.closest('[data-workspace-rebuild]');

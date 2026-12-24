@@ -1,0 +1,118 @@
+// Project a learner-facing copy without resuming a workspace or publishing a deck.
+
+function allowed(item) {
+  return (
+    item &&
+    (!item.lessonPurpose || item.lessonPurpose === "lesson") &&
+    !item.assessmentDraft
+  );
+}
+function teachable(deck) {
+  return (
+    allowed(deck) &&
+    Array.isArray(deck.slides) &&
+    deck.slides.length > 0 &&
+    deck.slides.every(
+      (s) => s && !s.assessmentProtected && !s.assessmentPhaseType,
+    )
+  );
+}
+function canPresent(record) {
+  if (!record || !allowed(record.context || {})) return false;
+  if (record.deckSnapshots?.length)
+    return record.deckSnapshots.some((item) => teachable(item?.deck));
+  return !!(allowed(record.plan) || record.sequencePlans?.some(allowed));
+}
+function presentation(record, preview) {
+  if (!canPresent(record)) return [];
+  const decks = [];
+  for (const item of record.deckSnapshots || []) {
+    const deck = item?.deck;
+    if (!teachable(deck)) continue;
+    const slides = deck.slides.map((s, i) => {
+      const p = preview(s, deck.images?.[i], deck.presetId);
+      const {
+        title,
+        type,
+        subtitle,
+        bullets,
+        reveal,
+        example,
+        image,
+        worked,
+        table,
+        shortcuts,
+        visual,
+        classroomVisual,
+      } = p;
+      return {
+        title,
+        type,
+        subtitle,
+        bullets,
+        reveal,
+        example,
+        image,
+        worked,
+        table,
+        shortcuts,
+        visual,
+        classroomVisual,
+        youtube: p.youtube?.url ? { url: p.youtube.url } : null,
+      };
+    });
+    let options = [];
+    try {
+      options = require("./teaching-layout")
+        .automaticPlans(structuredClone(deck))
+        .map(({ index, kind, task, frames, steps, a, b, op }) => ({
+          index,
+          kind,
+          task,
+          frames,
+          steps,
+          a,
+          b,
+          op,
+        }));
+    } catch {
+      /* Ordinary slides remain teachable. */
+    }
+    const view = { subject: deck.subject || record.subject, slides, options };
+    if (item.deckId === record.activeDeckId) decks.unshift(view);
+    else decks.push(view);
+  }
+  if (decks.length || record.deckSnapshots?.length) return decks;
+  const plans = record.sequencePlans?.some(Boolean)
+    ? record.sequencePlans
+    : [record.plan];
+  for (const [i, plan] of plans.entries()) {
+    if (!allowed(plan)) continue;
+    const view = {
+      subject: record.subject,
+      plan: {
+        topic: plan.topic || record.topic || record.title,
+        learningOutcome: plan.learningOutcome,
+        successCriteria: plan.successCriteria,
+      },
+    };
+    if (i === record.activeSequencePlanIndex) decks.unshift(view);
+    else decks.push(view);
+  }
+  return decks;
+}
+function register(app, auth, workspaces, preview) {
+  app.get("/api/lesson-workspaces/:id/live", auth, (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (
+      !req.userId ||
+      req.user?.role === "student" ||
+      req.user?.accessMode === "newsletter"
+    )
+      return res.sendStatus(403);
+    const record = workspaces.get(req.userId, req.params.id);
+    if (!record) return res.sendStatus(404);
+    return res.json({ decks: presentation(record, preview) });
+  });
+}
+module.exports = { presentation, register, canPresent };
