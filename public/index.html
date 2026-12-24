@@ -4225,6 +4225,8 @@
         ['Make this slide concise','Shorten this slide so it is easy to read when projected without losing the key idea.'],
         ['Improve the explanation','Rewrite this slide with a clearer, age-appropriate explanation of the concept.'],
         ['Strengthen the example','Improve the example and bullets so students can connect the concept to something concrete.'],
+        ['Build a worked example','For this teacher demonstration, keep the exact facts and method. Use a short topic title, a concrete starting example and two or three brief steps. Leave the conclusion until the last step. Keep any learner question unanswered.'],
+        ['Show a contrast','Where the source supports a contrast, express the two cases as parallel statements using the same vocabulary. Preserve all values and do not invent a second case.'],
         ['Improve classroom readability','Use a short title and compact bullets that fit comfortably on one slide.'],
       ],
       deck:[
@@ -6156,7 +6158,7 @@
           toast('Slides changed. Check the teaching steps again before exporting.');
           return null;
         }
-        teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen],reducedMotion:lessonSteps.reducedMotion===true};
+        teaching={revision:lessonSteps.revision,selection:[...lessonSteps.chosen],designs:lessonSteps.designs,reducedMotion:lessonSteps.reducedMotion===true};
       }
       if(useTeaching&&$('stepPages').checked){
         const {total}=teachingPageCounts();
@@ -6186,7 +6188,24 @@
       const base=active[0]?.count||0;
       return {base,total:base+active.reduce((n,p)=>n+p.frames.length-1,0)};
     }
+    function syncDesignButtons(){
+      deckEl.querySelectorAll('[data-teaching-design]').forEach(b=>b.remove());
+      if(!lessonSteps)return;
+      for(const option of lessonSteps.options){
+        const actions=deckEl.querySelector('.slide[data-index="'+option.index+'"] .card-actions');
+        if(!actions)continue;
+        const b=document.createElement('button');
+        b.type='button';
+        b.dataset.teachingDesign=option.index;
+        const chosen=$('teachingOn').checked&&lessonSteps.chosen.has(option.index);
+        const label=({classic:'Classic',paper:'Paper'})[lessonSteps.designs?.[option.index]]||'Studio';
+        b.textContent=(chosen?label+' · ':'')+'Preview '+(option.frames.length-1)+' reveals';
+        b.onclick=()=>openTeachingPreview(option.index);
+        actions.prepend(b);
+      }
+    }
     function showTeachingCount(){
+      syncDesignButtons();
       const {base,total}=teachingPageCounts();
       $('stepPagesWrap').hidden=$('stepPagesHelp').hidden=!$('teachingOn').checked;
       $('stepPages').checked=false;
@@ -6199,6 +6218,7 @@
       clearTimeout(teachingTimer);finishTeaching?.();pendingTeaching=null;
       const run=++teachingRun,id=currentDeckId;
       lessonSteps=null;
+      syncDesignButtons();
       $('teachingReview').hidden=true;
       $('teachingOn').checked=false;
       if(!smartMathsPilot||!id||(lastDeckPreview?.lessonPurpose||'lesson')!=='lesson')return;
@@ -6227,20 +6247,21 @@
       if(!smartMathsPilot)return;
       const button=$('teachingExamples');button.disabled=true;
       try{
-        const [examples]=await Promise.all([import('/teaching-library.js?v=1'),import('/teaching-preview.js?v=4')]);
+        const [examples]=await Promise.all([import('/teaching-library.js?v=2'),import('/teaching-preview.js?v=5')]);
         await examples.browseExamples({subject:$('subject'),topic:$('topic'),focus:$('focus'),notify:toast});
       }catch{toast('Could not open teaching examples. Please try again.')}
       finally{button.disabled=false}
     };
-    $('rehearseTeaching').onclick=async()=>{
+    $('rehearseTeaching').onclick=()=>openTeachingPreview();
+    async function openTeachingPreview(startIndex){
       const active=lessonSteps;
       if(!active)return;
       try{
-        await import('/teaching-preview.js?v=4');
+        await import('/teaching-preview.js?v=5');
         if(active!==lessonSteps)return;
-        window.rehearseTeaching(active,(chosen,reducedMotion)=>{
+        window.rehearseTeaching({...active,startIndex},(chosen,reducedMotion,designs)=>{
           if(active!==lessonSteps)return;
-          active.chosen=chosen;active.reducedMotion=reducedMotion;active.custom=true;teachingAuto=true;
+          active.designs=designs;active.chosen=chosen;active.reducedMotion=reducedMotion;active.custom=true;teachingAuto=true;
           $('teachingOn').checked=true;
           showTeachingCount();
         });

@@ -169,6 +169,26 @@ function renderPrimarySlide({
       recap: "Take it with you",
     }[s.type] ||
     "Explore";
+  // An image, the title or the teaching prompt is the focal point.
+  // Keep decoration outside the text and image footprints.
+  const poster =
+    s.type === "title" &&
+    !has &&
+    s.title?.length <= 48 &&
+    (!s.subtitle || s.subtitle.length <= 75);
+  if (poster) {
+    shape("rect", 6.76, 0, 3.24, 5.625, p.soft);
+    shape("ellipse", 7.16, 1.26, 2.41, 2.41, p.primary);
+    shape("ellipse", 7.53, 1.63, 1.67, 1.67, p.soft);
+    shape("ellipse", 7.95, 2.05, 0.83, 0.83, p.highlight);
+    shape("ellipse", 7.1, 3.57, 0.53, 0.53, p.accent);
+    shape("line", 7.36, 3.23, 0.54, 0.54, p.accent, 0, {
+      flipV: true,
+      line: { color: p.accent, width: 3 },
+    });
+  } else if (s.type === "title" && has) {
+    shape("rect", 4.67, 0.52, 5.13, 4.66, p.soft);
+  }
   text(marker.toUpperCase(), 0.5, 0.23, 8, 0.22, 10, {
     bold: true,
     color: p.accent,
@@ -206,7 +226,11 @@ function renderPrimarySlide({
     );
   }
   if (s.type === "title") {
-    if (has) {
+    if (poster) {
+      shape("rect", 0.52, 1.03, 0.77, 0.07, p.accent);
+      heading(s.title, 0.5, 1.24, 5.95, 2.04, theme?.playful ? 46 : 42);
+      text(s.subtitle, 0.52, 3.48, 5.79, 1.28, 23, { color: p.accent }, ++beat);
+    } else if (has) {
       image(4.8, 0.65, 4.85, 4.4);
       heading(s.title, 0.5, 1.02, 4.05, 2.1, 42);
       text(s.subtitle, 0.5, 3.43, 3.95, 1, 23, { color: p.accent }, ++beat);
@@ -224,9 +248,21 @@ function renderPrimarySlide({
   if (s._taskText) {
     const plan = taskTextPlan(s);
     for (const row of plan.rows) {
-      text(row.value, row.x, row.y, row.w, row.h, row.size, {
-        fontSize: row.size, bold: row.bold, valign: "top", fit: undefined,
-      }, ++beat);
+      text(
+        row.value,
+        row.x,
+        row.y,
+        row.w,
+        row.h,
+        row.size,
+        {
+          fontSize: row.size,
+          bold: row.bold,
+          valign: "top",
+          fit: undefined,
+        },
+        ++beat,
+      );
     }
     answerPanel();
     return true;
@@ -584,6 +620,71 @@ function renderPrimarySlide({
     w = has ? 4.4 : 9;
   if (has) image(5.25, 1.7, 4.3, Math.min(3.4, bottom - 1.7), ++beat);
   const example = s.worked?.steps?.length ? "" : s.example;
+  const plain =
+    !has &&
+    !task &&
+    !answers.length &&
+    !example &&
+    !s.worked?.steps?.length &&
+    !s.assessmentProtected &&
+    !s.assessmentPhaseType;
+  if (plain && bullets.length === 1 && bullets[0].length <= 92 && !numbered) {
+    const step = ++beat;
+    shape("rect", 0.53, 1.96, 0.08, 2.43, p.accent, step);
+    text(
+      bullets[0],
+      0.89,
+      1.92,
+      8.53,
+      2.53,
+      theme?.playful ? 36 : 33,
+      { bold: true, color: p.primary },
+      step,
+    );
+    return true;
+  }
+  if (
+    plain &&
+    bullets.length >= 2 &&
+    bullets.length <= 3 &&
+    bullets.every((b) => b.length <= 65)
+  ) {
+    const pitch = 3.35 / bullets.length;
+    // Keep related ideas on one baseline. Never squeeze long items to fit this layout.
+    const pt = theme?.playful ? 25 : 23;
+    if (bullets.every((b) => fitTitleSize(b, 8.02, pitch - 0.16, pt) >= 20)) {
+      bullets.forEach((value, i) => {
+        const step = ++beat,
+          mid = 1.66 + pitch * (i + 0.5);
+        if (numbered) {
+          shape("ellipse", 0.5, mid - 0.295, 0.59, 0.59, p.primary, step);
+          text(
+            String(i + 1),
+            0.5,
+            mid - 0.295,
+            0.59,
+            0.59,
+            19,
+            { align: "center", bold: true, color: "FFFFFF" },
+            step,
+          );
+        } else shape("ellipse", 0.67, mid - 0.11, 0.22, 0.22, p.accent, step);
+        text(
+          value,
+          1.34,
+          mid - pitch / 2 + 0.08,
+          8.02,
+          pitch - 0.16,
+          pt,
+          { bold: question, color: p.text },
+          step,
+        );
+        if (i)
+          shape("rect", 0.5, mid - pitch / 2, 8.98, 0.012, p.highlight, step);
+      });
+      return true;
+    }
+  }
   const h = (example ? Math.min(4.5, bottom - 0.6) : bottom) - y,
     tw = w - (numbered ? 0.65 : 0);
   const sizing = {

@@ -27,7 +27,7 @@ export async function browseExamples({ subject, topic, focus, notify }) {
 <p>Choose an example to rehearse it or use it as a starting point for a lesson.</p>
 <div class="filters"><input type="search" aria-label="Search topics" placeholder="Try computer parts or fractions"><select aria-label="Filter subject"><option value="">All subjects</option></select></div>
 <p role="status"></p><div class="example-layout"><div class="example-list"></div>
-<div class="example-info"><h3></h3><p data-body></p><div class="example-actions">
+<div class="example-info"><h3></h3><svg data-sample role="img" viewBox="0 0 1000 562.5" style="display:block;width:100%;margin-top:12px;border:1px solid #d8e2db" hidden></svg><p data-body></p><div class="example-actions">
 <button class="btn accent" data-preview>Play example</button>
 <button class="btn ghost" data-download>Download PowerPoint</button>
 <button class="btn ghost" data-use>Use in lesson</button></div>
@@ -51,6 +51,7 @@ export async function browseExamples({ subject, topic, focus, notify }) {
     request = new AbortController();
     const { signal } = request;
     current = null;
+    q("[data-sample]").style.display = "none";
     buttons.forEach((b) => (b.disabled = true));
     for (const b of list.children)
       b.setAttribute("aria-pressed", String(btn === b));
@@ -62,6 +63,10 @@ export async function browseExamples({ subject, topic, focus, notify }) {
       const d = await r.json();
       if (signal.aborted) return;
       current = { ...d, row };
+      const sample = q("[data-sample]");
+      window.drawTeachingFrame(sample, d.plan.frames);
+      sample.removeAttribute("hidden");
+      sample.style.display = "block";
       q("[data-body]").textContent = d.example;
       buttons.forEach((b) => (b.disabled = false));
     } catch {
@@ -80,6 +85,7 @@ export async function browseExamples({ subject, topic, focus, notify }) {
     list.scrollTop = 0;
     request?.abort();
     current = null;
+    q("[data-sample]").style.display = "none";
     status.textContent = rows.length
       ? rows.length + " of " + entries.length + " examples"
       : "No matches. Try another term or choose All subjects.";

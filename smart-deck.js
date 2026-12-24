@@ -41,13 +41,13 @@ function draw(ppt, plan) {
       if (o.text)
         slide.addText(o.text, {
           ...opts,
-          align: "center",
+          align: o.align || "center",
           valign: "middle",
-          fontFace: "Arial",
+          fontFace: o.font || "Arial",
           fontSize: o.size,
           color: o.color,
           margin: 0,
-          bold: true,
+          bold: o.bold !== false,
           wrap: false,
         });
       else

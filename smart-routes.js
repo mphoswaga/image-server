@@ -74,7 +74,7 @@ function register(
         const id = page._sourceIndex;
         bySource.set(id, bySource.has(id) ? -1 : i);
       });
-      const options = automaticPlans(snapshot)
+      const options = automaticPlans(snapshot, { variants: true })
         .filter((p) => bySource.get(p.index) >= 0)
         .map((p) => ({
           ...p,
@@ -118,8 +118,23 @@ function register(
         return res
           .status(400)
           .json({ error: "Choose one to eight worked examples." });
-      for (const plan of plans)
+      const designs = req.body.teaching.designs ?? {};
+      for (const plan of plans) {
+        const design = designs[plan.index] ?? "studio";
+        if (design !== "studio") {
+          if (
+            !["paper", "classic"].includes(design) ||
+            !plan.alternatives?.[design]
+          )
+            return res
+              .status(400)
+              .json({ error: "Preview this design before exporting." });
+          plan.frames = plan.alternatives[design];
+          plan.source = { ...plan.source, design };
+        }
+        delete plan.alternatives;
         plan.reducedMotion = req.body.teaching.reducedMotion === true;
+      }
       const staged = req.body.teaching?.mode === "pages";
       if (staged) {
         const total = require("./teaching-pages").countPages(plans);
@@ -138,12 +153,10 @@ function register(
         },
       );
       if (staged && !result.staged)
-        return res
-          .status(409)
-          .json({
-            error:
-              "No file was sent. The step pages could not be verified. Try fewer examples or choose the original slide count.",
-          });
+        return res.status(409).json({
+          error:
+            "No file was sent. The step pages could not be verified. Try fewer examples or choose the original slide count.",
+        });
       const name = deckFilename(snapshot).replace(
         /\.pptx$/,
         result.staged

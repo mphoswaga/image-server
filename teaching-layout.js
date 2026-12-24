@@ -69,7 +69,33 @@ function layout(plan, source) {
       });
   }
   const { fit } = require("./teaching-fit");
-  if (plan.kind) return fit(frames);
+  if (plan.kind) {
+    const valid = fit(frames);
+    if (!valid || source.design === "classic") return valid;
+    if (source.design === "paper") {
+      const [bg, bar, heading] = start;
+      if (
+        heading?.text === title &&
+        bar.h === 86 &&
+        start.length >= 3 &&
+        title === plan.task
+      ) {
+        bg.fill = "FFFAEF";
+        Object.assign(bar, { x: 32, y: 18, w: 8, h: 50, fill: primary });
+        Object.assign(heading, {
+          x: 59,
+          y: 6,
+          w: 906,
+          h: 73,
+          color: primary,
+          align: "left",
+          font: "Georgia",
+        });
+      }
+      return fit(frames);
+    }
+    return require("./teaching-studio").studio(plan, valid, title);
+  }
   // Existing place-value columns have fixed geometry. Only fit the custom heading and caption.
   return fit([{ objects: caption ? [start[1], start.at(-1)] : [start[1]] }])
     ? frames
@@ -86,7 +112,30 @@ function readablePrimary(preset) {
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return 1.05 / (lum + 0.05) >= 4.5 ? preset.primary : fallback;
 }
-function automaticPlans(deck) {
+function automaticPlans(deck, { variants = false } = {}) {
+  // Keep layout alternatives on the server so downloads never trust client geometry.
+  function compose(plan, source) {
+    const frames = layout(plan, source);
+    if (
+      !variants ||
+      !frames ||
+      !plan.kind ||
+      plan.task !== source.title ||
+      plan.frames[0].objects[1]?.h !== 86
+    )
+      return { frames };
+    const alternatives = {};
+    for (const design of ["classic", "paper"]) {
+      const other = layout(plan, { ...source, design });
+      if (
+        other &&
+        other.length === frames.length &&
+        !require("node:util").isDeepStrictEqual(frames, other)
+      )
+        alternatives[design] = other;
+    }
+    return { frames, alternatives };
+  }
   const preset = getPreset(deck.presetId);
   const primary = readablePrimary(preset);
   if (
@@ -150,7 +199,7 @@ function automaticPlans(deck) {
           index,
           source,
           level: diagram.kind,
-          frames: layout(diagram, source),
+          ...compose(diagram, source),
         });
       }
       continue;
@@ -165,7 +214,7 @@ function automaticPlans(deck) {
         index,
         source,
         level: special.kind,
-        frames: layout(special, source),
+        ...compose(special, source),
       });
       continue;
     }
@@ -179,7 +228,7 @@ function automaticPlans(deck) {
           ...detected,
           index,
           source,
-          frames: layout(detected, source),
+          ...compose(detected, source),
           level: detected.kind,
         });
       }
@@ -218,12 +267,12 @@ function automaticPlans(deck) {
       caption: body[0] || "",
       ...(plan.kind ? topicCue : {}),
     };
-    const frames = layout(plan, source);
-    if (frames)
+    const result = compose(plan, source);
+    if (result.frames)
       options.push({
         ...plan,
         source,
-        frames,
+        ...result,
         level: plan.kind === "sequence" ? "Guided" : "Demonstration",
       });
   }

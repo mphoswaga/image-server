@@ -89,7 +89,19 @@ function guided(r, t, items) {
     );
     frames.push({ objects, prompt: qs[i] });
   }
-  return { task: t, kind: r.format, frames: fit(frames) };
+  return {
+    task: t,
+    kind: r.format,
+    frames:
+      require("./teaching-studio").reading(
+        t,
+        items,
+        labels,
+        r.subject,
+        r.format,
+        frames,
+      ) || fit(frames),
+  };
 }
 function starter(index) {
   const row = catalog[index];

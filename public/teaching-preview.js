@@ -1,3 +1,92 @@
+// Library thumbnails and the presentation use one SVG renderer.
+window.drawTeachingFrame = function (
+  svg,
+  frames,
+  step = frames.length - 1,
+  motion = false,
+) {
+  svg.replaceChildren();
+  let layer;
+  const make = (tag, attrs) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    layer.append(node);
+    return node;
+  };
+  const spoken = new Map();
+  for (const f of frames.slice(0, step + 1)) {
+    layer = document.createElementNS(svg.namespaceURI, "g");
+    svg.append(layer);
+    if (motion && f === frames[step] && layer.animate)
+      layer.animate(
+        [
+          { opacity: 0, transform: "translateY(6px)" },
+          { opacity: 1, transform: "translateY(0px)" },
+        ],
+        { duration: 240, easing: "ease-out" },
+      );
+    for (const o of f.objects) {
+      if (o.shape === "line") {
+        make("line", {
+          x1: o.x + (o.flipH ? o.w : 0),
+          x2: o.x + (o.flipH ? 0 : o.w),
+          y1: o.y + (o.flipV ? o.h : 0),
+          y2: o.y + (o.flipV ? 0 : o.h),
+          stroke: "#" + o.line,
+          "stroke-width": o.weight,
+        });
+        continue;
+      }
+      if (o.line || o.fill)
+        make(o.shape === "ellipse" ? "ellipse" : "rect", {
+          ...(o.shape === "ellipse"
+            ? {
+                cx: o.x + o.w / 2,
+                cy: o.y + o.h / 2,
+                rx: o.w / 2,
+                ry: o.h / 2,
+              }
+            : {}),
+          ...(o.rotate
+            ? {
+                transform:
+                  "rotate(" +
+                  o.rotate +
+                  " " +
+                  (o.x + o.w / 2) +
+                  " " +
+                  (o.y + o.h / 2) +
+                  ")",
+              }
+            : {}),
+          ...(o.shape === "roundRect" ? { rx: Math.min(o.w, o.h) / 6 } : {}),
+          x: o.x,
+          y: o.y,
+          width: o.w,
+          height: o.h,
+          fill: o.fill ? "#" + o.fill : "none",
+          stroke: o.line ? "#" + o.line : "none",
+          "stroke-width": 2.8,
+        });
+      if (o.text) {
+        spoken.set([o.x, o.y, o.w, o.h].join(","), o.text);
+        make("text", {
+          x: o.align === "left" ? o.x : o.x + o.w / 2,
+          y: o.y + o.h / 2,
+          "dominant-baseline": "central",
+          "text-anchor": o.align === "left" ? "start" : "middle",
+          "font-family":
+            o.font === "Georgia" ? "Georgia,serif" : "Arial,sans-serif",
+          "font-weight": o.bold === false ? 400 : 700,
+          "font-size": (o.size * 100) / 72,
+          fill: "#" + o.color,
+        }).textContent = o.text;
+      }
+    }
+  }
+
+  svg.setAttribute("aria-label", [...spoken.values()].join(", "));
+};
 window.rehearseTeaching = function (data, apply) {
   const dialog = document.createElement("dialog");
   dialog.className = "ls-rehearsal";
@@ -27,9 +116,11 @@ window.rehearseTeaching = function (data, apply) {
  <p data-private role="status">Checking teacher examples…</p>
  <section hidden>
  <div class="smart-row" data-private><select aria-label="Worked example"></select><label><input type="checkbox" checked> Animate this slide</label><button data-present>Class view</button></div>
+ <div class="smart-row" data-private data-layout hidden><label>Slide design <select aria-label="Slide design" data-design></select></label><button type="button" data-compare aria-expanded="false">Compare designs</button></div>
+ <div data-choices data-private hidden class="smart-row" style="align-items:stretch;flex-wrap:wrap"></div>
  <svg viewBox="0 0 1000 562.5" style="display:block;width:100%;border:1px solid #ded9c8" role="img" aria-label="Teaching steps"></svg>
  <progress aria-label="Steps revealed"></progress>
- <div class="smart-row"><button data-first>Reset</button><button data-prev>Previous</button><strong aria-live="polite"></strong><button class="primary" data-next>Next</button><button data-private data-last>Final</button><button data-ink aria-pressed="false" title="Draw on this example only. Marks stay on this device.">Pen</button><button data-clear disabled>Clear ink</button><button data-exit>Exit class view</button></div>
+ <div class="smart-row"><button data-first>Reset</button><button data-prev>Previous</button><strong aria-live="polite"></strong><button class="primary" data-next>Next</button><button data-private data-last>Final</button><button data-ink aria-pressed="false" title="Draw on this example only. Marks stay on this device.">Pen</button><button data-clear disabled>Clear ink</button><button data-play hidden>Play rhythm</button><button data-exit>Exit class view</button></div>
  <p data-private data-prompt aria-live="polite"></p>
  <div class="smart-row" data-private><button class="primary" data-save></button><label><input data-reduce type="checkbox"> Reduce motion for selected slides</label></div>
  <small data-private>The slide count stays the same. Use PowerPoint Slide Show to reveal each step. Class view hides notes and starts again. Pen marks clear on reset or exit and are never exported.</small>
@@ -60,8 +151,63 @@ window.rehearseTeaching = function (data, apply) {
       ),
     ),
   );
+  const initial = data.options.findIndex((p) => p.index === data.startIndex);
+  if (initial >= 0) select.selectedIndex = initial;
   const plan = () => data.options[select.selectedIndex];
   let step = 0;
+  const designs = { ...data.designs },
+    design = q("[data-design]");
+  const compare = q("[data-compare]"),
+    choices = q("[data-choices]");
+  function hideChoices() {
+    choices.hidden = true;
+    choices.replaceChildren();
+    compare.setAttribute("aria-expanded", "false");
+  }
+  compare.onclick = () => {
+    if (!choices.hidden) return hideChoices();
+    for (const opt of design.options) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.style.cssText = "flex:1 1 140px;min-width:0";
+      const thumb = document.createElementNS(svg.namespaceURI, "svg");
+      thumb.setAttribute("viewBox", "0 0 1000 562.5");
+      thumb.setAttribute("aria-hidden", "true");
+      thumb.style.cssText = "display:block;width:100%;margin-bottom:6px";
+      window.drawTeachingFrame(
+        thumb,
+        plan().alternatives?.[opt.value] || plan().frames,
+      );
+      b.append(thumb, opt.text);
+      b.setAttribute("aria-pressed", String(design.value === opt.value));
+      b.onclick = () => {
+        design.value = opt.value;
+        design.onchange();
+        compare.focus();
+      };
+      choices.append(b);
+    }
+    choices.hidden = false;
+    compare.setAttribute("aria-expanded", "true");
+  };
+  function chooseLayout() {
+    hideChoices();
+    design.replaceChildren(new Option("Studio", "studio"));
+    for (const [id, name] of [
+      ["paper", "Paper"],
+      ["classic", "Classic"],
+    ]) {
+      if (plan().alternatives?.[id]) design.add(new Option(name, id));
+    }
+    design.value = designs[plan().index] || "studio";
+    q("[data-layout]").hidden = design.options.length === 1;
+  }
+  design.onchange = () => {
+    hideChoices();
+    designs[plan().index] = design.value;
+    clearInk();
+    draw(step);
+  };
   const reduced = q("[data-reduce]");
   reduced.checked =
     data.reducedMotion ??
@@ -136,11 +282,92 @@ window.rehearseTeaching = function (data, apply) {
       (e) => {
         if (stroke?.id === e.pointerId) stroke = null;
       };
+  // Schedule all four beats against the audio clock. A rest has a visual
+  // pulse but no sound. No network or audio permission is needed.
+  let audio, pulse, timer;
+  const play = q("[data-play]");
+  function stopRhythm() {
+    clearTimeout(timer);
+    if (audio) {
+      audio.close().catch(() => {});
+      audio = null;
+    }
+    pulse?.remove();
+    play.textContent = "Play rhythm";
+  }
+  dialog.addEventListener("close", stopRhythm);
+  play.onclick = async () => {
+    if (audio) return stopRhythm();
+    try {
+      const ctx = (audio = new AudioContext());
+      play.textContent = "Stop rhythm";
+      await ctx.resume();
+      if (ctx !== audio) return;
+      const origin = ctx.currentTime + 0.06,
+        period = 0.64;
+      plan().frames[0].beats.forEach((beat, i) => {
+        if (beat.toLowerCase() !== "clap") return;
+        const t = origin + period * i,
+          buf = ctx.createBuffer(
+            1,
+            Math.ceil(0.14 * ctx.sampleRate),
+            ctx.sampleRate,
+          );
+        const samples = buf.getChannelData(0);
+        for (let j = 0; j < samples.length; j++) {
+          const sec = j / ctx.sampleRate;
+          samples[j] =
+            (Math.random() - 0.5) *
+            0.65 *
+            Math.exp(-sec * 27) *
+            (sec < 0.035 ? Math.cos(sec * 215) ** 2 : 1);
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.value = 1450;
+        src.connect(filter).connect(ctx.destination);
+        src.start(t);
+      });
+      pulse = document.createElementNS(svg.namespaceURI, "circle");
+      for (const [attr, v] of Object.entries({
+        cy: 262,
+        r: 87,
+        fill: "none",
+        stroke: "#fff",
+        "stroke-width": 6,
+      }))
+        pulse.setAttribute(attr, v);
+      function tick() {
+        if (ctx !== audio) return;
+        const elapsed = ctx.currentTime - origin,
+          i = Math.floor(elapsed / period);
+        if (i >= 4) return stopRhythm();
+        if (i >= 0) {
+          pulse.setAttribute("cx", 155 + i * 230);
+          svg.append(pulse);
+        }
+        timer = setTimeout(
+          tick,
+          Math.max(12, ((i + 1) * period - elapsed) * 1000),
+        );
+      }
+      tick();
+    } catch {
+      stopRhythm();
+      play.textContent = "Audio unavailable";
+    }
+  };
   function classView(on) {
+    stopRhythm();
     setPen(false);
     clearInk();
     dialog.classList.toggle("is-class", on);
-    if (on) draw(0);
+    if (on) {
+      hideChoices();
+      draw(0);
+    }
     dialog.scrollTop = 0;
     q(on ? "[data-next]" : "[data-present]").focus();
   }
@@ -170,7 +397,11 @@ window.rehearseTeaching = function (data, apply) {
     }
   };
   function draw(n) {
-    const { frames, index } = plan();
+    stopRhythm();
+    const { index, alternatives } = plan();
+    const frames = alternatives?.[design.value] || plan().frames;
+    q("[data-play]").hidden = !frames[0].beats || n < 4 || !window.AudioContext;
+    const forward = n === step + 1 && n < frames.length;
     step = Math.max(0, Math.min(n, frames.length - 1));
     if (!step) clearInk();
     include.checked = chosen.has(index);
@@ -180,74 +411,8 @@ window.rehearseTeaching = function (data, apply) {
       : "Use Next or the left and right arrow keys to rehearse each click.";
     q("progress").max = frames.length - 1;
     q("progress").value = step;
-    svg.replaceChildren();
-    const make = (tag, attrs) => {
-      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-      for (const k in attrs) node.setAttribute(k, attrs[k]);
-      svg.append(node);
-      return node;
-    };
-    const spoken = new Map();
-    for (const f of frames.slice(0, step + 1))
-      for (const o of f.objects) {
-        if (o.shape === "line") {
-          make("line", {
-            x1: o.x + (o.flipH ? o.w : 0),
-            x2: o.x + (o.flipH ? 0 : o.w),
-            y1: o.y + (o.flipV ? o.h : 0),
-            y2: o.y + (o.flipV ? 0 : o.h),
-            stroke: "#" + o.line,
-            "stroke-width": o.weight,
-          });
-          continue;
-        }
-        if (o.line || o.fill)
-          make(o.shape === "ellipse" ? "ellipse" : "rect", {
-            ...(o.shape === "ellipse"
-              ? {
-                  cx: o.x + o.w / 2,
-                  cy: o.y + o.h / 2,
-                  rx: o.w / 2,
-                  ry: o.h / 2,
-                }
-              : {}),
-            ...(o.rotate
-              ? {
-                  transform:
-                    "rotate(" +
-                    o.rotate +
-                    " " +
-                    (o.x + o.w / 2) +
-                    " " +
-                    (o.y + o.h / 2) +
-                    ")",
-                }
-              : {}),
-            ...(o.shape === "roundRect" ? { rx: Math.min(o.w, o.h) / 6 } : {}),
-            x: o.x,
-            y: o.y,
-            width: o.w,
-            height: o.h,
-            fill: o.fill ? "#" + o.fill : "none",
-            stroke: o.line ? "#" + o.line : "none",
-            "stroke-width": 2.8,
-          });
-        if (o.text) {
-          spoken.set([o.x, o.y, o.w, o.h].join(","), o.text);
-          make("text", {
-            x: o.x + o.w / 2,
-            y: o.y + o.h / 2,
-            "dominant-baseline": "central",
-            "text-anchor": "middle",
-            "font-family": "Arial,sans-serif",
-            "font-weight": 700,
-            "font-size": (o.size * 100) / 72,
-            fill: "#" + o.color,
-          }).textContent = o.text;
-        }
-      }
+    window.drawTeachingFrame(svg, frames, step, forward && !reduced.checked);
     svg.append(ink);
-    svg.setAttribute("aria-label", [...spoken.values()].join(", "));
     q("strong").textContent = step + " / " + (frames.length - 1);
     q("[data-first]").disabled = q("[data-prev]").disabled = step === 0;
     q("[data-next]").disabled = q("[data-last]").disabled =
@@ -270,7 +435,11 @@ window.rehearseTeaching = function (data, apply) {
     q("small").hidden = true;
   }
   q("section").hidden = false;
-  select.onchange = () => draw(0);
+  chooseLayout();
+  select.onchange = () => {
+    chooseLayout();
+    draw(0);
+  };
   include.onchange = () => {
     if (include.checked) chosen.add(plan().index);
     else chosen.delete(plan().index);
@@ -284,7 +453,7 @@ window.rehearseTeaching = function (data, apply) {
   }))
     q("[data-" + name + "]").onclick = () => draw(value());
   save.onclick = () => {
-    apply(chosen, reduced.checked);
+    apply(chosen, reduced.checked, designs);
     dialog.close();
   };
   draw(0);

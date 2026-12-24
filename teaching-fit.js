@@ -30,11 +30,13 @@ function fit(frames) {
       if (!o.text) continue;
       if (!Number.isFinite(o.size) || /[\x00-\x1f]/.test(o.text)) return null;
       if (o.text.length === 1) continue;
-      const max = Math.floor((0.96 * o.w * 0.72) / units(o.text));
+      const max = Math.floor(
+        ((o.font === "Georgia" ? 0.87 : 0.96) * o.w * 0.72) / units(o.text),
+      );
       if (max < Math.min(15, o.size)) return null;
       o.size = Math.min(o.size, max);
     }
   }
   return frames;
 }
-module.exports = { fit };
+module.exports = { fit, units };
