@@ -195,4 +195,4 @@ function suggestions(deck) {
   });
   return plans.sort((a, b) => a.index - b.index);
 }
-module.exports = { sequence, cycle, suggestions };
+module.exports = { lines, sequence, cycle, suggestions };

@@ -12,3 +12,9 @@ Teacher models across subjects can also use two to six short ordered steps or a 
 - Check 58 + 99 = 157, 999 + 1 = 1,000 and 1,000 − 456 = 544. Verify arrows, crossing out, place values and answer alignment on a classroom display.
 - Confirm all original slides, animations and media remain usable, including after saving and reopening. Test standard download independently.
 - Keep volunteer access disabled until desktop playback and owner review pass.
+
+## Cross-subject selection
+
+Teach, I Do, Model and Mini-Lesson can use the same layouts. Explain also qualifies in Explicit Instruction and 5E. Inquiry explanations and student activities stay on the standard path. An assigned alignment must identify a teacher model.
+
+Vocabulary and shortcut pairs use separate clicks for the cue and response. Comparisons reveal each side, concept diagrams add branches, and dated entries reveal in the supplied chronological order. Short explanations reveal one point at a time. The generator uses existing lesson content and does not infer missing definitions, dates or solutions. Unsupported combinations retain the standard slide.

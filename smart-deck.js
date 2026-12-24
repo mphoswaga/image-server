@@ -92,7 +92,14 @@ async function enhance(original, plans) {
     const canonical =
       plan.kind === "cycle" || plan.kind === "sequence"
         ? require("./teaching-steps")[plan.kind](plan.task, plan.steps)
-        : worked(plan.a, plan.op, plan.b);
+        : plan.kind
+          ? require("./teaching-patterns").pattern(
+              plan.kind,
+              plan.task,
+              plan.steps,
+              plan.context,
+            )
+          : worked(plan.a, plan.op, plan.b);
     check(
       canonical &&
         plan.source &&

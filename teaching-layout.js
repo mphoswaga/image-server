@@ -75,11 +75,35 @@ function automaticPlans(deck) {
     preset && !preset.dark && /^[0-6][0-9a-f]{5}$/i.test(preset.primary)
       ? preset.primary
       : "124B42";
+  if (
+    (deck.lessonPurpose && deck.lessonPurpose !== "lesson") ||
+    deck.assessmentDraft
+  )
+    return [];
   const options = [];
-  for (let plan of suggestions(deck)) {
-    const s = deck.slides[plan.index],
-      title = s.title?.trim();
+  const allowed = new Set(["teach", "model", "i_do", "mini_lesson"]);
+  if (["explicit_instruction", "five_e"].includes(deck.teachingModelId))
+    allowed.add("explain");
+  // Reuse the original demonstration rules without changing saved stage IDs.
+  const slides = deck.slides.map((s) =>
+    allowed.has(s.modelStage) ? { ...s, modelStage: "i_do" } : s,
+  );
+  const existing = new Map(
+    suggestions({ ...deck, slides }).map((p) => [p.index, p]),
+  );
+  for (const [index, s] of deck.slides.entries()) {
+    let plan = existing.get(index);
+    const title = s.title?.trim();
     if (
+      s.type !== "content" ||
+      !allowed.has(s.modelStage) ||
+      (s.alignment && s.alignment.kind !== "model") ||
+      s.learnerTask?.required ||
+      s.table?.rows?.length ||
+      s._taskText ||
+      /\b(?:quiz|test|your turn|independent|exit ticket|try yourself)\b/i.test(
+        [title, ...(s.bullets || []), s.example].join(" "),
+      ) ||
       s._overflowContinuation ||
       s.visual?.type === "diagram" ||
       s.visual?.type === "illustration" ||
@@ -89,18 +113,31 @@ function automaticPlans(deck) {
       !title ||
       title.length > 37 ||
       /[\r\n]/.test(title) ||
-      deck.images?.[plan.index]?.relpath ||
+      deck.images?.[index]?.relpath ||
       s.subtitle ||
       s.labelled ||
       s.fraction ||
       s.youtube ||
-      s.shortcuts?.length ||
-      s.vocab?.length ||
       s.visual?.task ||
       revealText(s).length ||
       s.learnerTask?.stimulus?.length
     )
       continue;
+    if (!plan) {
+      const detected = require("./teaching-patterns").detect(s);
+      if (detected) {
+        const source = { title, primary };
+        options.push({
+          ...detected,
+          index,
+          source,
+          frames: layout(detected, source),
+          level: detected.kind,
+        });
+      }
+      continue;
+    }
+    if (s.vocab?.length || s.shortcuts?.length) continue;
     const body = [...(s.bullets || []), s.example].filter(Boolean);
     if (!plan.kind && s.worked?.steps?.length) {
       const guided = sequence(s.worked.task, s.worked.steps);
