@@ -2684,6 +2684,8 @@
 <link rel="stylesheet" href="/teaching-board.css?v=2"/>
   <link rel="stylesheet" href="/teach-live.css?v=2"/>
   <script defer src="/teach-live.js?v=2"></script>
+  <link rel="stylesheet" href="/ls-app/offline-lessons.css">
+  <script defer src="/ls-app/offline-library.js"></script>
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -3670,7 +3672,7 @@
 
     <!-- MY LESSONS -->
     <section id="lessonsPanel" class="card wide" style="display:none">
-      <div class="library-heading"><div><p class="library-eyebrow">TEACHING WORKSPACE</p><h2>My lessons <span id="lessonsSavedCount">0 saved</span></h2><p>Your plans, slides and classroom activities, together. <button type="button" id="tryTeachLive">Try Teach live with a sample</button></p></div><button id="newLessonBtn" class="btn accent" type="button">New lesson</button></div>
+      <div class="library-heading"><div><p class="library-eyebrow">TEACHING WORKSPACE</p><h2>My lessons <span id="lessonsSavedCount">0 saved</span></h2><p>Your plans, slides and classroom activities, together. <button type="button" id="tryTeachLive">Try Teach live with a sample</button></p></div><div class="ols-library-actions"><a class="btn ghost" href="/ls-app/offline-lessons.html">My offline lessons</a><button id="newLessonBtn" class="btn accent" type="button">New lesson</button></div></div>
       <div class="library-filters"><label class="library-search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="lessonsSearch" type="search" aria-label="Search lessons" placeholder="Search your lessons" autocomplete="off"></label><select id="lessonsGrade" aria-label="Filter lessons by grade"><option value="">All grades</option></select><select id="lessonsSubject" aria-label="Filter lessons by subject"><option value="">All subjects</option></select><select id="lessonsSort" aria-label="Sort lessons"><option value="recent">Recently edited</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></div>
       <div id="lessonsList" class="library-list lesson-workspace-list"></div>
       <footer id="lessonsPagination" class="library-footer" aria-label="Lesson pages"></footer>
@@ -7834,7 +7836,7 @@
       }catch(err){ $('authErr').textContent=err.message; }
       btn.disabled=false;
     });
-    $('logoutBtn').onclick=async ()=>{ await fetch('/api/logout',{method:'POST'}); location.reload(); };
+    $('logoutBtn').onclick=async ()=>{ window.OfflineLessons?.setOwner(''); await fetch('/api/logout',{method:'POST'}); location.reload(); };
 
     // ---- passkeys (WebAuthn) ----
     // The server hands binary fields (challenge, credential IDs, etc.) as
@@ -8274,16 +8276,17 @@
     }
 
     async function enterApp(user){
-      if(user?.role === 'student'){ location.replace('/start'); return; }
+      if(user?.role === 'student'){ window.OfflineLessons?.setOwner(''); location.replace('/start'); return; }
       try { user=await window.GamesWelcome.claim(user); }
       catch(err){ showAuth(); $('authErr').textContent=err.message; return; }
-      if (user.accessMode === 'newsletter' || sessionStorage.getItem('newsletter.invite')) { location.replace('/newsletters.html'); return; }
+      if (user.accessMode === 'newsletter' || sessionStorage.getItem('newsletter.invite')) { window.OfflineLessons?.setOwner(''); location.replace('/newsletters.html'); return; }
       smartMathsPilot=false;
       if(user.role==='admin'){
         try{const me=await fetch('/api/me');smartMathsPilot=me.ok&&(await me.json()).smartMathsPilot===true;}catch{}
       }
       $('teachingExamplesWrap').hidden=!smartMathsPilot;
       appReady=true;
+      window.OfflineLessons?.setOwner(user.id);
       workspaceRecoveryKey = user.id ? 'ls_pending_lesson_saves_' + user.id : '';
       if (workspaceRecoveryKey && !pendingWorkspaceSaves.size) {
         try {
@@ -9084,6 +9087,32 @@
       }
     }
 
+    let offlineLessonCopies=new Map(), offlineLessonJobs=new Set();
+    async function refreshOfflineCopies(){
+      try{offlineLessonCopies=new Map((await window.OfflineLessons.metadata()).map(row=>[row.id,row]));}
+      catch{offlineLessonCopies=new Map();}
+    }
+    async function refreshVisibleOfflineCopies(){
+      if($('lessonsPanel').style.display==='none')return;
+      await refreshOfflineCopies();
+      renderLessonWorkspaces();
+    }
+    window.addEventListener('pageshow',refreshVisibleOfflineCopies);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisibleOfflineCopies();});
+    function offlineLessonStatus(lesson){
+      if(offlineLessonJobs.has(lesson.id))return '<span class="ols-status" role="status">Downloading…</span>';
+      const local=offlineLessonCopies.get(lesson.id);
+      if(!local)return '<span class="ols-status">☁ Online only</span>';
+      const stale=local.sourceUpdatedAt!==lesson.updatedAt;
+      return '<span class="ols-status '+(stale?'stale':'ready')+'">'+(stale?'↻ Offline copy needs updating':'✓ Available offline')+'</span>';
+    }
+    function offlineLessonActions(lesson){
+      if(offlineLessonJobs.has(lesson.id))return '';
+      const id=esc(lesson.id), local=offlineLessonCopies.get(lesson.id);
+      if(local)return '<button type="button" data-offline-open="'+id+'">Open offline copy</button><button type="button" data-offline-save="'+id+'">Update offline copy</button><button type="button" data-offline-remove="'+id+'">Remove offline copy</button>';
+      if((lesson.hasPlan||lesson.deckCount)&&lesson.canTeachLive!==false)return '<button type="button" data-offline-save="'+id+'">Make available offline</button>';
+      return '';
+    }
     function renderLessonWorkspaces(){
       const wrap=$('lessonsList');
       const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLocaleLowerCase();
@@ -9107,7 +9136,7 @@
         const title=lesson.topic||lesson.title||'Untitled lesson',numbered=title.match(/^(\d+)\s+(.+)$/s);
         const resources=[lesson.hasPlan?'Plan':'',lesson.deckCount?lesson.deckCount+' deck'+(lesson.deckCount===1?'':'s'):'',lesson.resourceCount?lesson.resourceCount+' resource'+(lesson.resourceCount===1?'':'s'):'',lesson.assignmentCount?lesson.assignmentCount+' assignment'+(lesson.assignmentCount===1?'':'s'):'',lesson.gameCount?lesson.gameCount+' game'+(lesson.gameCount===1?'':'s'):''].filter(Boolean).join(' · ');
         const date=edited(lesson)?new Date(lesson.updatedAt).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Not recorded';
-        return `<article class="library-row lesson-workspace-card" data-workspace-id="${esc(lesson.id)}"><div class="library-lesson"><span class="library-unit" aria-hidden="true">${numbered?esc(numbered[1]):ICON('i-doc')}</span><div><h3 title="${esc(title)}">${esc(numbered?numbered[2]:title)}</h3><p>${esc(lesson.subject||'Lesson')}${lesson.grade?' <span>/</span> '+esc(lesson.grade):''}</p><small>${esc(resources||'Set-up saved')}${recoveryDrafts(lesson.id).length?' · Unsynced edits retained':''}</small></div></div><div class="library-state ${lesson.stage==='assigned'?'shared':''}"><i aria-hidden="true"></i>${esc(WORKSPACE_STAGE_LABELS[lesson.stage]||'In progress')}</div><time ${edited(lesson)?'datetime="'+esc(lesson.updatedAt)+'"':''} title="${esc(fmtDateTime(lesson.updatedAt))}">${esc(date)}</time><div class="library-actions">${(lesson.deckCount||lesson.hasPlan)&&lesson.canTeachLive!==false?`<button type="button" class="tl-launch" data-live-id="${esc(lesson.id)}" title="Present the saved version">▶ Teach live${lesson.deckCount?'':' · Goals'}</button>`:''}<button type="button" class="library-open" data-workspace-resume="${esc(lesson.id)}">Open lesson <span aria-hidden="true">↗</span></button><details class="library-action-menu"><summary aria-label="Actions for ${esc(title)}">⋯</summary><div class="library-menu-items">${recoveryDrafts(lesson.id).length?`<button type="button" data-workspace-recovery="${esc(lesson.id)}">Download unsynced edits</button>`: ''}${lesson.assignmentCount?`<button type="button" data-workspace-assignments="${esc(lesson.id)}">Assignments</button>`:''}${lesson.gameCount?`<button type="button" data-workspace-games="${esc(lesson.id)}">Games</button>`:''}${lesson.hasPlan?`<button type="button" data-workspace-rebuild="${esc(lesson.id)}">Rebuild from learning objectives</button>`:''}<button type="button" class="library-archive" data-workspace-archive="${esc(lesson.id)}">Archive lesson</button></div></details></div></article>`;
+        return `<article class="library-row lesson-workspace-card" data-workspace-id="${esc(lesson.id)}"><div class="library-lesson"><span class="library-unit" aria-hidden="true">${numbered?esc(numbered[1]):ICON('i-doc')}</span><div><h3 title="${esc(title)}">${esc(numbered?numbered[2]:title)}</h3><p>${esc(lesson.subject||'Lesson')}${lesson.grade?' <span>/</span> '+esc(lesson.grade):''}</p><small>${esc(resources||'Set-up saved')}${recoveryDrafts(lesson.id).length?' · Unsynced edits retained':''}</small>${offlineLessonStatus(lesson)}</div></div><div class="library-state ${lesson.stage==='assigned'?'shared':''}"><i aria-hidden="true"></i>${esc(WORKSPACE_STAGE_LABELS[lesson.stage]||'In progress')}</div><time ${edited(lesson)?'datetime="'+esc(lesson.updatedAt)+'"':''} title="${esc(fmtDateTime(lesson.updatedAt))}">${esc(date)}</time><div class="library-actions">${(lesson.deckCount||lesson.hasPlan)&&lesson.canTeachLive!==false?`<button type="button" class="tl-launch" data-live-id="${esc(lesson.id)}" title="Present the saved version">▶ Teach live${lesson.deckCount?'':' · Goals'}</button>`:''}<button type="button" class="library-open" data-workspace-resume="${esc(lesson.id)}">Open lesson <span aria-hidden="true">↗</span></button><details class="library-action-menu"><summary aria-label="Actions for ${esc(title)}">⋯</summary><div class="library-menu-items">${offlineLessonActions(lesson)}${recoveryDrafts(lesson.id).length?`<button type="button" data-workspace-recovery="${esc(lesson.id)}">Download unsynced edits</button>`: ''}${lesson.assignmentCount?`<button type="button" data-workspace-assignments="${esc(lesson.id)}">Assignments</button>`:''}${lesson.gameCount?`<button type="button" data-workspace-games="${esc(lesson.id)}">Games</button>`:''}${lesson.hasPlan?`<button type="button" data-workspace-rebuild="${esc(lesson.id)}">Rebuild from learning objectives</button>`:''}<button type="button" class="library-archive" data-workspace-archive="${esc(lesson.id)}">Archive lesson</button></div></details></div></article>`;
       }).join('');
       const pageNumbers=[...new Set([1,lessonLibraryPage-1,lessonLibraryPage,lessonLibraryPage+1,pages].filter(p=>p>0&&p<=pages))].sort((a,b)=>a-b);
       $('lessonsPagination').innerHTML=`<span role="status">Showing ${start+1}–${Math.min(start+LESSON_LIBRARY_PAGE_SIZE,lessons.length)} of ${lessons.length} lessons</span><div><button type="button" data-lesson-page="${lessonLibraryPage-1}" ${lessonLibraryPage===1?'disabled':''}>← Previous</button>${pageNumbers.map((n,i)=>(i&&n>pageNumbers[i-1]+1?'<span aria-hidden="true">…</span>':'')+`<button type="button" data-lesson-page="${n}" aria-label="Page ${n}" ${n===lessonLibraryPage?'class="current" aria-current="page"':''}>${n}</button>`).join('')}<button type="button" data-lesson-page="${lessonLibraryPage+1}" ${lessonLibraryPage===pages?'disabled':''}>Next →</button></div>`;
@@ -9128,6 +9157,7 @@
         const d=await r.json();
         if(!r.ok) throw new Error(d.error||'Could not load saved lessons.');
         lessonWorkspaceList=d.lessons||[];
+        await refreshOfflineCopies();
         refreshLessonFilters();renderLessonWorkspaces();
       }catch(err){
         $('lessonsList').innerHTML=`<p class="hint err" role="alert">${esc(err.message)}</p><button type="button" class="btn ghost">Try again</button>`;
@@ -9154,6 +9184,25 @@
     document.addEventListener('click',event=>$('lessonsList').querySelectorAll('.library-action-menu[open]').forEach(menu=>{if(!menu.contains(event.target)||event.target.closest('button'))menu.open=false;}));
     document.addEventListener('keydown',event=>{if(event.key==='Escape')$('lessonsList').querySelectorAll('.library-action-menu[open]').forEach(menu=>{menu.open=false;menu.querySelector('summary').focus();});});
     $('lessonsList').addEventListener('click',async e=>{
+      const saveOffline=e.target.closest('[data-offline-save]'), removeOffline=e.target.closest('[data-offline-remove]'), openOffline=e.target.closest('[data-offline-open]');
+      if(openOffline){location.href='/ls-app/offline-lessons.html#'+encodeURIComponent(openOffline.dataset.offlineOpen);return;}
+      if(saveOffline||removeOffline){
+        const id=(saveOffline||removeOffline).dataset[saveOffline?'offlineSave':'offlineRemove'];
+        if(offlineLessonJobs.has(id))return;
+        offlineLessonJobs.add(id);renderLessonWorkspaces();
+        try{
+          if(saveOffline){
+            await window.OfflineLessons.prepareViewer();
+            await window.OfflineLessons.save(id,text=>toast(text));
+            toast('Lesson available offline on this device.');
+          }else{
+            await window.OfflineLessons.remove(id);
+            toast('Offline copy removed. Your online lesson is still saved.');
+          }
+        }catch(err){if(err.message!=='Cancelled.')toast(err.message||'Could not prepare this lesson offline.');}
+        finally{offlineLessonJobs.delete(id);await refreshOfflineCopies();renderLessonWorkspaces();}
+        return;
+      }
       const live=e.target.closest('[data-live-id]');
       if(live){
         const id=live.dataset.liveId;

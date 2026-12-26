@@ -1,0 +1,175 @@
+.ols-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #586d66;
+}
+.ols-status.ready {
+  color: #176a49;
+}
+.ols-status.stale {
+  color: #8a581e;
+}
+.ols-password {
+  width: min(430px, calc(100% - 32px));
+  padding: 25px;
+  border: 1px solid #c9d7cd;
+  border-radius: 15px;
+  background: #fffefa;
+  color: #193d38;
+  box-shadow: 0 16px 60px #183c3433;
+}
+.ols-password::backdrop {
+  background: #17363180;
+}
+.ols-password h2 {
+  font:
+    700 24px Georgia,
+    serif;
+  margin: 0 0 12px;
+}
+.ols-password p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ols-password label {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  margin: 12px 0;
+}
+.ols-password label[hidden] {
+  display: none;
+}
+.ols-password input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #a2b9af;
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 6px;
+  font: inherit;
+}
+.ols-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ols-password button,
+.ols-action {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  padding: 10px 15px;
+  border: 1px solid #b8cbc1;
+  border-radius: 8px;
+  background: white;
+  color: #184c3f;
+  cursor: pointer;
+}
+.ols-password .ols-primary,
+.ols-action.primary {
+  background: #175c49;
+  color: white;
+  border-color: #175c49;
+}
+.ols-error {
+  color: #a14b38;
+}
+.ols-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ols-page {
+  margin: 0;
+  background: #faf8f2;
+  color: #193d38;
+  min-height: 100vh;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+.ols-page main {
+  max-width: 920px;
+  margin: auto;
+  padding: 25px clamp(16px, 5vw, 45px) 64px;
+}
+.ols-page header {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #d5dfd4;
+  padding-bottom: 16px;
+  flex-wrap: wrap;
+}
+.ols-page h1,
+.ols-page h2,
+.ols-page h3 {
+  font-family: Georgia, serif;
+  line-height: 1.2;
+}
+.ols-page h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  margin: 10px 0;
+}
+.ols-page h2 {
+  font-size: 24px;
+}
+.ols-page a {
+  color: #175c49;
+  font-weight: 650;
+}
+.ols-page article {
+  background: #fffefa;
+  border: 1px solid #d7ded3;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 12px 0;
+}
+.ols-page article h3 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+.ols-page .ols-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ols-page .ols-section {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ols-page .ols-muted {
+  color: #536a60;
+  font-size: 14px;
+}
+.ols-page [hidden] {
+  display: none !important;
+}
+.ols-page button:focus-visible,
+.ols-page a:focus-visible {
+  outline: 3px solid #af661f;
+  outline-offset: 3px;
+}
+
+.ols-library-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ols-library-actions a {
+  text-decoration: none;
+}
+.ols-status {
+  display: flex;
+  width: fit-content;
+}

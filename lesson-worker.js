@@ -115,6 +115,18 @@ async function gameResponse(request, path) {
 }
 const warming = new Map();
 self.addEventListener("message", (event) => {
+  if (event.data?.offlineLessonReady && event.ports?.[0]) {
+    event.waitUntil(
+      caches
+        .open(CACHE)
+        .then(async (cache) => {
+          const ready = await cache.match("/ls-app/offline-lessons.html");
+          event.ports[0].postMessage(!!ready);
+        })
+        .catch(() => event.ports[0].postMessage(false)),
+    );
+    return;
+  }
   const pack = event.data?.prepareGame;
   if (!Object.hasOwn(WARM_PACKS, pack)) return;
   if (!warming.has(pack)) {

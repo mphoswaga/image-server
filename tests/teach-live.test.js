@@ -222,3 +222,69 @@ test("A full set of classroom checks stays isolated by teacher at room and vote 
   assert.equal(rooms.read("teacher0", codes[0]), null);
   assert.ok(rooms.start("extra"));
 });
+
+test("Offline snapshot is scoped to the owner and excludes protected or linked records", () => {
+  const routes = {};
+  const auth = () => {};
+  const record = {
+    id: "lesson",
+    title: "Time",
+    subject: "Maths",
+    updatedAt: "2026-12-01",
+    context: { lessonPurpose: "lesson", internal: "secret" },
+    plan: {
+      sections: [{ heading: "Activities", content: "Read the clock." }],
+      assessmentDraft: null,
+    },
+    assignmentIds: ["private-assignment"],
+    packs: { private: "secret" },
+  };
+  register(
+    {
+      get: (url, middleware, handler) => {
+        assert.equal(middleware, auth);
+        routes[url] = handler;
+      },
+    },
+    auth,
+    { get: (owner) => (owner === "owner" ? record : null) },
+    (s) => s,
+  );
+  function call(userId, role) {
+    let status = 200,
+      body;
+    const response = {
+      set: (name, value) => {
+        assert.equal(name, "Cache-Control");
+        assert.equal(value, "private, no-store");
+      },
+      sendStatus: (n) => {
+        status = n;
+      },
+      status: (n) => {
+        status = n;
+        return response;
+      },
+      json: (d) => {
+        body = d;
+      },
+    };
+    routes["/api/lesson-workspaces/:id/offline"](
+      { userId, user: { role }, params: { id: "lesson" } },
+      response,
+    );
+    return { status, body };
+  }
+  assert.equal(call("other", "teacher").status, 404);
+  assert.equal(call("owner", "student").status, 403);
+  const { status, body } = call("owner", "teacher");
+  assert.equal(status, 200);
+  assert.deepEqual(body.plans, [
+    { sections: [{ heading: "Activities", content: "Read the clock." }] },
+  ]);
+  assert.equal(body.assignmentIds, undefined);
+  assert.equal(body.context, undefined);
+  assert.equal(body.packs, undefined);
+  record.context.lessonPurpose = "assessment";
+  assert.equal(call("owner", "teacher").status, 403);
+});

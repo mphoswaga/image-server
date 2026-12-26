@@ -7,6 +7,17 @@ const { createHash } = require("node:crypto");
 const publicDir = path.join(__dirname, "public");
 const offlineFiles = [
   "/ls-app/offline.html",
+  "/ls-app/offline-lessons.html",
+  "/ls-app/offline-library.js",
+  "/ls-app/offline-lessons-page.js",
+  "/ls-app/offline-lessons.css",
+  "/teach-live.css?v=2",
+  "/teach-live.js?v=2",
+  "/teaching-board.css?v=2",
+  "/teaching-board.js?v=2",
+  "/teaching-preview.js?v=7",
+  "/teaching-checks.js?v=4",
+  "/live-tools.js?v=1",
   "/ls-app/install.js",
   "/ls-app/icon-192.png",
   "/interactive.html",

@@ -123,19 +123,35 @@ function presentation(record, preview) {
 function liveSteps(decks, applyDeckEdits) {
   return (req, res) => {
     res.set("Cache-Control", "private, no-store");
-    if (!req.userId || req.user?.role === "student" || req.user?.accessMode === "newsletter")
+    if (
+      !req.userId ||
+      req.user?.role === "student" ||
+      req.user?.accessMode === "newsletter"
+    )
       return res.sendStatus(403);
     const deck = decks.get(req.params.id);
-    if (!deck || deck.ownerId !== req.userId || !teachable(deck)) return res.sendStatus(404);
+    if (!deck || deck.ownerId !== req.userId || !teachable(deck))
+      return res.sendStatus(404);
     const edits = req.body?.edits ?? [];
-    if (!Array.isArray(edits) || edits.length > 100 || edits.some(e =>
-      !Number.isInteger(e?.index) || e.index < 0 || e.index >= deck.slides.length))
+    if (
+      !Array.isArray(edits) ||
+      edits.length > 100 ||
+      edits.some(
+        (e) =>
+          !Number.isInteger(e?.index) ||
+          e.index < 0 ||
+          e.index >= deck.slides.length,
+      )
+    )
       return res.sendStatus(400);
     try {
       const snapshot = structuredClone(deck);
       applyDeckEdits(snapshot, edits);
-      const [view] = presentation({deckSnapshots:[{deck:snapshot}]}, s => s);
-      return res.json({options:view?.options || []});
+      const [view] = presentation(
+        { deckSnapshots: [{ deck: snapshot }] },
+        (s) => s,
+      );
+      return res.json({ options: view?.options || [] });
     } catch {
       return res.sendStatus(400);
     }
@@ -143,6 +159,50 @@ function liveSteps(decks, applyDeckEdits) {
 }
 
 function register(app, auth, workspaces, preview) {
+  app.get("/api/lesson-workspaces/:id/offline", auth, (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (
+      !req.userId ||
+      req.user?.role === "student" ||
+      req.user?.accessMode === "newsletter"
+    )
+      return res.sendStatus(403);
+    const record = workspaces.get(req.userId, req.params.id);
+    if (!record || record.archived)
+      return res.status(404).json({ error: "Lesson not found." });
+    if (!allowed(record.context || {}))
+      return res
+        .status(403)
+        .json({ error: "Protected assessments require an online connection." });
+    const source = record.sequencePlans?.some(Boolean)
+      ? record.sequencePlans
+      : [record.plan];
+    const plans = source
+      .filter(allowed)
+      .map((plan) => ({
+        sections: (Array.isArray(plan.sections) ? plan.sections : [])
+          .filter(Boolean)
+          .map((section) => ({
+            heading: String(section.heading || ""),
+            content: String(section.content || ""),
+          })),
+      }))
+      .filter((plan) => plan.sections.length);
+    const decks = presentation(record, preview);
+    if (!plans.length && !decks.length)
+      return res
+        .status(400)
+        .json({ error: "Save a lesson plan or slides before downloading." });
+    return res.json({
+      id: record.id,
+      title: record.topic || record.title,
+      subject: record.subject,
+      grade: record.grade,
+      updatedAt: record.updatedAt,
+      plans,
+      decks,
+    });
+  });
   app.get("/api/lesson-workspaces/:id/live", auth, (req, res) => {
     res.set("Cache-Control", "private, no-store");
     if (
