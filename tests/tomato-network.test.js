@@ -868,16 +868,16 @@ test("only the teacher can end the origin and a late pilot sees the shared clock
   const { host, pupils, advance, connect } = classroom(t, 12);
   const skip = {type:"skipOrigin", stage:1};
   advance(1200);
-  assert.equal(host.last("room").defense.remaining, 25000);
+  assert.equal(host.last("room").defense.remaining, 40000);
   pupils[0].input(skip);
   advance(321);
   const late = connect("Late");
-  assert.equal(late.last("room").defense.remaining, 8950);
+  assert.equal(late.last("room").defense.remaining, 23950);
   host.input({type:"pause"});
   host.input(skip);
   advance(50);
   host.input({type:"resume"});
-  assert.equal(late.last("room").defense.remaining, 8950);
+  assert.equal(late.last("room").defense.remaining, 23950);
   host.input(skip);
   advance(2);
   for (const ws of [host,...pupils,late]) {
@@ -933,7 +933,7 @@ test("mobile auto-fire waits for a reachable target, respects speed and stops on
   assert.equal(shots()[2].angle,0);
 });
 
-function deviceLaunch() {
+function deviceLaunch(defense = {}) {
   const ui = {}, scenes = [], frames = [];
   let deadline;
   const Arena = browserClass("arena", "Arena", {
@@ -942,8 +942,11 @@ function deviceLaunch() {
       querySelector: () => null,
       createElement: () => ({getContext: () => ({setTransform(){}, fillText(){}})}),
     },
-    LanternArt: {opening: (_, t) => scenes.push(t), ending: () => scenes.push("end")},
-    Origins: {draw: (_, i) => scenes.push("boss"+i)},
+    Adventure: {
+      opening: (_, t, assets, clip, quiet, tag) => scenes.push(tag ? "tag"+t : t),
+      ending: () => scenes.push("end"),
+      origin: (_, i) => scenes.push("boss"+i)
+    },
     performance: {now: () => 0},
     requestAnimationFrame: fn => frames.push(fn),
     cancelAnimationFrame(){},
@@ -951,7 +954,7 @@ function deviceLaunch() {
     clearTimeout(){},
   });
   const a = Object.assign(Object.create(Arena.prototype), {
-    room: {phase:"lobby", defense:{}, players:[{online:true},{online:true}]},
+    room: {phase:"lobby", defense, players:[{online:true},{online:true}]},
     loaded:1, total:1, missing:new Set(), assets:{}, fx:{sheets:{}},
   });
   a.prepareLaunch();
@@ -969,10 +972,18 @@ test("device readiness waits for all story samples and survives lobby updates", 
     assert.equal(ui.start.disabled,true);
     frame(n*16);
   }
-  assert.deepEqual(scenes,[3,10,18,23,"boss0","boss1","boss2","boss3","boss4","end"]);
+  assert.deepEqual(scenes,[8,18,35,49,"boss0","boss1","boss2","boss3","boss4","end"]);
   assert.equal(ui.start.disabled,false);
   assert.equal(job.fallback,false);
   assert.ok(!job.slow);
+});
+
+test("Tag warms the shorter opening without loading boss scenes", () => {
+  const {a, scenes, ui, frame} = deviceLaunch(null);
+  for(let n=0;n<5;n++)frame(n*16);
+  assert.deepEqual(scenes,["tag3","tag10","tag18"]);
+  assert.equal(ui.start.disabled,false);
+  assert.equal(a.preflight.fallback,false);
 });
 
 test("slow devices choose lighter animation and a stalled rehearsal cannot block launch", () => {
@@ -1033,4 +1044,37 @@ test("100 simulated pupils across three independent arenas survive two minutes a
     assert.equal(host.last("devices").rows.length,pupils.length);
     assert.ok(pupils.every(p=>p.frames.length>0 && p.last("room").phase==="play"));
   }
+});
+
+for (const [mode, seconds] of [["tag",28],["squad",28],["defense",60]]) {
+  test(mode+" briefing uses the room clock and supports late seats and teacher skip", t => {
+    const {host,pupils,advance,connect}=classroom(t,6,mode,null,false);
+    host.input({type:"brief"});
+    assert.equal(host.last("room").briefingMs,seconds*1000);
+    advance(410);
+    const late=connect("New seat");
+    assert.equal(late.last("room").briefingMs,seconds*1000-20500);
+    pupils[0].input({type:"start"});
+    assert.equal(host.last("room").phase,"lobby");
+    host.input({type:"start"});
+    for(const ws of [host,...pupils,late]){
+      assert.equal(ws.last("room").phase,"play");
+      assert.equal(ws.last("room").briefingMs,0);
+    }
+    host.input({type:"end"});
+    for(const ws of [host,...pupils,late]){
+      assert.equal(ws.last("room").phase,"ended");
+      assert.equal(ws.last("room").teacherEnded,true);
+    }
+  });
+}
+
+test("defence briefing does not launch at the old audio boundary", t => {
+  const {host,advance}=classroom(t,6,"defense",null,false);
+  host.input({type:"brief"});
+  advance(1199);
+  assert.equal(host.last("room").phase,"lobby");
+  advance(1);
+  assert.equal(host.last("room").phase,"play");
+  assert.equal(host.last("room").teacherEnded,false);
 });

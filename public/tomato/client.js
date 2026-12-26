@@ -67,6 +67,27 @@ arena.onLoad = (loaded, total, missing, label) => {
   socket.artState = state;
   send({ type: "prepared", state });
 };
+let stripFrame, strip;
+function flightStrip(id) {
+  const canvas = (id === "lobby" || id === "results") && $(id).querySelector(".flightStrip");
+  if (canvas === strip) return;
+  cancelAnimationFrame(stripFrame);
+  strip = canvas;
+  if (!canvas || typeof Adventure === "undefined") return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  let last = -Infinity;
+  const compact=matchMedia("(max-height:540px) and (orientation:landscape)");
+  function paint(now) {
+    if (strip !== canvas) return;
+    if (now-last >= 80 && !document.hidden && !compact.matches && !$("homecoming").open) {
+      last = now;
+      Adventure.banner(ctx, now/1000, arena.assets, arena.quiet, id === "results");
+    }
+    if (!arena.quiet && !arena.preflight?.slow) stripFrame = requestAnimationFrame(paint);
+  }
+  paint(performance.now());
+}
 function show(id) {
   if (id !== "lobby") {
     arena.cancelLaunch?.();
@@ -78,6 +99,7 @@ function show(id) {
   LobbyMusic.show(id === "lobby");
   for (const section of document.querySelectorAll("main>section"))
     section.hidden = section.id !== id;
+  flightStrip(id);
   document.querySelector("header").hidden = id === "game";
   if (id !== "game") scrollTo(0, 0);
 }
@@ -126,6 +148,7 @@ function choose(id, list) {
         $("campaign").hidden = !coop;
         Mission.stopPreview();
         $("castPreview").hidden = !coop;
+        $("previewRace").hidden = coop;
         if (!pickedLives) {
           settings.lives = coop ? 0 : 4;
           for (const option of $("lives").children)
@@ -161,6 +184,7 @@ choose("modeSelect", ["tag", "squad", "defense"]);
 choose("lives", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0]);
 choose("controls", ["keyboard", "mouse"]);
 choose("minutes", [3, 5, 8]);
+if (demo && params.get("film") === "1") $("modeSelect").querySelector('[value="defense"]').click();
 function setup(m) {
   if(typeof Lantern!=="undefined") Lantern.reset();
   Command.reset();
@@ -288,7 +312,8 @@ const lines = [
 let captionTimer, deadline;
 function briefing(ms, host) {
   show("briefing");
-  if(arena.room.defense) Lantern.opening(ms,score);
+  const defense=!!arena.room.defense;
+  Lantern.opening(ms,score,defense,host);
   const script =
     captain?.lines || (arena.room.defense ? Mission.briefing : FleetVoices.starlight?.lines || lines);
   document.querySelector("#briefing h2").textContent = arena.room.defense
@@ -297,11 +322,22 @@ function briefing(ms, host) {
   $("bridge").hidden = !host;
   deadline = performance.now() + ms;
   if (captionTimer) return;
+  let narrated=false;
   function update() {
     const remaining = Math.max(0, deadline - performance.now());
-    const text =
-      script.filter(([start]) => start <= 28 - remaining / 1000).at(-1)?.[1] ||
-      script[0][1];
+    const prologue=defense && remaining>28000;
+    const track=prologue?Adventure.prologue:script;
+    const at=(prologue?60:28)-remaining/1000;
+    if(!prologue&&!narrated){
+      narrated=true;
+      if(host && score.paused && !score.muted && remaining>0){
+        score.currentTime=Math.max(0,at);
+        playAudio();
+      }
+    }
+    const speaker=prologue?"EARTH　 /　 SCHOOL ROOF":"CAPTAIN SOL　 /　 MISSION 01";
+    if($("narrator").textContent!==speaker)$("narrator").textContent=speaker;
+    const text=track.findLast(([start])=>start<=at)?.[1]||track[0][1];
     if ($("caption").textContent !== text) $("caption").textContent = text;
     const count = "LAUNCH IN " + Math.ceil(remaining / 1000) + "s";
     if ($("launch").textContent !== count) $("launch").textContent = count;
@@ -324,7 +360,7 @@ function playAudio() {
   });
 }
 $("sound").onclick = () => {
-  if (score.paused) {
+  if (score.paused && deadline-performance.now()<=28000) {
     score.currentTime = Math.max(0, 28 - (deadline - performance.now()) / 1000);
     playAudio();
     return;
@@ -336,12 +372,18 @@ $("skip").onclick = () => send({ type: "start" });
 for (const b of document.querySelectorAll("[data-action]"))
   b.onclick = () => {
     const type = b.dataset.action;
-    if (type === "start" && (!demo || watch)) director.unlock();
+    if (type === "start") director.unlock();
     if (type === "start" && $("story").checked) {
       LobbyMusic.show(false);
       score.currentTime = 0;
-      playAudio();
-      if (demo) briefing(28000, true);
+      if(arena.room.defense){
+        // Unlock the recording on the teacher's gesture. It comes in after the prologue.
+        score.muted=false;
+        $("sound").textContent="Mute";
+        score.play().catch(()=>{});
+        score.pause();
+      }else playAudio();
+      if (demo) briefing(FleetRules.briefingDuration(arena.room.defense), true);
       else send({ type: "brief" });
       return;
     }
@@ -430,21 +472,23 @@ function room(m) {
   }
   if (m.phase === "lobby" && m.briefingMs) {
     if (host && !captionTimer && score.paused)
-      $("sound").textContent = "Play audio";
+      $("sound").textContent = m.briefingMs>28000 ? (score.muted?"Unmute":"Mute") : "Play audio";
     return briefing(m.briefingMs, host);
   }
   stopBriefing();
   if (m.phase === "ended") {
     if (m.defense?.won && !wasWaiting) Battle.destroy(4);
     results(m);
-    if(Lantern.saved(m)) Battle.homecoming(m);
+    if(!m.teacherEnded && m.w && m.players.length)
+      Battle.homecoming(m,Lantern.saved(m)?"end":m.defense?"loss":"race");
     else Battle.celebrate(m);
     return;
   }
   if (m.phase === "lobby") {
     arena.prepareLaunch();
     show("lobby");
-    $("storyMotion").hidden=!m.defense;
+    $("briefingLength").textContent=FleetRules.briefingDuration(m.defense)/1000+"s";
+    $("storyMotion").hidden=false;
     $("animateStory").checked=!arena.storyQuiet;
     $("goal").textContent = m.defense
       ? "Fight together. Dodge purple orbs and hit the aliens. Each escaping boss takes 20% of Earth’s shield. Stop the World Devourer to save the last lantern."
@@ -549,7 +593,7 @@ function results(m) {
     ? m.defense.won
       ? "Earth is safe! The lantern shines again."
       : m.defense.earth === 0
-        ? "The lantern went dark. Regroup, pilots!"
+        ? "The spark is safe. Regroup, pilots!"
         : "Mission ended · " + m.defense.defeated + " bosses defeated"
     : !m.w || !best
       ? "Flight complete"
@@ -889,6 +933,7 @@ function practiceRoom() {
     lives,
     minutes,
     phase,
+    teacherEnded: !!league.teacherEnded,
     group: local.index,
     squadMode: league.squadMode,
     requested: league.requested,
@@ -900,6 +945,7 @@ function practiceRoom() {
   });
 }
 function practice(m) {
+  if(m.type==="end") league.teacherEnded=true;
   if (m.type === "skipOrigin") return Squads.skipOrigin(league, m.stage);
   if (m.type === "focus") {
     focusIndex = m.index;

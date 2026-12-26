@@ -1,6 +1,7 @@
 const { WebSocketServer } = require("ws");
 const { randomUUID } = require("node:crypto");
 const { registerAssets } = require("./tomato-assets");
+const { briefingDuration } = require("./public/tomato/defense");
 const { Match, stepMs } = require("./public/tomato/engine");
 const { classCode, prepareClass } = require("./tomato-voices");
 const Squads = require("./public/tomato/squads");
@@ -189,6 +190,7 @@ function register({
         type: "room",
         prepared: !ws.p && all.phase === "lobby" ? prepared(room) : undefined,
         phase: all.phase,
+        teacherEnded: !!all.teacherEnded,
         group: s.index,
         squads,
         squadMode: all.squadMode,
@@ -431,13 +433,17 @@ function register({
           !room.launchAt &&
           s.players.filter((p) => p.online).length >= 2
         )
-          room.launchAt = Date.now() + 28000;
+          room.launchAt = Date.now() + briefingDuration(s.defense);
         else if (m.type === "start" && s.phase === "lobby") {
           room.launchAt = 0;
           if (s.players.filter((p) => p.online).length >= 2) Squads.start(s);
         } else if (m.type === "pause" && s.phase === "play") s.phase = "paused";
         else if (m.type === "resume" && s.phase === "paused") s.phase = "play";
-        else if (m.type === "end") s.phase = "ended";
+        else if (m.type === "end") {
+          s.teacherEnded = true;
+          s.phase = "ended";
+          room.launchAt = 0;
+        }
         else return;
         sync(room);
       } catch (e) {

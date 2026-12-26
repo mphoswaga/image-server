@@ -65,7 +65,7 @@ test("five distinct bosses, guards, shield questions, coordinated damage and fin
       s.time = d.next - 50;
       s.left = 960000 - s.time;
       s.tick();
-      for (let j = 0; j < 501; j++) s.tick();
+      for (let j = 0; j < 801; j++) s.tick();
       const boss = d.enemies[0];
       assert.equal(d.stage, stage);
       const hit = (e, owner = 0) => d.hit(s, { x: e.x, y: e.y, owner });
@@ -149,7 +149,7 @@ test("30-pilot 16-minute network simulation, including five synchronised entranc
       frames = 0,
       paused = 0;
     const start = performance.now();
-    for (let i = 0; i < 21800 && s.phase !== "ended"; i++) {
+    for (let i = 0; i < 23300 && s.phase !== "ended"; i++) {
       const list = s.groups || [s];
       for (const g of list)
         for (const p of g.players) {
@@ -180,7 +180,7 @@ test("30-pilot 16-minute network simulation, including five synchronised entranc
         }
       }
     }
-    assert.equal(paused, 2500);
+    assert.equal(paused, 4000);
     assert.equal(s.phase, "ended");
     console.log({
       count,
@@ -204,7 +204,7 @@ test("a teacher skip is stage-specific, honours pause and spawns all live squads
     s.phase = "paused";
     assert.equal(groups.skipOrigin(s, 1), false);
     s.phase = "play";
-    assert(all.every(g => g.defense.remaining === 25000));
+    assert(all.every(g => g.defense.remaining === 40000));
     assert(groups.skipOrigin(s, 1));
     assert(!groups.skipOrigin(s, 1));
     groups.tick(s);
@@ -223,7 +223,7 @@ test("a finished squad can watch the remaining squads' origin without changing i
   done.defense.earth = 0;
   for (const g of s.groups.slice(1)) g.time = 59950;
   groups.tick(s);
-  assert.equal(groups.defenseStatus(s, done).remaining, 25000);
+  assert.equal(groups.defenseStatus(s, done).remaining, 40000);
   assert.equal(groups.defenseStatus(s, done).earth, 0);
   assert.equal(groups.defenseStatus(s, done).stage, 1);
   assert.equal(done.defense.stage, 0);

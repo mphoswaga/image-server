@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="lantern.css" />
     <script defer src="lantern.js"></script>
     <script defer src="origins.js"></script>
+    <script defer src="adventure.js"></script>
     <script defer src="cinema.js"></script>
     <script defer src="battle.js"></script>
     <script defer src="lobby-music.js"></script>
@@ -120,19 +121,26 @@
             <strong>Earth Defenders · 16 minutes of play</strong>Independent
             squads. A missed answer after a hit costs one life in limited games. The last pilot can keep fighting. The first boss arrives after one minute.
             Four more arrive three minutes apart. The game freezes for each
-            25-second origin film. Teachers can skip each film for everyone. On regular questions, a streak of three unlocks
+            40-second origin film. With the opening and ending, allow about 21 minutes. Teachers can skip each boss film for everyone. On regular questions, a streak of three unlocks
             triple throws and five unlocks super tomatoes. Everyone answers correctly to
             earn a squad shield.
           </p>
+          <div id="filmLibrary">
+            <button type="button" id="previewOpen">Preview opening</button>
+            <button type="button" id="previewRace">Preview finish</button>
+          </div>
           <fieldset id="castPreview" hidden>
-            <legend>Preview the story <span>AI-generated</span></legend>
+            <legend>Preview the story <span>AI voices</span></legend>
             <div>
               <select aria-label="Boss" id="castChoice"></select>
               <button type="button" id="previewOrigin">Preview film</button>
               <button type="button" id="testReactions">Test reactions</button>
               <button type="button" id="listenIntro">Entrance</button>
               <button type="button" id="listenRage">Reaction</button>
+            </div>
+            <div>
               <button type="button" id="previewEnd">Preview ending</button>
+              <button type="button" id="previewLoss">Preview second chance</button>
             </div>
             <output id="castQuote" aria-live="polite"></output>
           </fieldset>
@@ -146,6 +154,7 @@
         </form>
       </section>
       <section hidden id="lobby">
+        <canvas class="flightStrip" width="960" height="164" aria-hidden="true"></canvas>
         <small id="mode"></small>
         <h1 id="lobbyTitle">Ready for take-off?</h1>
         <div class="split">
@@ -185,7 +194,7 @@
         <div id="host" hidden>
           <label
             ><input type="checkbox" id="story" checked /> Play mission briefing
-            · 28s · AI voice and music</label
+            · <span id="briefingLength">28s</span> · AI voice and music</label
           >
           <button data-action="end">Close lobby</button>
           <button data-action="start" id="start" class="gold">
@@ -206,7 +215,7 @@
             AURORA　 /　 FLIGHT DECK <span id="launch"></span>
           </div>
           <div class="transmission">
-            <small>CAPTAIN SOL　 /　 MISSION 01</small>
+            <small id="narrator">CAPTAIN SOL　 /　 MISSION 01</small>
             <h2>Operation Starlight</h2>
             <p id="caption" aria-live="polite"></p>
             <div id="bridge">
@@ -331,6 +340,7 @@
         <div id="paused" class="veil" hidden><h1>Match paused</h1></div>
       </section>
       <section id="results" hidden>
+        <canvas class="flightStrip" width="960" height="164" aria-hidden="true"></canvas>
         <small>FINAL SCORES</small>
         <div id="countIn" aria-hidden="true"><b>3</b><b>2</b><b>1</b></div>
         <h1 id="winner"></h1>

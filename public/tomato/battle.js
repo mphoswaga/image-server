@@ -147,15 +147,19 @@ const Battle = (() => {
     $("salute").hidden=true;
     $("results").querySelector(".particles")?.remove();
   }
-  document.getElementById("previewEnd").onclick=()=>{
-    Mission.stopPreview();
-    director.unlock();
-    Lantern.home({},()=>{},i=>music(i,false,true),()=>{},true);
-  };
-  function homecoming(m){
+  for(const [id,mode] of [["previewEnd","end"],["previewLoss","loss"],["previewRace","race"],["previewOpen","open"]]){
+    const button=document.getElementById(id);
+    if(button) button.onclick=()=>{
+      Mission.stopPreview();
+      director.unlock();
+      const story=mode==="open" && settings.mode!=="defense" ? "tag" : mode;
+      Lantern.home({},()=>{},i=>music(i,false,true),()=>{},true,story);
+    };
+  }
+  function homecoming(m,mode){
     Lantern.home(m, spoken=>celebrate(m,spoken), i=>music(i,false,true), ()=>{
       if(m.you<0 && !arena.muted && !document.hidden)victory?.play().catch(()=>{});
-    });
+    },false,mode);
     if(nova && $("homecoming").open)$("homecoming").append(nova);
   }
   function celebrate(m,spoken=false){

@@ -96,3 +96,43 @@ body:has(#homecoming[open]) {overflow:hidden}
   top:max(65px,env(safe-area-inset-top));background:#101639ee;
   font-size:14px;color:#c0ffef;border-color:#64dfcf;width:max-content;max-width:92vw;
 }
+
+/* Keep each shot intact on classroom projectors and phones. */
+#lanternOpen,#lanternEnd,#lanternGate {object-fit:contain;object-position:center}
+#briefing .viewport {min-height:100svh;background:#060d28}
+#lanternOpen:not([hidden]) ~ .transmission {
+  padding:4vh 4vw max(2vh,env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,#060b21ce 30%,#04091b);
+}
+#lanternOpen:not([hidden]) ~ .transmission h2 {
+  font-size:clamp(20px,3.5vh,44px);margin:3px auto;
+}
+#lanternOpen:not([hidden]) ~ .transmission #caption {min-height:1.35em;max-width:46em}
+#homecoming .filmTitle {padding:5vh 4vw max(3vh,env(safe-area-inset-bottom));text-wrap:balance}
+#homeTitle {font-size:clamp(24px,min(4vw,5.7vh),70px);overflow-wrap:anywhere}
+#homeText {font-size:clamp(15px,2.95vh,30px);letter-spacing:.02em;text-wrap:balance}
+#showScores {z-index:2;top:max(3%,env(safe-area-inset-top))}
+#filmLibrary {display:flex;flex-wrap:wrap;gap:10px;margin:0 0 15px}
+#filmLibrary button {flex:1 1 9em;font-size:15px;padding:10px;color:#8dffdc;box-shadow:none}
+#castPreview > div + div {margin-top:9px}
+.flightStrip {
+  display:block;width:min(96%,840px);height:auto;aspect-ratio:1200/204;
+  border:1px solid #84ecff77;border-radius:10px;
+  margin:0 auto 1rem;box-shadow:0 10px 40px #10123873;
+}
+#lobby .split {min-height:0}
+#results .flightStrip {max-width:600px}
+@media(max-height:540px) and (orientation:landscape){
+  #lanternOpen:not([hidden]) ~ .transmission h2 {display:none}
+  #lanternOpen:not([hidden]) ~ .transmission #caption {margin:2px auto 6px;font-size:15px}
+  #bridge button,#showScores {font-size:14px;padding:7px 11px}
+  #homecoming .filmTitle {padding:5vh 4vw 1vh}
+  #homeTitle {font-size:21px}
+  #homeText {font-size:14px}
+  .flightStrip {display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .orbit img:nth-child(2),.orbit img:nth-child(3) {animation:wingman 3.2s ease-in-out infinite alternate}
+  .orbit img:nth-child(3) {animation-delay:-2.5s}
+  @keyframes wingman {from{translate:0 4%;rotate:-4deg}to{translate:4% -5%;rotate:3deg}}
+}

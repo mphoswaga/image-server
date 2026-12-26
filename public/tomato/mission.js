@@ -240,9 +240,9 @@ const Mission = (() => {
   }
   function speak(elapsed) {
     $("hear").hidden = true;
-    if (!playing || !voice || arena.muted || document.hidden || elapsed >= 25) return;
+    if (!playing || !voice || arena.muted || document.hidden || elapsed >= FleetRules.duration / 1000) return;
     const track = voice;
-    track.currentTime = elapsed >= 15 ? elapsed - 15 : elapsed;
+    track.currentTime = elapsed >= 30 ? elapsed - 30 : elapsed;
     track.play().catch(error => {
       if (error.name === "NotAllowedError" && playing && track === voice)
         $("hear").hidden = false;
@@ -274,31 +274,36 @@ const Mission = (() => {
     $("hear").onclick = () => speak(position());
     function advance() {
       const t = position();
-      if (t >= 25 && sheet.open) return closeFilm();
-      const next = t < lines[1][0] ? 0 : t < lines[2][0] ? 1 : t < 15 ? 2 : t < 16.5 ? 3 : t < 23.4 ? 4 : 5;
+      if (t >= FleetRules.duration / 1000 && sheet.open) return closeFilm();
+      const next = t < lines[1][0] ? 0 : t < lines[2][0] ? 1 : t < 15 ? 2 : t < 20 ? 3 :
+        t < 24.5 ? 4 : t < 30 ? 5 : t < 31.5 ? 6 : t < 38.4 ? 7 : 8;
       if (part !== next) {
-        const clip = next < 3 ? origins[i] : entrances[i];
+        const clip = next < 3 ? origins[i] : next < 6 ? null : entrances[i];
         if (voice !== clip || part < 0) {
           voice?.pause();
           voice = clip;
           speak(t);
         }
         part = next;
-        $("bossStory").textContent = next < 3 ? "Captain Sol" : next === 5 ? "Aurora Fleet" : name;
+        $("bossStory").textContent = next < 3 ? "Captain Sol" : next === 8 ? "Aurora Fleet" : name;
         $("bossLine").textContent = next < 3 ? lines[next][1] :
-          next === 3 ? script.title : next === 4 ? "“" + line + "”" : "Get ready, pilots!";
+          next < 6 ? Adventure.memories[i][next-3] :
+          next === 6 ? script.title : next === 7 ? "“" + line + "”" : "Get ready, pilots!";
       }
-      const remaining = Math.max(0, Math.ceil(25 - t)) + "s";
+      const remaining = Math.max(0, Math.ceil(FleetRules.duration / 1000 - t)) + "s";
       if ($("returnTime").textContent !== remaining) $("returnTime").textContent = remaining;
     }
     advance();
     if (running) timer = setInterval(advance, 100);
-    Lantern.film("lanternGate", elapsed, (c, t, quiet) =>
-      Origins.draw(c, i, t, arena.assets, quiet ? null : voice, quiet), !running);
+    Lantern.film("lanternGate", elapsed, (c, t, quiet) => {
+      Adventure.origin(c, i, t, arena.assets, quiet ? null : voice, quiet);
+      if (running && t < 30 && (t >= 15 || !origins[i])) Lantern.accompany(t<15?t:t-15, i);
+    }, !running);
   }
   document.getElementById("previewOrigin").onclick = () => {
     stopPreview();
     arena.loadFleet();
+    director.unlock();
     sheet.append($("arrival"));
     sheet.showModal();
     present({stage:choice.selectedIndex + 1, remaining:FleetRules.duration}, true, true);

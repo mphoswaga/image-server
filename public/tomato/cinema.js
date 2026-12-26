@@ -21,7 +21,11 @@ const Lantern = (() => {
   }
   function stopFilm() {
     cancelAnimationFrame(handle);
-    if(reel)reel.canvas.hidden=true;
+    if(reel){
+      reel.canvas.hidden=true;
+      reel.voice?.pause();
+      reel.bus?.disconnect();
+    }
     reel=null;
     const motion=get("enableStory");
     if(motion)motion.hidden=true;
@@ -74,14 +78,49 @@ const Lantern = (() => {
     }
     draw(now);
   }
-  function opening(ms,voice) {
+  // One local instrument per film. Drive notes from the same clock as the
+  // pictures so that a background tab never builds a backlog of sound.
+  const theme=[0,7,14,16,12,7,9,4,5,12,19,17,16,12,7,2];
+  const keys=[-2,-7,3,0,-5,5,0,-2];
+  function accompany(t,key=5){
+    if(!reel||arena.muted||document.hidden)return;
+    const ctx=arena.audio?.state==="running"?arena.audio:director.audio;
+    if(!ctx||ctx.state!=="running")return;
+    const pulse=Math.floor(t*(key===1||key===4?3.2:2.5));
+    if(reel.pulse===pulse)return;
+    reel.pulse=pulse;
+    const root=196*Math.pow(2,keys[key]/12);
+    const minor=key<5||key===7||key===5&&t>=10&&t<26;
+    if(!reel.bus){
+      reel.bus=ctx.createGain();
+      reel.bus.connect(ctx.destination);
+    }
+    function note(frequency,volume,hold,type){
+      const now=ctx.currentTime;
+      const wave=ctx.createOscillator(),gain=ctx.createGain();
+      wave.frequency.value=frequency;
+      wave.type=type;
+      wave.connect(gain);gain.connect(reel.bus);
+      gain.gain.setValueAtTime(0,now);
+      gain.gain.linearRampToValueAtTime(volume,now+.04);
+      gain.gain.exponentialRampToValueAtTime(.0001,now+hold);
+      wave.start(now);wave.stop(now+hold+.02);
+    }
+    let n=theme[pulse%16];
+    if(minor&&(n===4||n===9||n===16))n--;
+    if(pulse%4===0)note(root*(pulse%16<8?.5:.667),.057,1.8,"triangle");
+    note(root*Math.pow(2,n/12),pulse%4?.029:.048,.91,key===1?"triangle":"sine");
+    if(pulse%8===2)note(2*root*Math.pow(2,n/12),.017,.62,"sine");
+  }
+  function opening(ms,voice,defense=true,sound=true) {
+    const elapsed=FleetRules.briefingDuration(defense)-ms;
     if(reel?.canvas.id==='lanternOpen'){
-      reel.start=performance.now()-(28000-ms);
+      reel.start=performance.now()-elapsed;
       return;
     }
-    film('lanternOpen',28-ms/1000,(c,t,quiet)=>{
-      const at=t<6.9?4.8:t<13.2?10:t<20.7?18:22;
-      LanternArt.opening(c,quiet?at:t,arena.assets,quiet?null:voice);
+    film('lanternOpen',elapsed/1000,(c,t,quiet)=>{
+      Adventure.opening(c,t,arena.assets,voice,quiet,!defense);
+      if(defense&&t<32&&sound&&!voice.muted)accompany(t);
     });
   }
   function stopVoice(){
@@ -186,13 +225,36 @@ const Lantern = (() => {
     }
     c.restore();
   }
-  function home(m,after,chime,salute,preview=false) {
+  function home(m,after,chime,salute,preview=false,mode="end") {
     const sheet=get('homecoming'), title=get('homeTitle'),copy=get('homeText');
     const name=m.sectionCode||'Aurora Fleet';
-    let beat=-1,spoken=false;
-    const label='Heroes of Earth · '+name;
-    if(!preview){
-      get('heroes').textContent=label;get('heroes').hidden=false;
+    const victory=mode==="end",intro=mode==="open"||mode==="tag";
+    const seconds=intro?FleetRules.briefingDuration(mode==="open")/1000:
+      victory?52:mode==="loss"?23:13;
+    const delay=victory&&!preview?1.65:0;
+    let beat=-1,spoken=false,voice,started=false;
+    const scenes=mode==="loss"?[
+      [0,"A quiet Earth","The fleet pulled back. The sky went dark."],
+      [6,"Captain Sol","Pilots, do you see it? There, on the roof!"],
+      [13,"One more chance","The spark is safe. We can try again, together."]
+    ]:mode==="race"?[
+      [0,"Homeward bound","The glowing tomatoes show the way back."],
+      [6,"Welcome home, "+name+"!","All pilots back aboard the Aurora."]
+    ]:[
+      [0,"The last lantern","I held it up. This time, the stars answered."],
+      [5,"One window at a time","From our school to the end of the street…"],
+      [10,"City by city","…and all the way around the world."],
+      [15.5,"The lights came on in the hive.","Even the littlest wings began to beat."],
+      [19.5,"On Mars","Titan could finally reach his friends."],
+      [23.5,"In the rings","Twelve voices became one."],
+      [27.5,"Above Jupiter","The storm broke. The garden bloomed."],
+      [31.5,"One spark was enough.","For the first time, the Devourer felt full."],
+      [35.5,"Captain Sol","Look out of your windows, pilots. We’re home."],
+      [41.5,"Someone had seen my light.","And now I could see theirs."],
+      [46,name+" saved Earth!","HEROES OF EARTH   ✦   AURORA FLEET"]
+    ];
+    if(victory&&!preview){
+      get('heroes').textContent='Heroes of Earth · '+name;get('heroes').hidden=false;
     }
     get('showScores').textContent=preview?'Close preview':'Show scores →';
     function finish(){
@@ -203,25 +265,49 @@ const Lantern = (() => {
     get('showScores').onclick=finish;
     sheet.oncancel=e=>{e.preventDefault();finish();};
     if(!sheet.showModal){after(false);return;}
-    arena.loadFleet();
+    if(victory||mode==="open")arena.loadFleet();
     sheet.showModal();
-    // Let the existing damaged-hull break play above the sky first.
+    const offset=mode==="open"?32:0;
+    const take=intro?(offset?FleetVoices.captain:FleetVoices.starlight):null;
+    if(intro){
+      voice=new Audio(take?.src||(offset?"fleet/5.m4a":"aurora.mp3"));
+      voice.preload="auto";
+      if(offset){voice.play().catch(()=>{});voice.pause()}
+    }
     film('lanternEnd',0,(c,time,quiet)=>{
-      const t=Math.max(0,time-(preview?0:1.65));
-      const shot=t<1.6?0:t<4.1?1:t<9.3?2:t<14.3?3:4;
-      if(shot===3) Origins.reunion(c,quiet?4.6:t-9.3,arena.assets);
-      else LanternArt.ending(c,quiet?[0,3.3,7.5,0,10.7][shot]:t-(shot===4?5:0));
-      const words=['The last lantern','One window at a time','City by city','A light for everyone',name+' saved Earth!'][shot];
-      if(title.textContent!==words){
-        title.textContent=words;
-        copy.textContent=['The spark is still there.','The school lights the street.','Look how far your light has travelled!', 'Even our rivals can light their homes.', 'HEROES OF EARTH   ✦   AURORA FLEET'][shot];
+      // Keep the spark breathing under the hull breakup, then join the usual timeline.
+      const t=delay && time<5+delay ? time*5/(5+delay) : Math.max(0,time-delay);
+      let words,subtitle;
+      if(intro){
+        const at=t-offset;
+        const script=at<0?Adventure.prologue:(take?.lines||(offset?Mission.briefing:lines));
+        const item=script.findLast(row=>row[0]<=(at<0?t:at))||script[0];
+        words=offset?"The Last Lantern":"Operation Starlight";
+        subtitle=item[1];
+        if(at<0)accompany(t);
+        else if(!started){
+          started=true;
+          voice.currentTime=at;
+          if(!arena.muted)voice.play().catch(()=>{});
+        }
+        Adventure.opening(c,t,arena.assets,voice,quiet,!offset);
+      }else{
+        const shot=scenes.findLast(row=>row[0]<=t);
+        words=shot[1];subtitle=shot[2];
+        Adventure.ending(c,t,arena.assets,quiet,mode);
+        accompany(t,mode==="loss"?7:6);
+        const index=Math.floor((t-1.2)/.71);
+        if(victory&&index>beat&&index<19){beat=index;chime(index);}
+        if(!spoken&&((victory&&t>=46)||(mode==="race"&&t>=6))){
+          spoken=true;salute();
+        }
       }
-      const index=Math.floor((t-1.2)/.71);
-      if(index>beat&&index<19){beat=index;chime(index);}
-      if(!spoken&&t>=13.3){spoken=true;salute();}
+      if(title.textContent!==words)title.textContent=words;
+      if(copy.textContent!==subtitle)copy.textContent=subtitle;
     });
-    ending=setTimeout(finish,preview?20150:21800);
+    if(reel)reel.voice=voice;
+    ending=setTimeout(finish,(seconds+delay)*1000);
   }
-  return {opening,film,sync,update,call,eclipse,home,stopFilm,stopVoice,reset,lights,saved};
+  return {opening,film,accompany,sync,update,call,eclipse,home,stopFilm,stopVoice,reset,lights,saved};
 })();
 if(typeof module==='object')module.exports=Lantern;

@@ -53,6 +53,7 @@ const Origins = (() => {
     'M160 200L144 97L254 133L300 35L346 133L456 97L440 200Z'
   ];
   function character(c,i,t,art,x,y,s,voice,tilt=0) {
+    if(typeof Adventure!=="undefined") return Adventure.cameo(c,i,t,art,x,y,s,tilt);
     const tile=art['portrait'+i] || art['fleet'+i];if(!tile||s<=.001)return;
     const speak=t>16.5 ? BossFace.speech(voice) : 0;
     const breath=.022*sin(t*(i===2?4.5:3)+i)+.018*speak;

@@ -2,7 +2,9 @@
 (function (root) {
   const arrival = 60000,
     interval = 180000,
-    duration = 25000,
+    memoryMs = 15000,
+    duration = 15000 + memoryMs + 10000,
+    briefingDuration = defense => defense ? 60000 : 28000,
     count = 5;
   // Both the collision test and the canvas derive warning geometry from match time.
   function pattern(stage, time, rage) {
@@ -281,6 +283,8 @@
     arrival,
     interval,
     duration,
+    memoryMs,
+    briefingDuration,
     count,
     minutes: (arrival + count * interval) / 60000,
   };

@@ -153,7 +153,7 @@ class Arena {
     const defense = !!this.room.defense;
     if (this.preflight?.defense === defense) return;
     this.cancelLaunch();
-    this.preflight = { defense, done:false, step:0, count:defense ? 12 : 2 };
+    this.preflight = { defense, done:false, step:0, count:defense ? 12 : 5 };
   }
   cancelLaunch() {
     const job=this.preflight;
@@ -195,9 +195,12 @@ class Arena {
           for(const sheet of Object.values(this.fx.sheets)) c.drawImage(sheet,0,0,1000,72);
           c.font="22px Titan, system-ui";
           c.fillText("Ready for take-off",30,100);
-        } else if (n<6) LanternArt.opening(c,[3,10,18,23][n-2],this.assets,null);
-        else if (n<11) Origins.draw(c,n-6,16.8,this.assets,null,false);
-        else LanternArt.ending(c,6);
+        } else {
+          if (!job.defense) Adventure.opening(c,[3,10,18][n-2],this.assets,null,false,true);
+          else if (n<6) Adventure.opening(c,[8,18,35,49][n-2],this.assets,null,false);
+          else if (n<11) Adventure.origin(c,n-6,22,this.assets,null,false);
+          else Adventure.ending(c,9,this.assets,false,"end");
+        }
       } catch {
         return finish(true);
       }
@@ -210,7 +213,7 @@ class Arena {
     };
     // Wait for the actual flagship used in the close-ups. Missing optional
     // artwork falls back to the rest of the scene, without blocking launch.
-    const ship=job.defense && document.querySelector("#briefing .flagship");
+    const ship=document.querySelector("#briefing .flagship");
     const begin=()=>{
       if (job===this.preflight && !job.done) job.frame=requestAnimationFrame(draw);
     };
@@ -1118,6 +1121,8 @@ class Arena {
         c.globalAlpha = e.flags & 2 ? 0.13 : e.id >= 40 ? 0.55 : 1;
         if (!e.id && f.defense.stage === 5 && f.defense.rage)
           Lantern.eclipse(c, x, y, f, this.quiet || this.reduced);
+        if (!e.id && !this.reduced && !this.quiet && this.cost<32 && typeof Adventure !== "undefined")
+          Adventure.charge(c,x,y,size,f.defense.stage,cycle);
         this.fx.drawEnemy(
           c,
           e,
@@ -1202,6 +1207,9 @@ class Arena {
         arc(x, y, 29, p.boost ? "#ffd351" : "#68ffce");
         c.setLineDash([]);
       }
+      const bank = (mine ? .19*this.dx : 0)+0.07 * Math.sin(t * 0.004 + p.id)+hurt*0.48*Math.sin(t*0.043);
+      if (rich && (mine || p===focus) && typeof Adventure !== "undefined")
+        Adventure.trail(c,x,y,48,bank,t,p.boost,hurt);
       img(
         "pilot" + (p.id % 6),
         x,
@@ -1211,7 +1219,7 @@ class Arena {
           : this.director
             ? Math.min(128, Math.max(72, 24 / scale))
             : 72,
-        (mine ? .19*this.dx : 0)+0.07 * Math.sin(t * 0.004 + p.id)+hurt*0.48*Math.sin(t*0.043),
+        bank,
       );
       if (p.splash > ageMs) {
         const progress = 1 - (p.splash - ageMs) / 600;

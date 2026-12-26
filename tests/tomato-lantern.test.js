@@ -74,7 +74,7 @@ test('Solar wings deploy on the match clock and preserve the canvas transform',(
 
 test('all five films can seek, pause, and replay without simulation or asset loading', () => {
   const script = require('../public/tomato/origin-script');
-  const {duration} = require('../public/tomato/defense');
+  const {duration,memoryMs} = require('../public/tomato/defense');
   const src = ['lantern','faces','origins'].map(file =>
     fs.readFileSync(require.resolve('../public/tomato/'+file),'utf8')).join('\n');
   const noop = () => {};
@@ -100,7 +100,7 @@ test('all five films can seek, pause, and replay without simulation or asset loa
     return motion;
   };
   for(let i=0;i<5;i++){
-    assert.equal((tracks['origin'+i].seconds+tracks['boss'+i].seconds)*1000,duration);
+    assert.equal((tracks['origin'+i].seconds+tracks['boss'+i].seconds)*1000+memoryMs,duration);
     assert.deepEqual(tracks['origin'+i].lines,script[i].lines);
     for(const t of [0,2.2,4,6.5,9.7,12,15,18,23.7,25]){
       const shot=render(i,t);
