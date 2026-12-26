@@ -53,7 +53,8 @@
 .ls-check button:focus-visible,.ls-check input:focus-visible{outline:3px solid #d89122}
 .ls-check .go{background:#116451;color:white}
 .ls-check .option{display:flex;align-items:center;gap:14px;padding:12px 16px;background:#edf3ef;margin:9px 0;font:600 clamp(19px,2.2vw,27px) system-ui;border-radius:10px}
-.ls-check .option span{flex:1}
+.ls-check .option span{flex:1;min-width:0;overflow-wrap:anywhere}
+@media(max-width:550px){.ls-check .option{font-size:17px;padding:10px;gap:8px}.ls-check .option b:last-child{font-size:14px}}
 .ls-check .option input{width:5em}
 .ls-check .tip{border-left:4px solid #cc8832;padding:12px 18px;background:#fff1d2;margin:14px 0}
 .ls-check .code{font:700 clamp(24px,3vw,38px) monospace;color:#125d55}
@@ -129,7 +130,17 @@
           row.append(input);
           return input;
         }
-        if (counts) row.append(el("b", String(counts[i])));
+        if (counts) {
+          const total = counts.reduce((sum, count) => sum + count, 0);
+          const percent = Math.round((100 * counts[i]) / total);
+          row.style.background =
+            "linear-gradient(to right,#c9e7db " +
+            percent +
+            "%,#edf3ef " +
+            percent +
+            "%)";
+          row.append(el("b", counts[i] + " · " + percent + "%"));
+        }
       });
     }
     function result(counts) {
@@ -169,6 +180,7 @@
         }),
       );
       remember({
+        counts: counts.slice(),
         summary,
         total,
         correct: q.key === null ? null : counts[q.key],
@@ -288,6 +300,7 @@
           info.textContent = g.support;
         }),
       );
+    return d;
   }
   function simulate(kind) {
     const d = modal("Try a new example"),
@@ -552,7 +565,7 @@
     }
     return refresh;
   }
-  window.lessonChecks = { mount, advice, api, modal, button, el };
+  window.lessonChecks = { classCheck, mount, advice, api, modal, button, el };
 })();
 window.lessonChecks.history = async function ({
   focus,

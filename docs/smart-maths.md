@@ -75,3 +75,13 @@ Use **Teach live** on a generated lesson to present current slide edits, or sele
 Choose **Reveal** or the right arrow to advance. **Interact** opens a matching model and **Done** returns to the same step. For slides without a match, choose a model from **Interactive tools**. If the browser declines full screen, the player fills the tab. **Exit** returns to the launch point.
 
 Use `node scripts/build-teach-live.cjs /tmp/Teach-live.html` with a fresh file path for a portable demonstration. Run `node --test tests/teach-live.test.js` for the saved lesson access and portable example tests.
+
+### Practising and running a class
+
+Open **My lessons → Try Teach live with a sample** for a three-slide rehearsal. The sample uses no credits, opens no device room and leaves saved lessons alone. In a real lesson, use **Guide** for a reminder. After the first check, the guide lives inside **Review**.
+
+- Use **Draw** to mark a step with the pen or highlighter. **Done** restores normal slide taps. The most recent 60 marked steps keep up to 80 strokes each while presenting. Annotations are temporary. For text slides, resizing can move text relative to the ink.
+- Start **Timer** for 30 seconds or 1, 2 or 5 minutes. **Done** keeps the countdown running across slides. Open **Timer** again to pause, resume or reset.
+- **Ask class** uses a separate practice question where one is available. Otherwise it asks learners to rate their confidence. Enter hand counts or, in the authorised online pilot, open device voting. A check does not affect grades. Choose **Show next activity** for a suggested response.
+- **Review** shows anonymous rounds, including repeat counts for the same question. Return to a round's original reveal or choose **Save summary** for a text download. Exit warns about unsaved rounds. Reloading or closing the browser discards the session.
+- When text cannot fit at a readable size, **Read more** moves down the slide before revealing answers or moving on. This behaviour applies to Teach live only. It does not change exported files.

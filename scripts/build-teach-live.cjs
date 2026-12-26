@@ -13,13 +13,19 @@ function offline() {
     "Networks",
   ].map((title, index) => {
     const plan = starter(entries.find((e) => e.title === title).index);
-    return { ...plan, index };
+    return {
+      ...plan,
+      index,
+      coach: require("../teaching-coach").coach(plan, plan.level, "Grade 3"),
+    };
   });
   const data = { slides: options.map((p) => ({ title: p.task })), options };
   const js = [
     "teaching-lab",
     "teaching-preview",
     "teaching-board",
+    "teaching-checks",
+    "live-tools",
     "teach-live",
   ]
     .map((n) => read(n + ".js"))

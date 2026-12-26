@@ -120,3 +120,105 @@ test("Offline Teach live embeds the real presenter and all six demonstrations", 
   );
   assert.doesNotMatch(html, /<script[^>]*\ssrc=/);
 });
+
+test("Saved class slides include safe task metadata without private answers", () => {
+  const record = {
+    deckSnapshots: [
+      deck("Sequence", {
+        slides: [
+          {
+            title: "Find the mistake",
+            type: "content",
+            pictureMode: "hide",
+            modelStage: "teach",
+            learnerTask: {
+              required: true,
+              answer: "PRIVATE",
+              rubric: "PRIVATE",
+            },
+            speakerNotes: "PRIVATE",
+          },
+        ],
+      }),
+    ],
+  };
+  const [view] = presentation(record, (s) => s);
+  assert.deepEqual(view.slides[0].learnerTask, { required: true });
+  assert.equal(view.slides[0].pictureMode, "hide");
+  assert.doesNotMatch(JSON.stringify(view), /PRIVATE/);
+});
+
+test("Portable lessons offer valid three-choice checks, without network or pilot activation", () => {
+  const html = require("../scripts/build-teach-live.cjs").offline();
+  const data = JSON.parse(
+    html.match(/window\.launchTeachLive\(\(\)=>\[(.*)\]\);/)[1],
+  );
+  for (const p of data.options) {
+    const quiz = p.coach.quiz;
+    assert.equal(new Set(quiz.choices).size, 3);
+    assert.ok(quiz.choices[quiz.key]);
+    assert.ok(quiz.why);
+  }
+  assert.match(html, /window.lessonLiveTools/);
+  assert.doesNotMatch(html, /pilot:\s*true/);
+});
+
+test("A saved clock lesson pairs its demonstration with a separate practice question", () => {
+  const lesson = {
+    deckSnapshots: [
+      deck("Telling the time", {
+        presetId: "primary-ocean",
+        grade: "Grade 3",
+        subject: "Mathematics",
+        images: [null],
+        slides: [
+          {
+            type: "content",
+            modelStage: "teach",
+            title: "Telling the time",
+            example: "3:45",
+            bullets: [],
+            speakerNotes: "PRIVATE",
+          },
+        ],
+      }),
+    ],
+  };
+  const copy = structuredClone(lesson);
+  const [view] = presentation(lesson, (s) => s);
+  const [p] = view.options;
+  assert.equal(p.kind, "Clock");
+  assert.ok(p.frames.length > 1);
+  assert.equal(p.coach.quiz.choices[p.coach.quiz.key], "45 minutes");
+  assert.doesNotMatch(JSON.stringify(view), /PRIVATE/);
+  assert.deepEqual(lesson, copy);
+});
+
+test("A full set of classroom checks stays isolated by teacher at room and vote limits", () => {
+  const { polls } = require("../teaching-classroom");
+  let now = 1;
+  const rooms = polls(() => now);
+  const codes = Array.from(
+    { length: 100 },
+    (_, i) => rooms.start("teacher" + i).code,
+  );
+  assert.equal(new Set(codes).size, 100);
+  assert.equal(rooms.start("extra"), null);
+  for (const [i, code] of codes.entries()) {
+    for (let vote = 0; vote < 100; vote++) {
+      const key = String(vote).padStart(32, "0");
+      assert.equal(rooms.vote(code, key, i % 3), true);
+      assert.equal(rooms.vote(code, key, i % 3), true);
+      assert.equal(rooms.vote(code, key, (i + 1) % 3), false);
+    }
+    assert.equal(rooms.vote(code, "a".repeat(32), 0), false);
+    assert.equal(rooms.read("extra", code), null);
+    assert.deepEqual(
+      rooms.read("teacher" + i, code).counts,
+      [0, 1, 2].map((k) => (k === i % 3 ? 100 : 0)),
+    );
+  }
+  now += 300000;
+  assert.equal(rooms.read("teacher0", codes[0]), null);
+  assert.ok(rooms.start("extra"));
+});

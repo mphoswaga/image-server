@@ -2679,8 +2679,8 @@
 <script src="/paper.js?v=1"></script>
 <link rel="stylesheet" href="/educscope.css?v=1">
 <link rel="stylesheet" href="/teaching-board.css?v=2"/>
-  <link rel="stylesheet" href="/teach-live.css?v=1"/>
-  <script defer src="/teach-live.js?v=1"></script>
+  <link rel="stylesheet" href="/teach-live.css?v=2"/>
+  <script defer src="/teach-live.js?v=2"></script>
 </head>
 <body data-byte-ui="teacher">
   <!-- SPLASH (plays once per visit, then fades to reveal the app) -->
@@ -3655,7 +3655,7 @@
 
     <!-- MY LESSONS -->
     <section id="lessonsPanel" class="card wide" style="display:none">
-      <div class="library-heading"><div><p class="library-eyebrow">TEACHING WORKSPACE</p><h2>My lessons <span id="lessonsSavedCount">0 saved</span></h2><p>Your plans, slides and classroom activities, together.</p></div><button id="newLessonBtn" class="btn accent" type="button">New lesson</button></div>
+      <div class="library-heading"><div><p class="library-eyebrow">TEACHING WORKSPACE</p><h2>My lessons <span id="lessonsSavedCount">0 saved</span></h2><p>Your plans, slides and classroom activities, together. <button type="button" id="tryTeachLive">Try Teach live with a sample</button></p></div><button id="newLessonBtn" class="btn accent" type="button">New lesson</button></div>
       <div class="library-filters"><label class="library-search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="lessonsSearch" type="search" aria-label="Search lessons" placeholder="Search your lessons" autocomplete="off"></label><select id="lessonsGrade" aria-label="Filter lessons by grade"><option value="">All grades</option></select><select id="lessonsSubject" aria-label="Filter lessons by subject"><option value="">All subjects</option></select><select id="lessonsSort" aria-label="Sort lessons"><option value="recent">Recently edited</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></div>
       <div id="lessonsList" class="library-list lesson-workspace-list"></div>
       <footer id="lessonsPagination" class="library-footer" aria-label="Lesson pages"></footer>
@@ -6276,6 +6276,10 @@
       if(!window.launchTeachLive){toast('Refresh LessonScope to load Teach live.');return}
       window.launchTeachLive(source,{pilot:smartMathsPilot});
     }
+    $('tryTeachLive').onclick=()=>{
+      if(!window.launchTeachLiveSample){toast('Refresh LessonScope to load the sample.');return}
+      window.launchTeachLiveSample();
+    };
     $('teachGoals').onclick=()=>presentLive(()=>[{subject:ctx?.subject,plan:{...collectPlan(),topic:ctx?.topic||'Today’s lesson'}}]);
     $('teachLive').onclick=()=>presentLive(()=>{
       const edits=collectEdits(true);
@@ -6295,7 +6299,7 @@
     $('teachingHistory').onclick=async()=>{
       if(!smartMathsPilot)return;
       try{
-        await import('/teaching-checks.js?v=3');
+        await import('/teaching-checks.js?v=4');
         await window.lessonChecks.history({focus:$('focus'),subject:$('subject'),grade:$('grade'),notify:toast});
       }catch{toast('Could not open class evidence. Your lesson is unchanged.')}
     };
@@ -6303,7 +6307,7 @@
       if(!smartMathsPilot)return;
       const button=$('teachingExamples');button.disabled=true;
       try{
-        const [examples]=await Promise.all([import('/teaching-library.js?v=4'),import('/teaching-preview.js?v=7'),import('/teaching-checks.js?v=3'),loadTeachingTools().catch(()=>{})]);
+        const [examples]=await Promise.all([import('/teaching-library.js?v=4'),import('/teaching-preview.js?v=7'),import('/teaching-checks.js?v=4'),loadTeachingTools().catch(()=>{})]);
         await examples.browseExamples({grade:$('grade'),subject:$('subject'),topic:$('topic'),focus:$('focus'),notify:toast});
       }catch{toast('Could not open teaching examples. Please try again.')}
       finally{button.disabled=false}
@@ -6313,7 +6317,7 @@
       const active=lessonSteps;
       if(!active)return;
       try{
-        await Promise.all([import('/teaching-preview.js?v=7'),import('/teaching-checks.js?v=3'),loadTeachingTools().catch(()=>{})]);
+        await Promise.all([import('/teaching-preview.js?v=7'),import('/teaching-checks.js?v=4'),loadTeachingTools().catch(()=>{})]);
         if(active!==lessonSteps)return;
         window.rehearseTeaching({...active,startIndex,connected:true},(chosen,reducedMotion,designs)=>{
           if(active!==lessonSteps)return;
@@ -12077,6 +12081,7 @@ This removes the task and closes its link.`)) return;
         subtitle:'LessonScope saves the lesson as you work so its plan, slides, resources, assignments, and games stay connected.',
         steps:[
           {label:'Save automatically',text:'Edits to lesson-plan sections, slide text, and generated resources are saved to your account.'},
+          {label:'Practise presenting',text:'Choose Try Teach live with a sample. Use Reveal, Interact and Ask class without creating a lesson or using credits.'},
           {label:'Resume later',text:'Open My lessons, search by subject, topic, or grade, then choose Resume lesson.'},
           {label:'Continue without regenerating',text:'The editable plan and slide workspace reopen from the saved version, so existing AI work is not charged again.'},
         ],

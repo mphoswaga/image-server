@@ -34,6 +34,8 @@ function presentation(record, preview) {
       const {
         title,
         type,
+        pictureMode,
+        modelStage,
         subtitle,
         bullets,
         reveal,
@@ -48,6 +50,8 @@ function presentation(record, preview) {
       return {
         title,
         type,
+        pictureMode,
+        modelStage,
         subtitle,
         bullets,
         reveal,
@@ -58,6 +62,7 @@ function presentation(record, preview) {
         shortcuts,
         visual,
         classroomVisual,
+        learnerTask: s.learnerTask?.required ? { required: true } : null,
         youtube: p.youtube?.url ? { url: p.youtube.url } : null,
       };
     });
@@ -65,16 +70,29 @@ function presentation(record, preview) {
     try {
       options = require("./teaching-layout")
         .automaticPlans(structuredClone(deck))
-        .map(({ index, kind, task, frames, steps, a, b, op }) => ({
-          index,
-          kind,
-          task,
-          frames,
-          steps,
-          a,
-          b,
-          op,
-        }));
+        .map((plan) => {
+          const { index, kind, task, frames, steps, a, b, op } = plan;
+          const option = {
+            index,
+            kind,
+            task,
+            frames,
+            steps,
+            a,
+            b,
+            op,
+          };
+          try {
+            option.coach = require("./teaching-coach").coach(
+              plan,
+              deck.subject,
+              deck.grade,
+            );
+          } catch {
+            // Keep the animated slide available if a question cannot be prepared.
+          }
+          return option;
+        });
     } catch {
       /* Ordinary slides remain teachable. */
     }

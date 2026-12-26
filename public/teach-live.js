@@ -34,7 +34,7 @@
   }
   function matchFor(s, p, subject) {
     const lab = window.teachingLab;
-    if (!lab) return null;
+    if (!lab || !window.openTeachingBoard) return null;
     const value = lab.modelFor({ ...p, subject, task: p?.task || s.title });
     if (value?.exact) return value;
     const time = [s.title, s.example, ...textList(s.bullets)]
@@ -64,7 +64,8 @@
     count.setAttribute("aria-live", "polite");
     progress.setAttribute("aria-label", "Lesson progress");
     const abort = new AbortController();
-    let list = [],
+    let tools,
+      list = [],
       deck,
       i = 0,
       step = 0,
@@ -75,7 +76,14 @@
       model,
       board,
       owned = false;
-    const exit = btn("Exit", () => d.close());
+    const close = () => {
+      if (!tools?.confirmExit(() => d.close())) d.close();
+    };
+    const exit = btn("Exit", close);
+    d.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      if (!tools?.escape()) close();
+    });
     const full = btn("Full screen", toggle);
     const interact = btn("Interact", () => openModel(model));
     const picker = el("select");
@@ -154,7 +162,54 @@
       sync();
     });
     d.showModal();
+    // Keep long slides readable without silently skipping content below the fold.
+    const moreBelow = () => {
+      const remaining =
+        screen.scrollHeight - screen.clientHeight - screen.scrollTop;
+      if (remaining <= 3) return false;
+      const content = screen.firstElementChild;
+      return (
+        remaining > parseFloat(getComputedStyle(content).paddingBottom) + 3
+      );
+    };
+    function navigation() {
+      if (!deck || !screen.firstElementChild) return;
+      const more = moreBelow();
+      reset.disabled = step === 0 && screen.scrollTop <= 3;
+      back.disabled = i === 0 && step === 0 && screen.scrollTop <= 3;
+      next.disabled =
+        !more && i === deck.slides.length - 1 && step === parts.length;
+      const label = more
+        ? "Read more ↓"
+        : step < parts.length
+          ? "Reveal →"
+          : next.disabled
+            ? "End of lesson"
+            : "Next →";
+      if (next.textContent !== label) next.textContent = label;
+    }
+    function fit() {
+      const content = screen.firstElementChild;
+      if (!content || !deck || diagram || !screen.clientHeight) return;
+      content.classList.remove("tl-compact");
+      if (content.offsetHeight > screen.clientHeight + 3)
+        content.classList.add("tl-compact");
+    }
+    const resize = new ResizeObserver(() => {
+      fit();
+      navigation();
+    });
+    resize.observe(screen);
+    abort.signal.addEventListener("abort", () => resize.disconnect(), {
+      once: true,
+    });
+    screen.addEventListener("scroll", navigation, { passive: true });
     function move(n) {
+      if ((n > 0 && moreBelow()) || (n < 0 && screen.scrollTop > 3)) {
+        screen.scrollTop += n * Math.max(40, screen.clientHeight * 0.8);
+        navigation();
+        return;
+      }
       if (n > 0 && step < parts.length) {
         step++;
         paint();
@@ -172,6 +227,10 @@
       }
     }
     d.onkeydown = (e) => {
+      if (e.key === "Escape" && tools?.escape()) {
+        e.preventDefault();
+        return;
+      }
       if (
         !deck ||
         e.target.matches("select,input") ||
@@ -188,7 +247,7 @@
     screen.onclick = (e) => {
       if (
         !deck ||
-        e.target.closest("button,a,select") ||
+        e.target.closest("button,a,select,.tl-ink") ||
         window.getSelection()?.toString()
       )
         return;
@@ -205,18 +264,20 @@
           !matchMedia("(prefers-reduced-motion: reduce)").matches,
         );
       else parts.forEach((n, j) => (n.hidden = j >= step));
-      if (!diagram && step)
-        parts[step - 1]?.scrollIntoView({ block: "nearest" });
+      fit();
+      tools?.place();
+      if (!diagram && step) {
+        const target = parts[step - 1];
+        if (target)
+          target.scrollIntoView({
+            block:
+              target.offsetHeight > screen.clientHeight ? "start" : "nearest",
+          });
+      }
       if (!step) screen.scrollTop = 0;
-      back.disabled = i === 0 && step === 0;
-      reset.disabled = step === 0;
-      next.disabled = i === deck.slides.length - 1 && step === parts.length;
-      next.textContent =
-        step < parts.length
-          ? "Reveal →"
-          : next.disabled
-            ? "End of lesson"
-            : "Next →";
+      else if (!moreBelow() && screen.scrollTop > 0)
+        screen.scrollTop = screen.scrollHeight;
+      navigation();
       count.textContent =
         i +
         1 +
@@ -236,7 +297,8 @@
       plan = deck.options?.find((p) => p.index === i);
       model = matchFor(selected, plan, deck.subject || deck.context?.subject);
       interact.hidden = !model;
-      picker.hidden = !!model || !window.teachingLab;
+      picker.hidden =
+        !!model || !window.teachingLab || !window.openTeachingBoard;
       if (model)
         interact.textContent =
           "Interact · " + window.teachingLab.models.get(model.id).name;
@@ -253,6 +315,7 @@
         content.append(diagram);
         parts = plan.frames.slice(1);
       } else {
+        content.classList.toggle("tl-cover", s.type === "title");
         content.append(
           el(
             "small",
@@ -275,7 +338,17 @@
           const picture = el("img", null, "tl-picture");
           picture.alt = s.title || "";
           picture.src = s.image;
-          picture.onerror = () => picture.remove();
+          picture.onload = () => {
+            if (picture.isConnected) {
+              fit();
+              navigation();
+            }
+          };
+          picture.onerror = () => {
+            picture.remove();
+            fit();
+            navigation();
+          };
           if (model) picture.style.cursor = "pointer";
           grid.append(picture);
         }
@@ -286,7 +359,42 @@
             if (hidden) parts.push(n);
           }
         };
-        add(s.bullets);
+        const visual = s.classroomVisual || s.visual;
+        const items = textList(visual?.items);
+        const showVisual =
+          ["steps", "cycle", "compare", "concept"].includes(visual?.type) &&
+          items.length >= 2;
+        const task = showVisual && visual.task && visual.prompt;
+        const bullets = textList(s.bullets);
+        if (task) add(visual.prompt, false, "tl-example");
+        else
+          add(showVisual ? bullets.filter((b) => !items.includes(b)) : bullets);
+        if (showVisual) {
+          const group = el("div", null, "tl-flow tl-" + visual.type);
+          items.forEach((text, j) => {
+            const item = el("div", null, "tl-item");
+            const badge =
+              visual.type === "compare"
+                ? String.fromCharCode(65 + j)
+                : String(j + 1);
+            item.append(el("b", badge), el("span", text));
+            group.append(item);
+            // Keep a problem and all its given data visible from the outset.
+            if (
+              j &&
+              !visual.task &&
+              !s.learnerTask?.required &&
+              !s.reveal?.length &&
+              ["steps", "cycle"].includes(visual.type) &&
+              s.modelStage &&
+              ["teach", "model", "i_do", "mini_lesson", "explain"].includes(
+                s.modelStage,
+              )
+            )
+              parts.push(item);
+          });
+          copy.append(group);
+        }
         if (s.table?.rows?.length) {
           const wrap = el("div", null, "tl-table"),
             table = el("table");
@@ -321,10 +429,14 @@
             .draw(model.v, false);
           grid.append(inline);
         }
-        const visual = s.classroomVisual || s.visual;
-        if (visual?.items?.length && !s.bullets?.length) {
+        if (
+          !showVisual &&
+          items.length &&
+          !bullets.length &&
+          visual.type !== "illustration"
+        ) {
           add(visual.prompt);
-          add(visual.items);
+          add(items);
         }
         add(s.example, false, "tl-example");
         add(s.worked?.task, false, "tl-example");
@@ -368,10 +480,18 @@
       Promise.resolve().then(() => load(abort.signal)),
       window.openTeachingBoard && window.teachingLab
         ? null
-        : import("/teaching-lab.js?v=1").then(
-            () => import("/teaching-board.js?v=2"),
-          ),
-      window.drawTeachingFrame ? null : import("/teaching-preview.js?v=7"),
+        : import("/teaching-lab.js?v=1")
+            .then(() => import("/teaching-board.js?v=2"))
+            .catch(() => null),
+      window.drawTeachingFrame
+        ? null
+        : import("/teaching-preview.js?v=7").catch(() => null),
+      Promise.all([
+        window.lessonChecks?.classCheck
+          ? null
+          : import("/teaching-checks.js?v=4"),
+        window.lessonLiveTools ? null : import("/live-tools.js?v=1"),
+      ]).catch(() => null),
     ])
       .then(([data]) => {
         if (!d.open) return;
@@ -392,7 +512,7 @@
             "Open a teaching lesson with slides or learning goals. Protected assessments stay in the editor.",
           );
         picker.add(new Option("Interactive tools…", ""));
-        for (const m of window.teachingLab.models.values())
+        for (const m of window.teachingLab?.models?.values() || [])
           picker.add(new Option(m.topic + " · " + m.name, m.id));
         list.forEach((v, j) =>
           decks.add(
@@ -404,8 +524,37 @@
         );
         footer.hidden = slides.hidden = progress.hidden = false;
         decks.hidden = list.length === 1;
+        if (window.lessonChecks?.classCheck && window.lessonLiveTools) {
+          tools = window.lessonLiveTools.mount({
+            bar,
+            screen,
+            pilot,
+            signal: abort.signal,
+            current: () => ({
+              deck: decks.selectedIndex,
+              index: i,
+              step,
+              plan,
+            }),
+            restart: () => {
+              step = 0;
+              paint();
+            },
+            jump(round) {
+              if (decks.selectedIndex !== round.deck) {
+                decks.selectedIndex = round.deck;
+                choose();
+              }
+              i = round.index;
+              render();
+              step = round.reveal;
+              paint();
+            },
+          });
+        }
         choose();
-        next.focus();
+        if (!next.disabled) next.focus();
+        else slides.focus();
       })
       .catch((err) => {
         if (!d.open) return;
@@ -416,4 +565,62 @@
       });
   }
   window.launchTeachLive = launch;
+  // A local rehearsal, deliberately separate from teacher records and live polls.
+  window.launchTeachLiveSample = () =>
+    launch(() => [
+      {
+        subject: "Practice lesson",
+        slides: [
+          {
+            type: "title",
+            title: "Try teaching in three steps",
+            subtitle:
+              "Choose Reveal to practise. This sample uses no credits and saves no changes.",
+            reveal: [
+              "1. Reveal a clue.   2. Move the clock hands.   3. Ask the class a question.",
+            ],
+          },
+          {
+            title: "Reading the clock",
+            example: "It’s 3:45. What time will it be in 15 minutes?",
+            bullets: ["Make a prediction, then choose Reveal."],
+            worked: {
+              steps: [
+                "The minute hand moves three numbers clockwise.",
+                "Choose Interact and add 15 minutes. Choose Done to come back.",
+              ],
+            },
+            reveal: [
+              "It’s 4 o’clock. Now choose Ask class for a new question.",
+            ],
+          },
+          {
+            title: "Review the lesson",
+            bullets: [
+              "Choose Review to revisit a class check after counting hands.",
+              "Use Draw to mark a step or Timer to give partners time to think.",
+              "Choose Exit to return to My lessons.",
+            ],
+          },
+        ],
+        options: [
+          {
+            index: 1,
+            kind: "Clock",
+            steps: ["3:45"],
+            coach: {
+              support: "Count in fives from 12 to the 6 on the clock.",
+              core: "Ask partners to show the position of the minute hand after half an hour.",
+              extend: "What changes if we add another 15 minutes?",
+              quiz: {
+                question: "Where does the minute hand point at half past four?",
+                choices: ["At 4", "At 6", "At 12"],
+                key: 1,
+                why: "Six groups of five minutes make 30 minutes, or half an hour.",
+              },
+            },
+          },
+        ],
+      },
+    ]);
 })();
