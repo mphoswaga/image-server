@@ -769,3 +769,13 @@ body.focus {
     font-size: 12px;
   }
 }
+#watch {
+  align-self: center;
+  margin-top: 10px;
+  background: #ffdc88;
+  border-color: #f3c367;
+  color: #40230e;
+}
+.focus #watch {
+  display: none;
+}

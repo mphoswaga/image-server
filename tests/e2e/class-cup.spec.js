@@ -387,3 +387,26 @@ test('an egg opens, a helper joins the dig and paused practice cannot hatch more
   await page.click('#void');
   await expect(page.locator('#map')).toContainText('0 helpers');
 });
+
+test('large hatch preview works without a class or mic and replays with reduced motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.addInitScript(mockDevice);
+  await page.goto('/class-cup.html');
+  const demo = page.locator('#garden .helper').last();
+  await expect(demo).toBeHidden();
+  await page.click('#watch');
+  await page.clock.runFor(500);
+  const egg = await demo.locator('.egg').boundingBox();
+  expect(egg.width).toBeGreaterThan(85);
+  await page.clock.runFor(2200);
+  await expect(demo.locator('.egg')).toHaveCSS('opacity', '0');
+  await expect(demo.locator('.newAnt')).toBeVisible();
+  await page.clock.runFor(3500);
+  await expect(demo).toBeHidden();
+  await page.click('#watch');
+  await expect(demo).toBeVisible();
+  expect(await page.evaluate(() => window.calls)).toBe(0);
+});
