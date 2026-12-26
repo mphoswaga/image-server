@@ -2,6 +2,11 @@
 <html data-scope="student" lang="en">
 <head>
   <meta charset="utf-8" />
+  <link rel="manifest" href="/app.webmanifest" />
+  <link rel="apple-touch-icon" href="/ls-app/apple-touch-icon.png" />
+  <script defer src="/ls-app/install.js"></script>
+  <link rel="stylesheet" href="/ls-app/entry.css" />
+  <meta name="theme-color" content="#124c40" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>LessonScope</title>
   <style>
@@ -133,6 +138,10 @@
       <div id="workList"></div>
 
       <a href="#" class="logout-link" id="logoutLink" data-ui-i18n>Not you? Sign out</a>
+    </div>
+    <div class="ls-app-links">
+      <a href="/" data-ui-i18n>Teacher sign-in</a>
+      <a href="/install" target="_blank" rel="noopener" data-ls-install data-ui-i18n>Install LessonScope</a>
     </div>
   </div>
 

@@ -2,12 +2,15 @@
 <html data-scope="workspace" lang="en">
 <head>
   <meta charset="utf-8" />
+  <link rel="manifest" href="/app.webmanifest" />
+  <link rel="apple-touch-icon" href="/ls-app/apple-touch-icon.png" />
+  <script defer src="/ls-app/install.js"></script>
+  <link rel="stylesheet" href="/ls-app/entry.css" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LessonScope — lesson plans & decks in one place</title>
   <meta name="description" content="LessonScope turns your lesson objectives into a plan that matches your school's template, then an illustrated, ready-to-teach slide deck." />
-  <meta name="theme-color" content="#1a3a6b" />
+  <meta name="theme-color" content="#124c40" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/favicon.svg" />
   <!-- Social / link previews -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="LessonScope — lesson plans & decks in one place" />
@@ -2674,7 +2677,7 @@
 <link rel="stylesheet" href="/learning-report.css?v=1"><script src="/learning-report.js?v=2"></script><script src="/data-station-topic.js"></script><script src="/marked-exam-print.js?v=10"></script><link rel="stylesheet" href="/ui-language.css?v=1"><script src="/locales/vi.js?v=5"></script><script defer src="/ui-language.js?v=1"></script><style>html:not([data-payment-plans="visible"]) [data-payment-plans]{display:none!important}</style><script defer src="/suite-plans.js?v=1"></script>
   <link rel="stylesheet" href="/teacher-workspace.css?v=7">
   <link rel="stylesheet" href="/lesson-desk.css?v=2">
-  <script defer src="/lesson-desk.js?v=2"></script>
+  <script defer src="/lesson-desk.js?v=3"></script>
 <link rel="stylesheet" href="/paper.css?v=1">
 <script src="/paper.js?v=1"></script>
 <link rel="stylesheet" href="/educscope.css?v=1">
@@ -2837,6 +2840,10 @@
         <button id="resetConfirmBtn" class="btn primary full" type="submit">Set new password</button>
         <div id="resetConfirmErr" class="err"></div>
       </form>
+      <div class="ls-app-links">
+        <a href="/start" data-ui-i18n>Student sign-in</a>
+        <a href="/install" target="_blank" rel="noopener" data-ls-install data-ui-i18n>Install LessonScope</a>
+      </div>
     </div>
   </div>
 
@@ -2906,6 +2913,7 @@
     <button id="creditsBtn" class="nav-link" type="button" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-meter"/></svg><span id="creditsNavLabel" class="app-menu-label">Usage</span><span id="creditsNavBadge" class="credits-badge" style="display:none"></span></button>
     <button id="adminBtn" class="nav-link" type="button" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span class="app-menu-label">Admin</span></button>
     <button id="assistantBtn" class="nav-link" type="button" title="LessonScope Assistant" aria-controls="assistantPanel" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="app-menu-label" data-ui-i18n>Assistant</span></button>
+    <a class="nav-link" id="installLessonScope" href="/install" target="_blank" rel="noopener" data-ls-install><svg class="ic" aria-hidden="true" viewBox="0 0 32 32"><use href="#i-download"/></svg><span class="app-menu-label" data-ui-i18n>Install LessonScope</span></a>
     <button id="guideBtnNav" class="nav-link" type="button" style="color:var(--accent);font-weight:800" title="Complete LessonScope guide"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg><span class="app-menu-label" data-ui-i18n>Guide</span></button>
       <div id="appVersion" class="app-version" title="The LessonScope code version currently serving this page">Version <code>checking...</code></div>
   </nav>
@@ -8306,6 +8314,19 @@
       // The tour is available on demand, without interrupting a teacher's first action.
       loadVisibleAppVersion();
       loadLibrary(); loadTemplates(); loadWeekPlanner(); loadFrameworks(); loadRosters(true); loadPlanningSources(); loadAppConfig(); loadPracticeStatus(); loadPresets(); loadTeachingModels(); refreshCredits();
+      // Launch through the existing controls only after the role-specific
+      // student, newsletter and games-only routes have taken precedence.
+      const shortcut = location.search === '?launch=lessons' ? $('lessonsBtn')
+        : location.search === '?launch=games' ? $('gamesBtn') : null;
+      if (shortcut || location.search === '?launch=app') {
+        history.replaceState(history.state, '', location.pathname + location.hash);
+        if (shortcut && !shortcut.hidden && !shortcut.disabled) {
+          // The responsive layout collapses inactive links into Find a task.
+          mainNavMenu.classList.add('reading-menu');
+          try { if (getComputedStyle(shortcut).display !== 'none') shortcut.click(); }
+          finally { mainNavMenu.classList.remove('reading-menu'); }
+        }
+      }
     }
     function showAuth(){
       smartMathsPilot=false;$('teachingExamplesWrap').hidden=true;refreshTeaching();
@@ -12327,6 +12348,14 @@ This removes the task and closes its link.`)) return;
       const bridgedUser=await syncEducScopeSession();
       if(bridgedUser){ enterApp(bridgedUser); window._splashAuthReady?.(); return; }
       try{ const r=await fetch('/api/me'); if(r.status===403){ const d=await r.json(); if(d.studentOnly){ location.replace('/start'); return; } } if(r.ok){ const {user}=await r.json(); enterApp(user); window._splashAuthReady?.(); return; } }catch{}
+      // Student PIN sessions are separate from EducScope accounts. Only
+      // check on a launcher visit, never on ordinary logins or callbacks.
+      if (location.search === '?launch=app') {
+        try {
+          const student = await fetch('/api/student/me', {cache:'no-store'});
+          if (student.ok && (await student.json()).studentId) { location.replace('/start'); return; }
+        } catch {}
+      }
       showAuth(); window._splashAuthReady?.();
     })();
   </script>

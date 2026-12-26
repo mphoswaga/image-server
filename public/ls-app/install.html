@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#124c40">
+  <title>Install LessonScope</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="apple-touch-icon" href="/ls-app/apple-touch-icon.png">
+  <link rel="stylesheet" href="/ls-app/install.css">
+  <script defer src="/ls-app/install.js"></script>
+</head>
+<body>
+  <main>
+    <div class="mast">
+      <svg class="rings" viewBox="0 0 420 136" fill="none" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.4">
+          <ellipse cx="210" cy="68" rx="148" ry="31" transform="rotate(-12 210 68)"/>
+          <ellipse cx="210" cy="68" rx="182" ry="44" transform="rotate(-12 210 68)" stroke-dasharray="2 5"/>
+        </g>
+        <circle cx="70" cy="90" r="5" fill="#198461"/>
+        <circle cx="327" cy="24" r="4" fill="#255ba0"/>
+        <path fill="#c58332" d="M350 61q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10Z"/>
+      </svg>
+      <img src="/ls-app/icon-192.png" width="102" height="102" alt="">
+    </div>
+    <h1 id="installTitle">Install LessonScope</h1>
+    <h1 id="installedTitle" hidden>LessonScope is installed</h1>
+    <p class="intro">Open your lessons, games and classwork in their own window. Use the same account you use in Chrome.</p>
+    <button id="installAction" data-ls-install type="button">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>
+      Install LessonScope
+    </button>
+    <p id="installStatus" role="status">Your browser will ask you to confirm the installation.</p>
+    <details id="installGuide">
+      <summary>Other ways to install</summary>
+      <dl>
+        <dt>Chrome on a computer or Chromebook</dt>
+        <dd>Use the install icon in the address bar. You can also open the three-dot menu, choose <b>Cast, save and share</b>, then <b>Install page as app</b>.</dd>
+        <dt>Chrome on Android</dt>
+        <dd>Open the three-dot menu and choose <b>Install and create shortcut</b> or <b>Add to Home screen</b>, then <b>Install</b>.</dd>
+        <dt>iPhone or iPad</dt>
+        <dd>Open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.</dd>
+        <dt>School devices</dt>
+        <dd>If installation is unavailable, use a regular browser window or ask your school administrator. You can keep using LessonScope in the browser.</dd>
+      </dl>
+    </details>
+    <nav aria-label="Continue in this browser">
+      <a href="/">Teacher workspace <span aria-hidden="true">→</span></a>
+      <a href="/start">Student home <span aria-hidden="true">→</span></a>
+    </nav>
+    <p class="note"><span id="modelStatus">Open <a href="/interactive.html">classroom models</a> online once to prepare them for offline use.</span> Lessons, student work and live games need an internet connection.</p>
+  </main>
+  <noscript>Enable JavaScript to use LessonScope.</noscript>
+</body>
+</html>

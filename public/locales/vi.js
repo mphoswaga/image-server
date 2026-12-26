@@ -1,5 +1,9 @@
 /* UI strings only; lesson content is never translated here. */
 window.LessonScopeVietnamese = {
+  "Install LessonScope": "Cài đặt LessonScope",
+  "Student sign-in": "Đăng nhập cho học sinh",
+  "Teacher sign-in": "Đăng nhập cho giáo viên",
+  "Open LessonScope in its own window.": "Mở LessonScope trong cửa sổ riêng.",
   "Appearance": "Giao diện",
   "Warm Paper": "Giấy ấm",
   "Smooth Ivory": "Trắng ngà mịn",

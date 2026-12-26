@@ -1,0 +1,18 @@
+.ls-app-links {
+  display:flex; flex-wrap:wrap; gap:4px 22px; align-items:center; justify-content:center;
+  margin:16px auto 0; padding-top:10px; border-top:1px solid #204b391f;
+}
+.ls-app-links a, #authScreen .ls-app-links a {
+  display:inline-flex; align-items:center; min-height:42px;
+  font-size:13px; line-height:1.4; font-weight:700; color:#175c4c; text-decoration:none;
+}
+.ls-app-links a:hover, #authScreen .ls-app-links a:hover {text-decoration:underline;text-underline-offset:3px}
+.ls-app-links a:focus-visible {outline:3px solid #af661f;outline-offset:3px}
+.ls-app-links [data-ls-install]::before {
+  content:"";width:17px;height:17px;margin-right:6px;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23175c4c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4'/%3E%3C/svg%3E")
+}
+.ls-app-links:has(>[hidden]:only-child){display:none}
+@media(display-mode:standalone), print {
+  [data-ls-install], #mainNavMenu #installLessonScope, .ls-app-links:has(>[data-ls-install]:only-child){display:none!important}
+}

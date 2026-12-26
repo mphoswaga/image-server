@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "LessonScope",
+  "short_name": "LessonScope",
+  "description": "Plan and teach lessons, run classroom games, join activities and review learning in LessonScope.",
+  "lang": "en",
+  "start_url": "/?launch=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf8f2",
+  "theme_color": "#124c40",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {"src": "/ls-app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/ls-app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/ls-app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "My lessons", "url": "/?launch=lessons"},
+    {"name": "My games", "url": "/?launch=games"},
+    {"name": "Student home", "url": "/start"},
+    {"name": "Interactive classroom", "short_name": "Models", "url": "/interactive.html"}
+  ]
+}

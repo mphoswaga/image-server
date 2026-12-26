@@ -28,7 +28,7 @@ jobs:
         run: npm test
 
   classroom-browser:
-    name: Teach live and practice handoff (Chromium)
+    name: Teach live, practice and app installation (Chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -40,4 +40,4 @@ jobs:
           node-version: '20'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test teach-live.spec.js practice-bridge.spec.js --project=windows-100
+      - run: npx playwright test teach-live.spec.js practice-bridge.spec.js install-app.spec.js --project=windows-100

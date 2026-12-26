@@ -1,0 +1,39 @@
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {
+  margin:0; padding:clamp(18px,5vw,60px) 16px; min-height:100vh; min-height:100svh;
+  display:grid; grid-template-columns:minmax(0,1fr); place-items:center; color:#183c34;
+  background-color:#f8f6ed;
+  background-image:radial-gradient(#786c5021 .7px,transparent .9px);
+  background-size:13px 13px;
+  font:16px/1.5 system-ui,-apple-system,sans-serif;
+}
+main {
+  width:min(100%,510px); background:#fffefa; border-radius:22px; text-align:center;
+  padding:22px clamp(20px,5vw,43px) 30px; border:1px solid #dbded1;
+  box-shadow:0 2px 3px #243b3008,0 16px 48px #263c3210;
+}
+.mast {display:grid;place-items:center;position:relative;isolation:isolate;min-height:144px}
+.rings {position:absolute;width:100%;color:#b7d3c5;z-index:-1}
+img {filter:drop-shadow(0 5px 8px #173a351d)}
+h1 {font:700 clamp(28px,6vw,38px)/1.12 Georgia,serif;letter-spacing:-.033em;margin:7px 0 14px}
+p {margin:0;color:#445e56;text-wrap:pretty}
+.intro {max-width:37ch;margin:auto}
+button {
+  border:none; width:100%; border-radius:12px; padding:14px; margin-top:24px; cursor:pointer;
+  background:#12664f; color:white; font:inherit; font-weight:700;
+  display:flex; align-items:center; justify-content:center; gap:9px;
+}
+button:hover {background:#0a503e}
+button:disabled {opacity:.7;cursor:progress}
+#installStatus,.note {font-size:13px;margin-top:12px}
+details {text-align:left; margin-top:20px;border-block:1px solid #e3e4d8}
+summary {font-size:15px;font-weight:650;cursor:pointer;padding:14px 0}
+dl {margin:0 0 22px;font-size:14px}
+dt {margin-top:12px;font-weight:700} dd {margin:3px 0;color:#415c55}
+nav {display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:center;margin-top:18px}
+a {color:#11604c;text-underline-offset:3px}
+nav a {padding:8px 0;font-size:15px;font-weight:700;text-decoration:none}
+nav a:hover {text-decoration:underline}
+:focus-visible {outline:3px solid #b26722;outline-offset:3px}
+@media(max-height:680px){.mast{min-height:92px}.mast img{width:76px;height:76px}.rings{height:100%}body{padding-block:14px}main{padding-block:12px 18px}}

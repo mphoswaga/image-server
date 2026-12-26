@@ -50,6 +50,10 @@
       "Prepare updates for families.",
       "newsletter parent family ban tin",
     ],
+    installLessonScope: [
+      "Open LessonScope in its own window.",
+      "chrome install desktop app shortcut offline download cai dat ung dung",
+    ],
     guideBtnNav: [
       "Take the guided tour of LessonScope.",
       "guide help tutorial huong dan",
