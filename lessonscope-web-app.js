@@ -12,7 +12,7 @@ const offlineFiles = [
   "/ls-app/offline-lessons-page.js",
   "/ls-app/offline-lessons.css",
   "/teach-live.css?v=2",
-  "/teach-live.js?v=2",
+  "/teach-live.js?v=3",
   "/teaching-board.css?v=2",
   "/teaching-board.js?v=2",
   "/teaching-preview.js?v=7",
@@ -22,7 +22,7 @@ const offlineFiles = [
   "/ls-app/icon-192.png",
   "/interactive.html",
   "/teaching-board.css?v=1",
-  "/teaching-lab.js?v=1",
+  "/teaching-lab.js?v=2",
   "/teaching-board.js?v=1",
 ];
 // These are anonymous, packaged teaching resources. CodeQuest Academy

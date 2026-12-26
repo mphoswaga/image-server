@@ -306,3 +306,9 @@ test("missing closed-task answers are prepared separately while original creatio
     /wrong slides/,
   );
 });
+
+test("a sequence in the middle of a question is not stripped from the sentence", () => {
+  const sequence = "Grass → Grasshopper → Frog → Snake";
+  const s = { ...task, bullets: ["In " + sequence + ", circle the producer.", sequence] };
+  assert.equal(classroom.displayVisual(s).prompt, s.bullets[0]);
+});

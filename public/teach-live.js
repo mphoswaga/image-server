@@ -369,7 +369,8 @@
           ["steps", "cycle", "compare", "concept"].includes(visual?.type) &&
           items.length >= 2;
         const task = showVisual && visual.task && visual.prompt;
-        const bullets = textList(s.bullets);
+        const legacyCheck = s.type === "check" && !s.learnerTask?.required;
+        const bullets = legacyCheck ? [] : textList(s.bullets);
         if (task) add(visual.prompt, false, "tl-example");
         else
           add(showVisual ? bullets.filter((b) => !items.includes(b)) : bullets);
@@ -447,7 +448,10 @@
         for (const sc of s.shortcuts || [])
           add([sc.action, sc.keys].filter(Boolean).join("  ·  "));
         add(s.worked?.steps, true, "tl-answer");
-        add(s.reveal, true, "tl-answer");
+        if (!s.assessmentProtected && !s.assessmentPhaseType) {
+          const answers = textList(s.reveal);
+          add(answers.length || !legacyCheck ? answers : s.bullets, true, "tl-answer");
+        }
         if (
           /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(s.youtube?.url)
         ) {
@@ -487,7 +491,7 @@
       Promise.resolve().then(() => load(abort.signal)),
       window.openTeachingBoard && window.teachingLab
         ? null
-        : import("/teaching-lab.js?v=1")
+        : import("/teaching-lab.js?v=2")
             .then(() => import("/teaching-board.js?v=2"))
             .catch(() => null),
       window.drawTeachingFrame

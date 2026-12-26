@@ -20,7 +20,8 @@ For a question with a definite answer, put that short answer and explanation in 
 For explanatory slides, put each teaching point in its own short bullet; the presentation reveals them separately. Keep all supplied objectives and success criteria. Keep curriculum wording in these required slides, and use concrete pupil-friendly wording elsewhere.
 Use specific observations and challenges: 'Which action repeats?' with a real faulty sequence, not 'Think about learning'. Include what pupils need to solve it. Use safe, plausible actions for the age group; never ask young children to lift heavy furniture or handle dangerous equipment.
 Do not repeat closure: practice happens before the final check, reflection and next-lesson preview. Do not put a new activity after an exit task.
-Choose worked.steps for modelling, not for pupil answers. Avoid repeating identical text in bullets, examples and diagrams. The learnerTask.question asks what to do; the full sequence belongs only in stimulus, not repeated in the question. Keep diagram introductions under 180 characters, step labels under 80 characters and concept labels under 55 characters. For tables with later answer reveals, use at most four rows; preserve larger required tables and keep their answers in teacher notes instead.`;
+Use editable visual models for teacher demonstrations, never for unanswered learner tasks. For plotting one point on a first-quadrant grid, use a short Coordinates title, visual.type=none, visual.items=[], and put only the exact approved ordered pair in a single bullet, e.g. "(4, 2)". For equal jumps across a number line, visual.type=numberline and visual.items contains exactly three strings for start, end and step, e.g. ["0","20","5"], not a list of ticks. For a dedicated water-cycle demonstration, use title "The water cycle", visual.type=diagram and visual.items=["Evaporation","Condensation","Precipitation","Collection"]. For a food-chain demonstration, use title "Food chain" and visual.type=steps with the actual ordered organisms, not instructions for drawing. On these diagram slides use picturePurpose=none, no extra pupil text or worked steps duplicating the diagram, and keep teacher explanation in speakerNotes. Keep practice and its answer reveal on separate slides. Only use a model when it preserves the approved example and method.
+Choose worked.steps for other modelling, not for pupil answers. Avoid repeating identical text in bullets, examples and diagrams. The learnerTask.question asks what to do; the full sequence belongs only in stimulus, not repeated in the question. Keep diagram introductions under 180 characters, step labels under 80 characters and concept labels under 55 characters. For tables with later answer reveals, use at most four rows; preserve larger required tables and keep their answers in teacher notes instead.`;
 
 function withPicturePurpose(base) {
   return {
@@ -73,11 +74,11 @@ function questionWithoutRepeatedSequence(question, stimuli) {
   for (const stimulus of stimuli) {
     if (!sequence(stimulus)) continue;
     const exact = stimulus.replace(/[.!?]+$/, "").trim();
-    if (!result.includes(exact)) continue;
-    const shorter = result
-      .replace(exact, "")
-      .replace(/[:\s.!?]+$/, "")
-      .trim();
+    const text = result.trim().replace(/[.!?]+$/, "").trimEnd();
+    const lead = text.endsWith(exact) ? text.slice(0, -exact.length).trimEnd() : "";
+    // A sequence embedded in the grammar of a question is not redundant.
+    if (!lead.endsWith(":")) continue;
+    const shorter = lead.slice(0, -1).trimEnd();
     if (shorter.length >= 12 && shorter.length < result.length)
       result = shorter + ".";
   }

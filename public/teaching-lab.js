@@ -2883,6 +2883,7 @@
       {
         Clock: "clock",
         Coordinates: "coordinates",
+        "Water cycle": "water",
         "Fraction bars": "fractions",
         "Place value": "place",
         "Equal groups": "arrays",

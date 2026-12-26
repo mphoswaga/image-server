@@ -69,7 +69,7 @@ function presentation(record, preview) {
     let options = [];
     try {
       options = require("./teaching-layout")
-        .automaticPlans(structuredClone(deck))
+        .automaticPlans(structuredClone(deck), { live: true })
         .map((plan) => {
           const { index, kind, task, frames, steps, a, b, op } = plan;
           const option = {
@@ -77,6 +77,7 @@ function presentation(record, preview) {
             kind,
             task,
             frames,
+            liveNative: plan.liveNative || undefined,
             steps,
             a,
             b,

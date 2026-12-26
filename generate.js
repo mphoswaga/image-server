@@ -211,9 +211,14 @@ function persistNewImage(entry) {
 
 // Pick one image per slide. Uses a content match when strong enough; otherwise
 // fetches a fresh Unsplash photo, caches it into the library, and uses that.
-async function selectImages(slides, subject, topic, sourceImages = [], preset = null, {grade='primary school'} = {}) {
-  const primary = primaryDesign.isPrimary(preset);
-  const needsPictures = slides.some(s => primaryDesign.wantsPicture(s, preset));
+async function selectImages(slides, subject, topic, sourceImages = [], preset = null, {grade='primary school', lessonPurpose='lesson'} = {}) {
+  const primary = primaryDesign.lessonPresentationStyle(preset, grade, lessonPurpose) === 'primary';
+  // Use the strict picture policy, but keep the actual theme id for custom
+  // art style and keep the original preset for slide layout and export.
+  const picturePreset = primary && !primaryDesign.isPrimary(preset)
+    ? { ...getPreset(preset?.id), design: 'primary' }
+    : preset;
+  const needsPictures = slides.some(s => primaryDesign.wantsPicture(s, picturePreset));
   let pool = LIBRARY.images.filter(img => img.subject === subject && img.topic === topic);
   const uploadedImages = (Array.isArray(sourceImages) ? sourceImages : [])
     .filter(img => img && img.relpath)
@@ -262,7 +267,7 @@ async function selectImages(slides, subject, topic, sourceImages = [], preset = 
   const { artworkForDeck, photoMatch, choosePhoto, usableStockPhoto } = require('./lesson-artwork');
   const usedPhotos = new Set();
   const artwork = primary
-    ? await artworkForDeck({ slides, subject, topic, preset, grade, uploads: uploadedImages, library: LIBRARY.images, save: addLibraryImages })
+    ? await artworkForDeck({ slides, subject, topic, preset: picturePreset, grade, uploads: uploadedImages, library: LIBRARY.images, save: addLibraryImages })
     : new Map();
   for (const image of artwork.values()) used.add(image.relpath);
 
@@ -289,7 +294,7 @@ async function selectImages(slides, subject, topic, sourceImages = [], preset = 
       }
     }
 
-    if (!primaryDesign.wantsPicture(slide, preset)) { chosen.push({relpath:'',source:'text-only'}); continue; }
+    if (!primaryDesign.wantsPicture(slide, picturePreset)) { chosen.push({relpath:'',source:'text-only'}); continue; }
     if (primary && slide.picturePurpose === 'scene') {
       // A generic photograph could change the facts of a prediction task.
       if (slide.learnerTask?.required) throw new Error('This task needs a specific illustration. Review the task or retry the deck.');
@@ -1226,17 +1231,18 @@ async function buildDeck({ subject, topic, slideCount = 4, grade = 'middle schoo
 
   const preset = getPreset(presetId);
   const profile = gradeProfile(grade);
-  const slides = await generateContent(subject, topic, slideCount, grade, tone, focus, { objectives, lessonPlanText, sourceMaterialText, teachingModelId, ...extras, presentationStyle:primaryDesign.isPrimary(preset)?'primary':undefined });
+  const presentationStyle = primaryDesign.lessonPresentationStyle(preset, grade, extras.lessonPurpose);
+  const slides = await generateContent(subject, topic, slideCount, grade, tone, focus, { objectives, lessonPlanText, sourceMaterialText, teachingModelId, ...extras, presentationStyle });
   const safeSlides = paginateSlides(slides, profile.theme, preset).map(({ _sourceIndex, ...slide }) => slide);
   // For an opted-in text demonstration avoid a redundant stock-photo lookup.
   // Keep uploads, explicit picture choices and lessons outside the pilot untouched.
   let imageSlides = safeSlides;
-  if (extras.teachingAnimations && !sourceImages?.length && !primaryDesign.isPrimary(preset) && (!extras.lessonPurpose || extras.lessonPurpose === 'lesson')) {
+  if (extras.teachingAnimations && !sourceImages?.length && !presentationStyle && (!extras.lessonPurpose || extras.lessonPurpose === 'lesson')) {
     const plans = require('./teaching-layout').automaticPlans({slides:safeSlides,subject,grade,presetId,teachingModelId,lessonPurpose:extras.lessonPurpose,assessmentDraft:extras.assessmentDraft});
     const native = new Set(plans.map(p=>p.index));
     imageSlides = safeSlides.map((s,i)=>native.has(i) && !s.pictureMode && s.layoutHint==='TEXT_HEAVY' ? {...s,pictureMode:'hide'} : s);
   }
-  const images = await selectImages(imageSlides, subject, topic, sourceImages, preset, {grade});
+  const images = await selectImages(imageSlides, subject, topic, sourceImages, preset, {grade,lessonPurpose:extras.lessonPurpose});
   const aligned = safeSlides.some(s => s.alignment || s.learnerTask?.required);
   if (skipAssemble && !aligned) return { slides: safeSlides, images, band: profile.band, preset };
   if (aligned) {

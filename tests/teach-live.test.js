@@ -288,3 +288,35 @@ test("Offline snapshot is scoped to the owner and excludes protected or linked r
   record.context.lessonPurpose = "assessment";
   assert.equal(call("owner", "teacher").status, 403);
 });
+
+test("normal generated modelling data selects exact Live diagrams without changing exports", () => {
+  const { automaticPlans } = require("../teaching-layout");
+  const coordinate = (pair) => ({
+    type: "content", modelStage: "i_do", title: "Plot a point on a grid",
+    alignment: {kind:"model"}, visual:{type:"diagram",items:[pair]},
+    bullets:[], worked:{task:"",steps:[]}, reveal:[]
+  });
+  const line = { ...coordinate("(4, 2)"), title:"Equal jumps on a number line",
+    visual:{type:"numberline",items:["0","20","5"]} };
+  const water = { ...coordinate("(4, 2)"), title:"The water cycle", visual:{type:"diagram",
+    items:["Evaporation","Condensation","Precipitation","Collection"]} };
+  const values = p => p.frames.slice(1).map(f=>f.objects.map(o=>o.text).filter(Boolean));
+  const args = {subject:"Maths",grade:"Grade 3",presetId:"primary-discovery",
+    slides:[coordinate("(4, 2)"),coordinate("(2, 4)"),line],images:[]};
+  const live = automaticPlans(args,{live:true});
+  assert.deepEqual(live.map(p=>p.kind),["Coordinates","Coordinates","Number line jumps"]);
+  assert.deepEqual(values(live[0]),[["x = 4"],["y = 2"]]);
+  assert.deepEqual(values(live[1]),[["x = 2"],["y = 4"]]);
+  assert.deepEqual(values(live[2]).map(f=>f.at(-1)),["5","10","15","20"]);
+  assert.deepEqual(automaticPlans(args),[]);
+  const science = automaticPlans({...args,subject:"Science",slides:[water]},{live:true});
+  assert.deepEqual(values(science[0]).flat(),water.visual.items);
+  for (const unsafe of [
+    {...coordinate("(4, 2)"), learnerTask:{required:true}},
+    {...coordinate("(4, 2)"), modelStage:"we_do"},
+    {...coordinate("(4, 2)"), assessmentProtected:true},
+    {...coordinate("(4, 2)"), reveal:["Do not replace this answer"]},
+    {...coordinate("(4, 2)"), visual:{type:"diagram",items:["(4, 2)","(2, 4)"]}},
+    {...line,visual:{type:"numberline",items:["0","20","3"]}},
+  ]) assert.equal(automaticPlans({...args,slides:[unsafe]},{live:true}).length,0);
+});

@@ -2683,7 +2683,7 @@
 <link rel="stylesheet" href="/educscope.css?v=1">
 <link rel="stylesheet" href="/teaching-board.css?v=2"/>
   <link rel="stylesheet" href="/teach-live.css?v=2"/>
-  <script defer src="/teach-live.js?v=2"></script>
+  <script defer src="/teach-live.js?v=3"></script>
   <link rel="stylesheet" href="/ls-app/offline-lessons.css">
   <script defer src="/ls-app/offline-library.js"></script>
 </head>
@@ -6316,22 +6316,27 @@
     $('teachLive').onclick=()=>presentLive(async signal=>{
       const edits=collectEdits(true);
       const deck=applyEditsToDeck(lastDeckPreview,edits);
-      if (!smartMathsPilot && currentDeckId && (deck.lessonPurpose || 'lesson') === 'lesson') {
+      const options=lessonSteps?.id===currentDeckId&&lessonSteps.key===JSON.stringify(edits)&&$('teachingOn').checked
+        ?lessonSteps.options.filter(p=>lessonSteps.chosen.has(p.index)).map(p=>({...p,frames:p.alternatives?.[lessonSteps.designs?.[p.index]]||p.frames})):[];
+      if (currentDeckId && (deck.lessonPurpose || 'lesson') === 'lesson') {
         try {
           const response=await fetch('/api/decks/'+encodeURIComponent(currentDeckId)+'/live-steps',{
             method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits}),
             signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])
           });
-          if(response.ok) return [{...deck,options:(await response.json()).options || []}];
+          if(response.ok) {
+            const live=(await response.json()).options||[];
+            const chosen=new Map(live.filter(p=>!options.length||p.liveNative).map(p=>[p.index,p]));
+            for(const p of options) if(!chosen.get(p.index)?.liveNative) chosen.set(p.index,p);
+            return [{...deck,options:[...chosen.values()]}];
+          }
         } catch { /* Keep ordinary slides available during connection issues. */ }
         if(!signal.aborted)toast('Teaching steps unavailable. Showing the slides without extra animations.');
       }
-      const options=lessonSteps?.id===currentDeckId&&lessonSteps.key===JSON.stringify(edits)&&$('teachingOn').checked
-        ?lessonSteps.options.filter(p=>lessonSteps.chosen.has(p.index)).map(p=>({...p,frames:p.alternatives?.[lessonSteps.designs?.[p.index]]||p.frames})):[];
       return [{...deck,options}];
     });
     async function loadTeachingTools(){
-      await import('/teaching-lab.js?v=1');
+      await import('/teaching-lab.js?v=2');
       await import('/teaching-board.js?v=2');
     }
     $('interactiveTools').onclick=async()=>{
@@ -6480,7 +6485,9 @@
       const su=card.querySelector('[data-field=subtitle]'); if(su)e.subtitle=su.innerText.trim();
       const ex=card.querySelector('[data-field=example]'); if(ex)e.example=ex.innerText.trim();
       const bl=[...card.querySelectorAll('[data-field=bullet]')].map(x=>x.innerText.trim()).filter(Boolean); if(bl.length||(includeClearedBullets&&card.querySelector('[data-field=bullet]')))e.bullets=bl;
-      if(card.querySelector('.slide-reveals'))e.reveal=[...card.querySelectorAll('[data-field=reveal]')].map(x=>x.innerText.trim()).filter(Boolean);
+      const reveal=card.querySelector('.slide-reveals');
+      if(reveal)e.reveal=[...reveal.querySelectorAll('[data-field=reveal]')].map(x=>(reveal.open?x.innerText:x.textContent).trim()).filter(Boolean);
+      if(card.dataset.slideType==='check')e.bullets=[...card.querySelectorAll('[data-field=bullet]')].map(x=>(x.closest('details:not([open])')?x.textContent:x.innerText).trim()).filter(Boolean);
       return e; }); }
     $('downloadBtn').addEventListener('click', async ()=>{
       if(!currentDeckId) return; const dl=$('downloadBtn'); dl.disabled=true; const orig=dl.innerHTML; dl.innerHTML='<span class="spinner"></span>Preparing…';
