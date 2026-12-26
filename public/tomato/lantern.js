@@ -115,6 +115,17 @@ const LanternArt = (() => {
   function oval(c,x,y,r,color,h=r) {
     c.fillStyle=color;c.beginPath();c.ellipse(x,y,r,h,0,0,tau);c.fill();
   }
+  // Keep one low-resolution colour wash behind the moving stars.
+  let nebula, flagship;
+  function tile(w,h,paint) {
+    if(typeof document==='undefined'||!document.createElement)return null;
+    const canvas=document.createElement('canvas');
+    canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext?.('2d');
+    if(!ctx)return null;
+    paint(ctx);
+    return canvas;
+  }
   function glow(c,x,y,r,color) {
     const g=c.createRadialGradient(x,y,0,x,y,r);
     g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');
@@ -124,11 +135,18 @@ const LanternArt = (() => {
     const g=c.createLinearGradient(0,y,0,y+h);
     stops.forEach((s,i)=>g.addColorStop(i/(stops.length-1),s));return g;
   }
-  function sky(c,t,warp=0) {
+  function backdrop(c) {
     c.fillStyle=shade(c,0,675,'#030a24','#172559','#431f62','#070f29');
     c.fillRect(0,-550,1200,1800);
     glow(c,328,192,445,'#1e93d350');
     glow(c,990,414,500,'#f940a238');
+  }
+  function sky(c,t,warp=0) {
+    if(nebula===undefined)nebula=tile(480,720,ctx=>{
+      ctx.scale(.4,.4);ctx.translate(0,550);backdrop(ctx);
+    });
+    if(nebula)c.drawImage(nebula,0,-550,1200,1800);
+    else backdrop(c);
     for(let i=0;i<158;i++){
       const x=((i*743+t*(2+i%7))%1260)-30,y=(i*187.67)%675;
       const r=.55+(i%5)*.23;
@@ -278,8 +296,13 @@ const LanternArt = (() => {
     sparks(c,t,Math.sin(PI*lights));
   }
   function ship(c,t,x,y,w,angle) {
-    const image=document.querySelector('#briefing .flagship');
-    if(!image?.naturalWidth)return;
+    if(!flagship){
+      const source=document.querySelector('#briefing .flagship');
+      if(!source?.naturalWidth)return;
+      // A changing bank angle and width otherwise trigger SVG rasterisation.
+      flagship=tile(640,301,ctx=>ctx.drawImage(source,0,0,640,301)) || source;
+    }
+    const image=flagship;
     c.save();c.translate(x,y);c.rotate(angle+.05*sin(t*2.7));
     const bank=.38*sin(t*2.1);
     c.scale(1,cos(bank));

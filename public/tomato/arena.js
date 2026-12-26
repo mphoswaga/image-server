@@ -123,6 +123,8 @@ class Arena {
     this.lookX = this.lookY = this.dx = this.dy = 0;
     this.cost = 16;
     this.ghosts = [];
+    this.ownedShots = new Map();
+    this.pendingThrows = new Set();
     this.inputs = [];
     this.seq = 0;
     this.correctX = this.correctY = 0;
@@ -570,6 +572,32 @@ class Arena {
     e.drawX=e.x0+(e.x-e.x0)*u+e.vx*extra;
     e.drawY=e.y0+(e.y-e.y0)*u+e.vy*extra;
   }
+  // Reconcile a whole volley in one pass. Reuse the indexes and keep
+  // surviving predictions in throw order, even when packets are delayed.
+  matchShots(shots, pilot) {
+    const owned = this.ownedShots, pending = this.pendingThrows;
+    for (const shot of shots)
+      if (shot.owner === pilot) owned.set(shot.id, shot);
+    for (const input of this.inputs)
+      if (!input.confirmed) pending.add(input.seq);
+    const acknowledgedLimit = Math.max(700, this.delay + 200);
+    let kept = 0;
+    for (const b of this.ghosts) {
+      const seen = owned.get(b.id);
+      if (seen) {
+        seen.local = true;
+        b.seen = true;
+      } else {
+        // Keep unacknowledged IDs beyond visual expiry to avoid duplicates.
+        const limit = pending.has(b.id >> 2) ? 2000 : acknowledgedLimit;
+        if (b.seen || this.received - b.at >= limit) continue;
+      }
+      this.ghosts[kept++] = b;
+    }
+    this.ghosts.length = kept;
+    owned.clear();
+    pending.clear();
+  }
   update(buffer) {
     const f = TagWire.unpack(buffer),
       old = this.frame,
@@ -602,7 +630,8 @@ class Arena {
     }
     f.players.forEach((p, j) => {
       const last = old?.players[j];
-      p.from = last ? { x: last.drawX ?? last.x, y: last.drawY ?? last.y } : p;
+      p.fromX = last?.drawX ?? last?.x ?? p.x;
+      p.fromY = last?.drawY ?? last?.y ?? p.y;
       // A little velocity prediction smooths motion between sparse snapshots.
       const gap = last ? f.time - old.time : 0;
       if (gap > 0 && gap <= 250 && last.online && p.online && !p.quiz) {
@@ -634,26 +663,7 @@ class Arena {
       } else this.reconcile(me, f);
       // Match each predicted tomato to its server ID. Do not draw a second
       // tomato or rewind the first one when a delayed confirmation arrives.
-      if (this.ghosts.length) {
-        const owned = new Map();
-        for (const shot of f.shots)
-          if (shot.owner === me.id) owned.set(shot.id, shot);
-        this.ghosts = this.ghosts.filter((b) => {
-          const seen = owned.get(b.id);
-          if (seen) {
-            seen.local = true;
-            b.seen = true;
-            return true;
-          }
-          // An unacknowledged throw can still be in flight to the server.
-          // Hold its ID past visual expiry to suppress a delayed duplicate.
-          const pending = this.inputs.some(
-            (input) => input.seq === b.id >> 2 && !input.confirmed,
-          );
-          const limit = pending ? 2000 : Math.max(700, this.delay + 200);
-          return !b.seen && this.received - b.at < limit;
-        });
-      }
+      if (this.ghosts.length) this.matchShots(f.shots, me.id);
       const watch = !me.lives;
       if (!old || !!old.players[me.id]?.lives !== !!me.lives) {
         document.querySelector("#touch").hidden = watch;
@@ -841,14 +851,13 @@ class Arena {
         this.tap = this.autoTap = false;
         this.pop(p.boost);
         this.fireAt = t + Tomato.cooldown(p.fireSpeed);
-        this.ghosts.push(
-          ...Tomato.volley(this.predicted, angle, p.firePower).map((b, i) => ({
-            ...b,
-            id: seq * 4 + i,
-            angle: Math.atan2(b.vy, b.vx),
-            at: t,
-          })),
-        );
+        let id = seq * 4;
+        for (const shot of Tomato.volley(this.predicted, angle, p.firePower)) {
+          shot.id = id++;
+          shot.angle = Math.atan2(shot.vy, shot.vx);
+          shot.at = t;
+          this.ghosts.push(shot);
+        }
       }
     }
     const me = this.predicted;
@@ -1151,10 +1160,10 @@ class Arena {
       const mine = p.id === you;
       const x = (p.drawX = mine
         ? focus.x
-        : p.from.x + (p.x - p.from.x) * fraction + (p.vx || 0) * lead);
+        : p.fromX + (p.x - p.fromX) * fraction + (p.vx || 0) * lead);
       const y = (p.drawY = mine
         ? focus.y
-        : p.from.y + (p.y - p.from.y) * fraction + (p.vy || 0) * lead);
+        : p.fromY + (p.y - p.fromY) * fraction + (p.vy || 0) * lead);
       if (
         Math.abs(x - cx) > halfW + 160 ||
         Math.abs(y - cy) > halfH + 100
@@ -1312,10 +1321,16 @@ class Arena {
       } else img(b.super && this.assets.gold ? "gold" : "tomato",x,y,size);
     }
     this.fx.paint(c, f, t, this);
-    if (this.bursts.length)
-      this.bursts = this.bursts.filter((b) => t - b.at < 700);
-    for (const b of this.bursts)
-      text(b.text, b.x, b.y - 85 - (t - b.at) / 14, "#ffee75", 30);
+    // Bursts are appended chronologically. Don't rebuild an array or
+    // rasterise scores for distant players on every frame.
+    let first = 0;
+    while (first < this.bursts.length && t - this.bursts[first].at >= 700) first++;
+    if (first) this.bursts.splice(0, first);
+    for (const b of this.bursts) {
+      const y = b.y - 85 - (t - b.at) / 14;
+      if (Math.abs(b.x - cx) <= halfW + 140 && Math.abs(y - cy) <= halfH + 60)
+        text(b.text, b.x, y, "#ffee75", 30);
+    }
     c.restore();
     if (focus) {
       // Single edge marker for the closest offscreen pilot within throwing range.

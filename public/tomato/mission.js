@@ -256,6 +256,12 @@ const Mission = (() => {
     playing = running;
     clearInterval(timer);
     voice?.pause();
+    if(running && !arena.muted){
+      // Joining late should not start fetching a scene that already finished.
+      if(d.remaining>10000)StoryAudio.warm("memory"+i);
+      StoryAudio.warm("ready");
+    }
+    const memory=StoryScript["memory"+i].cues;
     let part = -1;
     const elapsed = (FleetRules.duration - d.remaining) / 1000;
     deadline = performance.now() + d.remaining;
@@ -271,34 +277,43 @@ const Mission = (() => {
     $("skipOrigin").textContent = sheet.open ? "Close preview" : "Skip film";
     $("skipOrigin").onclick = () => sheet.open ? closeFilm() :
       send({type:"skipOrigin", stage:d.stage});
-    $("hear").onclick = () => speak(position());
+    $("hear").onclick = () => {
+      $("hear").hidden=true;
+      if(!StoryAudio.retry())speak(position());
+    };
     function advance() {
       const t = position();
       if (t >= FleetRules.duration / 1000 && sheet.open) return closeFilm();
-      const next = t < lines[1][0] ? 0 : t < lines[2][0] ? 1 : t < 15 ? 2 : t < 20 ? 3 :
-        t < 24.5 ? 4 : t < 30 ? 5 : t < 31.5 ? 6 : t < 38.4 ? 7 : 8;
+      const next = t < lines[1][0] ? 0 : t < lines[2][0] ? 1 : t < 15 ? 2 :
+        t < 15+memory[1][0] ? 3 : t < 15+memory[2][0] ? 4 : t < 30 ? 5 :
+        t < 31.5 ? 6 : t < 38.4 ? 7 : 8;
       if (part !== next) {
-        const clip = next < 3 ? origins[i] : next < 6 ? null : entrances[i];
+        const clip = next < 3 ? origins[i] : next < 6 || next===8 ? null : entrances[i];
         if (voice !== clip || part < 0) {
+          StoryAudio.stop();
           voice?.pause();
           voice = clip;
           speak(t);
         }
         part = next;
-        $("bossStory").textContent = next < 3 ? "Captain Sol" : next === 8 ? "Aurora Fleet" : name;
+        $("bossStory").textContent = next < 6 ? "Captain Sol" : next === 8 ? "Aurora Fleet" : name;
         $("bossLine").textContent = next < 3 ? lines[next][1] :
-          next < 6 ? Adventure.memories[i][next-3] :
-          next === 6 ? script.title : next === 7 ? "“" + line + "”" : "Get ready, pilots!";
+          next < 6 ? memory[next-3][1] :
+          next === 6 ? script.title : next === 7 ? "“" + line + "”" : StoryScript.ready.cues[0][1];
       }
+      // Switch sound and captions on the same tick, even on slow displays.
+      if(running && next>=3 && next<6)StoryAudio.sync("memory"+i,t-15,arena.muted,blocked);
+      if(running && next===8)StoryAudio.sync("ready",t-38.4,arena.muted,blocked);
       const remaining = Math.max(0, Math.ceil(FleetRules.duration / 1000 - t)) + "s";
       if ($("returnTime").textContent !== remaining) $("returnTime").textContent = remaining;
     }
-    advance();
-    if (running) timer = setInterval(advance, 100);
-    Lantern.film("lanternGate", elapsed, (c, t, quiet) => {
-      Adventure.origin(c, i, t, arena.assets, quiet ? null : voice, quiet);
+    const blocked=()=>{$("hear").hidden=false};
+    Lantern.film("lanternGate", elapsed, (c, t, quiet, redraw) => {
+      if(redraw)Adventure.origin(c, i, t, arena.assets, quiet ? null : voice, quiet);
       if (running && t < 30 && (t >= 15 || !origins[i])) Lantern.accompany(t<15?t:t-15, i);
-    }, !running);
+    }, !running,t=>Adventure.pose("origin",t));
+    advance();
+    if (running && playing) timer = setInterval(advance, 100);
   }
   document.getElementById("previewOrigin").onclick = () => {
     stopPreview();
@@ -373,6 +388,6 @@ const Mission = (() => {
     briefing,
     chapters,
     stopPreview,
-    mute: () => voice?.pause(),
+    mute: () => { voice?.pause(); StoryAudio.stop(); },
   };
 })();

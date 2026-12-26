@@ -1078,3 +1078,24 @@ test("defence briefing does not launch at the old audio boundary", t => {
   assert.equal(host.last("room").phase,"play");
   assert.equal(host.last("room").teacherEnded,false);
 });
+
+test("rapid fire retains only active local predictions and ignores another pilot's identical shot ID", () => {
+  const Arena = browserClass("arena", "Arena", {});
+  const arena = Object.assign(Object.create(Arena.prototype), { fx:{reset(){}}, labels:new Map() });
+  arena.reset();
+  arena.received = 1500;
+  arena.inputs.push({seq: 4, confirmed: true}, {seq: 5, confirmed: false});
+  const ghosts = arena.ghosts;
+  for (let id=16; id<24; id++) ghosts.push({ id, at: 500 });
+  const other = {owner: 1, id: 16}, own = {owner: 0, id: 17};
+  arena.matchShots([other, own], 0);
+  assert.equal(arena.ghosts, ghosts);
+  assert.deepEqual(Array.from(ghosts, b=>b.id), [17,20,21,22,23]);
+  assert.equal(own.local, true);
+  assert.equal(other.local, undefined);
+  arena.matchShots([], 0);
+  assert.deepEqual(Array.from(ghosts, b=>b.id), [20,21,22,23]);
+  arena.received = 2500;
+  arena.matchShots([], 0);
+  assert.equal(ghosts.length, 0);
+});

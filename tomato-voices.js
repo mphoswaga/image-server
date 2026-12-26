@@ -119,6 +119,29 @@ for (const [id, line] of Object.entries({
     lines: [[0.04, line]],
   };
 }
+// Shared scenes are prepared once per release, never when a pupil joins.
+// Keep the original cast hashes intact so the existing 21 recordings stay cached.
+const storyVoices = {
+  keeper: {
+    voice: "shimmer",
+    character: "The school lantern keeper in an animated film. A clear, youthful, warm voice, soft with wonder and braver as the adventure unfolds. Tell it as a memory to a friend.",
+  },
+  sol: { voice: tracks.captain.voice, character: tracks.captain.character },
+};
+for (const [id, scene] of Object.entries(require("./public/tomato/story-script"))) {
+  const lines = scene.cues.map(([at,text])=>[at,text]);
+  tracks[id] = {
+    ...storyVoices[scene.speaker],
+    seconds: scene.seconds,
+    lines,
+    performers: scene.cues.map(([at, , , role], i) => {
+      const slot = (lines[i+1]?.[0] ?? scene.seconds) - at;
+      const actor = storyVoices[role || scene.speaker];
+      return {voice: actor.voice, character: actor.character +
+        " Finish this line naturally within " + Math.max(1,Math.floor(slot-.25)) + " seconds."};
+    }),
+  };
+}
 const words = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 async function record(text, track) {
   const options = {
@@ -276,13 +299,25 @@ function createCast(
       if (ready[id]) continue;
       try {
         const takes = [];
-        for (const [, line] of track.lines) {
+        for (const [i, [at, line]] of track.lines.entries()) {
+          const part = track.performers?.[i] || track;
+          // Retry this one cue once. A connection drop on line eleven
+          // should not cost ten good performances or shift the next cut.
+          const available = Math.round(((track.lines[i + 1]?.[0] ?? track.seconds) - at) * rate);
           let take;
           try {
-            take = await speak(line, track);
+            take = await speak(line, part);
           } catch (e) {
-            if (e.code !== "ASSESSMENT_NARRATION_TEXT_MISMATCH") throw e;
-            take = await speak(line, track);
+            if (e.code !== "ASSESSMENT_NARRATION_TEXT_MISMATCH" &&
+                !(track.performers && /connect|timed out|incomplete|complete audio/i.test(e.message))) throw e;
+            takes.push(await speak(line, part));
+            continue;
+          }
+          if (track.performers && take.length > available) {
+            take = await speak(line, {
+              ...part,
+              character: part.character + " Deliver this cue briskly, without pauses.",
+            });
           }
           takes.push(take);
         }

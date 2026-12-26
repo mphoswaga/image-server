@@ -148,3 +148,21 @@ test("reduced motion can be switched to animated scenes without restarting the f
   assert.deepEqual(seen,[[0,true],[.5,false]]);
   assert.equal(arena.quiet,true);
 });
+
+test("holding a reduced-motion shot avoids clearing or redrawing it while captions and sound continue",()=>{
+  let tick, clears=0, paints=0, updates=0;
+  const arena={quiet:true};
+  const canvas={getContext:()=>({setTransform(){},fillRect(){clears++},save(){},restore(){}})};
+  const art=vm.runInNewContext(fs.readFileSync(require.resolve('../public/tomato/cinema'),'utf8')+'\nLantern',{
+    arena,innerWidth:1280,innerHeight:720,document:{getElementById:()=>canvas},
+    performance:{now:()=>0},cancelAnimationFrame(){},requestAnimationFrame(fn){tick=fn;}
+  });
+  art.film("test",0,(_,time,quiet,redraw)=>{updates++;if(redraw)paints++},false,time=>Math.floor(time/5));
+  for(let i=1;i<=40;i++)tick(i*250);
+  assert.equal(updates,41);
+  assert.equal(clears,3);
+  assert.equal(paints,3);
+  arena.storyQuiet=false;
+  tick(10250);
+  assert.equal(paints,4);
+});

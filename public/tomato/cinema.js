@@ -23,6 +23,7 @@ const Lantern = (() => {
     cancelAnimationFrame(handle);
     if(reel){
       reel.canvas.hidden=true;
+      if(typeof StoryAudio!=="undefined")StoryAudio.stop();
       reel.voice?.pause();
       reel.bus?.disconnect();
     }
@@ -30,7 +31,7 @@ const Lantern = (() => {
     const motion=get("enableStory");
     if(motion)motion.hidden=true;
   }
-  function film(id,start,paint,still=false) {
+  function film(id,start,paint,still=false,pose) {
     stopFilm();
     const canvas=get(id),c=canvas.getContext('2d');
     if(!c)return;
@@ -50,7 +51,7 @@ const Lantern = (() => {
     const quiet=()=>arena.storyQuiet ?? arena.quiet;
     if(motion)motion.hidden=still || !quiet();
     let period=arena.reduced || arena.preflight?.slow ? 50 : 1000/30;
-    let next=now,slow=0;
+    let next=now,slow=0,lastPose;
     const job=reel={canvas,start:now-start*1000};
     canvas.hidden=false;
     function draw(at) {
@@ -65,14 +66,19 @@ const Lantern = (() => {
         }
         const step=quiet()?250:period;
         next+=step*(1+Math.floor((at+1-next)/step));
-        c.setTransform(scale,0,0,scale,0,0);
-        c.fillStyle='#060d28';c.fillRect(0,0,1200,height);
-        c.save();
-        if(height>675){
-          c.translate(0,(height-675)*.35);
+        // Reduced motion holds the painted frame. Audio and captions still
+        // follow the live clock, including while the illustration is held.
+        const key=quiet() && pose ? pose(time) : undefined;
+        const redraw=key===undefined || key!==lastPose;
+        lastPose=key;
+        if(redraw){
+          c.setTransform(scale,0,0,scale,0,0);
+          c.fillStyle='#060d28';c.fillRect(0,0,1200,height);
+          c.save();
+          if(height>675)c.translate(0,(height-675)*.35);
         }
-        paint(c,time,quiet());
-        c.restore();
+        paint(c,time,quiet(),redraw);
+        if(redraw)c.restore();
       }
       if(!still)handle=requestAnimationFrame(draw);
     }
@@ -93,6 +99,7 @@ const Lantern = (() => {
     const minor=key<5||key===7||key===5&&t>=10&&t<26;
     if(!reel.bus){
       reel.bus=ctx.createGain();
+      reel.bus.gain.value=.48;
       reel.bus.connect(ctx.destination);
     }
     function note(frequency,volume,hold,type){
@@ -118,10 +125,12 @@ const Lantern = (() => {
       reel.start=performance.now()-elapsed;
       return;
     }
-    film('lanternOpen',elapsed/1000,(c,t,quiet)=>{
-      Adventure.opening(c,t,arena.assets,voice,quiet,!defense);
+    const blocked=()=>{get("sound").textContent="Play audio"};
+    film('lanternOpen',elapsed/1000,(c,t,quiet,redraw)=>{
+      if(defense&&t<32&&sound) StoryAudio.sync("prologue",t,voice.muted,blocked);
+      if(redraw)Adventure.opening(c,t,arena.assets,voice,quiet,!defense);
       if(defense&&t<32&&sound&&!voice.muted)accompany(t);
-    });
+    },false,t=>Adventure.pose(defense?"open":"tag",t));
   }
   function stopVoice(){
     if(radio)radio.pause();
@@ -229,30 +238,21 @@ const Lantern = (() => {
     const sheet=get('homecoming'), title=get('homeTitle'),copy=get('homeText');
     const name=m.sectionCode||'Aurora Fleet';
     const victory=mode==="end",intro=mode==="open"||mode==="tag";
-    const seconds=intro?FleetRules.briefingDuration(mode==="open")/1000:
-      victory?52:mode==="loss"?23:13;
+    const id=intro?"prologue":victory?"ending":mode==="loss"?"regroup":"homeward";
+    const seconds=intro?FleetRules.briefingDuration(mode==="open")/1000:StoryScript[id].seconds;
     const delay=victory&&!preview?1.65:0;
     let beat=-1,spoken=false,voice,started=false;
-    const scenes=mode==="loss"?[
-      [0,"A quiet Earth","The fleet pulled back. The sky went dark."],
-      [6,"Captain Sol","Pilots, do you see it? There, on the roof!"],
-      [13,"One more chance","The spark is safe. We can try again, together."]
-    ]:mode==="race"?[
-      [0,"Homeward bound","The glowing tomatoes show the way back."],
-      [6,"Welcome home, "+name+"!","All pilots back aboard the Aurora."]
-    ]:[
-      [0,"The last lantern","I held it up. This time, the stars answered."],
-      [5,"One window at a time","From our school to the end of the street…"],
-      [10,"City by city","…and all the way around the world."],
-      [15.5,"The lights came on in the hive.","Even the littlest wings began to beat."],
-      [19.5,"On Mars","Titan could finally reach his friends."],
-      [23.5,"In the rings","Twelve voices became one."],
-      [27.5,"Above Jupiter","The storm broke. The garden bloomed."],
-      [31.5,"One spark was enough.","For the first time, the Devourer felt full."],
-      [35.5,"Captain Sol","Look out of your windows, pilots. We’re home."],
-      [41.5,"Someone had seen my light.","And now I could see theirs."],
-      [46,name+" saved Earth!","HEROES OF EARTH   ✦   AURORA FLEET"]
-    ];
+    const scenes=StoryScript[id].cues;
+    const audioButton=get("filmSound");
+    const blocked=()=>{if(audioButton && sheet.open)audioButton.hidden=false};
+    let personal=false;
+    if(audioButton){
+      audioButton.hidden=true;
+      audioButton.onclick=()=>{
+        audioButton.hidden=true;
+        if(!StoryAudio.retry()&&voice)voice.play().catch(blocked);
+      };
+    }
     if(victory&&!preview){
       get('heroes').textContent='Heroes of Earth · '+name;get('heroes').hidden=false;
     }
@@ -274,37 +274,57 @@ const Lantern = (() => {
       voice.preload="auto";
       if(offset){voice.play().catch(()=>{});voice.pause()}
     }
-    film('lanternEnd',0,(c,time,quiet)=>{
-      // Keep the spark breathing under the hull breakup, then join the usual timeline.
-      const t=delay && time<5+delay ? time*5/(5+delay) : Math.max(0,time-delay);
+    // Keep the spark breathing under the hull breakup, then join the usual timeline.
+    const sceneTime=time=>delay && time<5+delay ? time*5/(5+delay) : Math.max(0,time-delay);
+    film('lanternEnd',0,(c,time,quiet,redraw)=>{
+      const t=sceneTime(time);
       let words,subtitle;
       if(intro){
         const at=t-offset;
-        const script=at<0?Adventure.prologue:(take?.lines||(offset?Mission.briefing:lines));
+        const script=at<0?StoryScript.prologue.cues:(take?.lines||(offset?Mission.briefing:lines));
         const item=script.findLast(row=>row[0]<=(at<0?t:at))||script[0];
         words=offset?"The Last Lantern":"Operation Starlight";
         subtitle=item[1];
-        if(at<0)accompany(t);
+        if(at<0){
+          StoryAudio.sync("prologue",t,arena.muted,blocked);
+          accompany(t);
+        }
         else if(!started){
           started=true;
+          StoryAudio.stop();
+          if(audioButton)audioButton.hidden=true;
           voice.currentTime=at;
-          if(!arena.muted)voice.play().catch(()=>{});
+          if(!arena.muted)voice.play().catch(blocked);
         }
-        Adventure.opening(c,t,arena.assets,voice,quiet,!offset);
+        if(redraw)Adventure.opening(c,t,arena.assets,voice,quiet,!offset);
       }else{
         const shot=scenes.findLast(row=>row[0]<=t);
-        words=shot[1];subtitle=shot[2];
-        Adventure.ending(c,t,arena.assets,quiet,mode);
+        words=shot[2];subtitle=shot[1];
+        const finalLine=(victory&&t>=46)||(mode==="race"&&t>=6);
+        if(finalLine){
+          words=victory?name+" saved Earth!":"Welcome home, "+name+"!";
+          if(!spoken) {
+            spoken=true;
+            personal=!!salute(()=>{personal=false});
+            if(personal){
+              StoryAudio.stop();
+              if(audioButton)audioButton.hidden=true;
+            }
+          }
+          if(personal)subtitle="Brilliant flying, "+name+"! Captain Sol here. You've made the whole fleet proud!";
+        }
+        // Use real elapsed time for the audio during the victory hull break.
+        // The first pose eases in over the extra 1.65s, subsequent cuts line up.
+        const narration=!personal&&!arena.muted&&time>=delay
+          ? StoryAudio.sync(id,time-delay,false,blocked) : null;
+        if(redraw)Adventure.ending(c,t,arena.assets,quiet,mode,narration);
         accompany(t,mode==="loss"?7:6);
         const index=Math.floor((t-1.2)/.71);
         if(victory&&index>beat&&index<19){beat=index;chime(index);}
-        if(!spoken&&((victory&&t>=46)||(mode==="race"&&t>=6))){
-          spoken=true;salute();
-        }
       }
       if(title.textContent!==words)title.textContent=words;
       if(copy.textContent!==subtitle)copy.textContent=subtitle;
-    });
+    },false,t=>Adventure.pose(mode,sceneTime(t)));
     if(reel)reel.voice=voice;
     ending=setTimeout(finish,(seconds+delay)*1000);
   }

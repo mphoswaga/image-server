@@ -7,8 +7,8 @@ const { createCast, tracks, mix, mp3, words } = require("../tomato-voices");
 const sample = Int16Array.from({ length: 24000 }, (_, i) =>
   Math.round(Math.sin(i * 0.115) * 12000),
 );
-test("Five distinct characters keep their voices and every recording fits the game clock", () => {
-  assert.equal(new Set(Object.values(tracks).map((t) => t.voice)).size, 6);
+test("Five bosses, Sol and the lantern keeper keep their voices and every recording fits the game clock", () => {
+  assert.equal(new Set(Object.values(tracks).map((t) => t.voice)).size, 7);
   for (let n = 0; n < 5; n++) {
     const intro = tracks["boss" + n],
       reaction = tracks["rage" + n];
@@ -42,7 +42,7 @@ test("Only fixed lines are recorded, cached across restarts, and paired with mat
   const cast = createCast(directory, options);
   assert.equal(calls.length, 0);
   await cast.prepare();
-  assert.equal(calls.length, 37);
+  assert.equal(calls.length, 75);
   for (const [id, track] of Object.entries(tracks)) {
     const clip = cast.ready[id];
     assert.deepEqual(clip.lines, track.lines);
@@ -55,7 +55,7 @@ test("Only fixed lines are recorded, cached across restarts, and paired with mat
   const restored = createCast(directory, options);
   assert.deepEqual(restored.ready, cast.ready);
   await restored.prepare();
-  assert.equal(calls.length, 37);
+  assert.equal(calls.length, 75);
 });
 test("A failed clip leaves its original recording and caption together without blocking the others", async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "tomato-backup-"));
@@ -69,7 +69,7 @@ test("A failed clip leaves its original recording and caption together without b
   });
   await cast.prepare();
   assert.equal(cast.ready.boss1, undefined);
-  assert.equal(Object.keys(cast.ready).length, 20);
+  assert.equal(Object.keys(cast.ready).length, 30);
 });
 test("The release encoder produces a compact MP3", async (t) => {
   try {

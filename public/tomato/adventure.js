@@ -312,33 +312,63 @@ const Adventure = (() => {
       o(-39, 62, 12, 7, ice);
     }
   }
-  function arm(x, y, elbowX, elbowY, hx, hy, sol, handAngle, open) {
-    const suit = sol ? "#ddeaf0" : "#4379b9";
-    for (const [col, w] of [
-      [ink, 50],
-      ["#273965", 43],
-      [suit, 32],
-    ]) {
-      line(x, y, elbowX, elbowY, col, w);
-      line(elbowX, elbowY, hx, hy, col, w - 4);
+  // The sleeve stops at the wrist. Draw the hand as one contour so no
+  // individual finger can fan through its neighbour or detach from the cuff.
+  function sleeve(x,y,ex,ey,wx,wy,sol=false){
+    const angle=Math.atan2(wy-ey,wx-ex);
+    const dx=C(angle),dy=S(angle);
+    for(const [col,w] of [[ink,48],["#273965",40],[sol?"#d7edf0":"#4379b9",31]]){
+      line(x,y,ex,ey,col,w);
+      line(ex,ey,wx-15*dx,wy-15*dy,col,w-4);
     }
-    const ang = Math.atan2(hy - elbowY, hx - elbowX);
-    place(hx, hy, 1, ang);
-    rect(-24, -21, 23, 42, ink);
-    rect(-20, -21, 12, 42, sol ? ice : "#ffb341");
-    end();
-    place(hx, hy, 0.92, handAngle);
-    const skin = sol ? "#263458" : "#ffb98d";
-    p("M-4 -13L17 -20L40 -10L42 11L30 19L-4 14Z", skin, ink, 3);
-    if (open)
-      for (let j = 0; j < 4; j++) {
-        const a = (j - 1.5) * (0.19 + 0.06 * S(6 * t)),
-          y = -13 + j * 8;
-        const u = 59 - abs(j - 1) * 6;
-        line(25, y, u, y + 24 * a, ink, 10);
-        line(25, y, u, y + 24 * a, skin, 7);
-      }
-    p("M5 -6Q7 -26 25 -29Q39 -25 22 -19L17 -7", skin, ink, 3);
+    place(wx,wy,1,angle);
+    p("M-24 -21H0Q6 0 0 21H-24Z",ink);
+    p("M-20 -17H-5Q-2 1 -5 17H-20Z",sol?ice:"#ffb341");
+    line(-17,-12,-10,-12,sun,3);end();
+    return angle;
+  }
+  function fist(wx,wy,angle,sol=false){
+    place(wx,wy,.91,angle);
+    p("M-4 -12Q1 -12 6 -16L16 -21Q23 -23 26 -16Q37 -16 39 -9L40 -2Q42 5 37 9Q36 16 27 17L10 16L-4 12Z",sol?"#334b78":"#ffbd91",ink,3.6);
+    p("M-2 6Q16 12 37 6Q36 16 27 15L11 14L-2 11Z",sol?"#1e2849":"#e7866d");
+    p("M5 -4Q8 -13 16 -14L27 -13Q33 -8 26 -5L16 -4",sol?"#526c97":"#ffdbab",ink,2.7);
+    p("M29 -4L29 0 M22 -2L21 2 M14 1L14 4",null,sol?ice:"#ba604c",1.6);
+    end()
+  }
+  function arm(x,y,ex,ey,wx,wy,sol){
+    const angle=sleeve(x,y,ex,ey,wx,wy,sol);
+    fist(wx,wy,angle,sol);
+  }
+  function waveHand(wx,wy,angle,sol){
+    // Palm towards the viewer, thumb towards the face, middle finger tallest.
+    place(wx,wy,.89,angle+PI/2);
+    p("M-13 4C-13 -12 -27 -14 -33 -29C-36 -36 -30 -40 -25 -34L-16 -26L-23 -51C-25 -59 -17 -62 -14 -54L-8 -36L-10 -63C-10 -71 -1 -72 0 -63L3 -37L6 -59C7 -67 15 -66 15 -57L13 -33L21 -48C25 -54 31 -50 29 -43L21 -22Q19 -14 13 -7L12 4Z",sol?"#354571":"#ffca9f",ink,3.6);
+    p("M-11 1L-13 -9Q5 -3 20 -23Q17 -14 11 -7L10 2Z",sol?"#192542":"#e78c73");
+    p("M-16 -26Q-7 -21 -6 -15 M-6 -26Q7 -25 12 -28",null,sol?ice:"#cc705c",2);
+    p("M-13 -13Q-7 -5 5 -9",null,sol?ice:"#ffe2be",2.6);
+    end()
+  }
+  function carryLamp(x,y,lift){
+    // Two hands cradle the base. The near hand keeps the weight as the
+    // supporting hand comes back to the chest. The glass stays unobstructed.
+    const release=cue(lift,0,.42);
+    const leftX=mix(x-49,-43,release),leftY=mix(y+11,174,release);
+    const leftAngle=sleeve(-75,140,-93-13*release,211,leftX,leftY);
+    if(release<.63){
+      place(leftX,leftY,.98,-.12-.6*release);
+      p("M-4 -12L14 -22Q24 -26 28 -22Q30 -17 20 -12L42 -13C53 -13 54 -5 47 -3L39 5Q33 13 17 13L-4 11Z","#ffcb98",ink,3.4);
+      p("M0 6Q23 12 38 3L32 9L16 12L0 10Z","#e99373");end();
+    }else fist(leftX,leftY,leftAngle);
+    const wx=x+34,wy=y+12;
+    sleeve(76,139,145+53*lift,205-144*lift,wx,wy);
+    // Lampholder's thumb behind the gold rim, curled fingers in front.
+    place(x,y);
+    p("M41 1Q34 -2 33 -13Q29 -22 24 -17Q21 -14 21 -4L16 7Z","#e48e68",ink,3);
+    place(0,-39,.95);lantern(c,t);end();
+    p("M42 1Q30 -4 14 1L-15 0Q-25 -1 -24 5Q-23 9 -19 9Q-18 14 -13 14Q-11 19 -6 19Q-3 24 6 24L24 24Q31 21 39 23Z","#ffca9c",ink,3.4);
+    p("M-8 17Q13 21 23 13L39 8L37 21Q32 19 23 22H4Q-3 22 -8 17Z","#e99174");
+    p("M-19 9L1 9 M-13 14L5 14 M-6 19L8 19",null,"#ac514b",1.9);
+    p("M-17 4L2 5Q13 6 20 3",null,"#fff0bd",2.6);
     end();
   }
   // Pose controls are continuous. Lift is the arc from a protective crouch to a high release.
@@ -399,52 +429,23 @@ const Adventure = (() => {
     p("M-8 122L7 122L7 255H-8Z", sun);
     rect(24, 156, 29, 13, ink);
     rect(27, 159, 20, 5, ice);
-    const handX = carry ? 70 + 48 * lift : 101,
-      handY = carry ? 165 - 214 * lift : 186;
-    if (run) arm(-76, 141, -127 - 68 * stride, 195, -87 - 92 * stride, 239, false, 0.3, false);
-    else arm(-76, 141, -105, 213, carry ? handX - 42 : -106, carry ? handY + 12 : 279, sol, -0.25, carry);
+    if (run) arm(-76,141,-127-55*stride,195,-87-92*stride,239,false);
+    else if (!carry) arm(-76,141,-105,213,-106,279,sol);
     p("M-78 73Q-24 107 74 80L84 111L-9 153L-81 125Z", "#ba2642", ink, 4);
     p("M-86 83Q-15 118 76 85L80 102L-36 130L-79 114Z", "#ff5345");
     place(5 * turn, 0, 1, -0.1 * turn + 0.035 * S(3 * t) - 0.18 * lift + 0.1 * run);
     head(sol, turn, mood, smile, talk, run);
     end();
-    if (carry) star(handX, handY - 39, 0.95);
-    if (wave)
-      arm(
-        76,
-        139,
-        161,
-        119 - 57 * wave,
-        176 + 25 * S(6 * t),
-        125 - 179 * wave,
-        sol,
-        -1.56 + 0.31 * S(6 * t),
-        true,
-      );
-    else if (run)
-      arm(
-        76,
-        139,
-        127 - 33 * stride,
-        172 + 45 * stride,
-        174 - 63 * stride,
-        124 + 54 * stride,
-        false,
-        -0.65,
-        false,
-      );
-    else
-      arm(
-        76,
-        139,
-        137 + 53 * lift,
-        203 - 127 * lift,
-        carry ? handX + 29 : handX,
-        carry ? handY + 12 : handY + 89,
-        sol,
-        carry ? 2.94 : 1.43,
-        carry,
-      );
+    if (carry) {
+      carryLamp(44+90*lift+28*S(PI*lift),159-207*lift,lift);
+    } else if (wave) {
+      const cycle=S(5.5*t),ex=155,ey=127-57*wave;
+      const angle=-1.45+.21*cycle;
+      const wx=ex+108*C(angle),wy=ey+108*S(angle);
+      sleeve(76,139,ex,ey,wx,wy,sol);
+      waveHand(wx,wy,angle+.17*S(5.5*t-.45),sol);
+    } else if (run) arm(76,139,127-33*stride,172+45*stride,174-63*stride,124+54*stride,false);
+    else arm(76,139,125,202,113,275,sol);
     end();
   }
   // The five pilots beneath the hulls. A change of silhouette precedes each
@@ -684,10 +685,7 @@ const Adventure = (() => {
   }
   function opening(ctx, time, images, voice, quiet, tag = false) {
     if (quiet) {
-      time = stills(
-        time,
-        tag ? [6.5, 14, 21, 24, 28] : [5.6, 10.6, 15.8, 21.4, 26.3, 32, 35.2, 39.2, 45.1, 50.6, 55.8, 60],
-      );
+      time = pose(tag ? "tag" : "open", time);
       voice = null;
     }
     begin(ctx, time, images, quiet);
@@ -1025,15 +1023,7 @@ const Adventure = (() => {
   }
   const worlds = [queen, titan, phantom, storm, hunger];
   function origin(ctx, i, time, images, voice, quiet) {
-    const at = quiet
-      ? time < 15
-        ? [1.8, 4, 7, 12][time < 2.2 ? 0 : time < 5 ? 1 : time < 10 ? 2 : 3]
-        : time < 30
-          ? time < 22
-            ? 18
-            : 26
-          : 34
-      : time;
+    const at = quiet ? pose("origin", time) : time;
     begin(ctx, at, images, quiet);
     if (at < 15) {
       Origins.draw(c, i, at, images, null, false);
@@ -1131,22 +1121,14 @@ const Adventure = (() => {
       impact(600, 279, (q - 8.1) / 1.86, col);
     }
   }
-  function ending(ctx, time, images, quiet, mode) {
-    const at = quiet
-      ? stills(
-          time,
-          mode === "race"
-            ? [6, 13]
-            : mode === "loss"
-              ? [6, 13, 23]
-              : [5, 10, 15.5, 19.5, 23.5, 27.5, 31.5, 35.5, 41.5, 46, 52],
-        )
-      : time;
+  function ending(ctx, time, images, quiet, mode, voice) {
+    const talk = quiet || !voice ? 0 : BossFace.speech(voice);
+    const at = quiet ? pose(mode, time) : time;
     begin(ctx, at, images, quiet);
     if (mode === "race") {
       if (t < 6) fleetLaunch(t / 6);
       else {
-        cockpit(ease((t - 6) / 7), 0, true);
+        cockpit(ease((t - 6) / 7), talk, true);
         dust(sun);
       }
     } else if (mode === "loss") {
@@ -1154,7 +1136,7 @@ const Adventure = (() => {
         sky(c, t);
         earth(c, 604, 350, 265 + 26 * ease(t / 5), 0.02, t);
         ship(c, t, 1000 - 154 * t, 245 + 50 * S(t), 277, -0.1);
-      } else if (t < 13) cockpit((t - 6) / 7, 0);
+      } else if (t < 13) cockpit((t - 6) / 7, talk);
       else protect((t - 13) / 10, 0, true);
     } else if (t < 5) protect(t / 5, 0.2, true);
     else if (t < 15.5) LanternArt.ending(c, (t - 5) * 0.97);
@@ -1162,14 +1144,14 @@ const Adventure = (() => {
       const i = Math.floor((t - 15.5) / 4);
       worlds[i](((t - 15.5) % 4) / 4, true);
     } else if (t < 41.5) {
-      cockpit((t - 35.5) / 6, 0, true);
+      cockpit((t - 35.5) / 6, talk, true);
       dust("#ffe297");
     } else if (t < 46) {
       town(1);
       roof(0);
+      ship(c, t, 201 + (t - 41.5) * 222, 104, 252, -0.1);
       actor(515, 213, 1.36, { smile: 1, turn: 0.68, wave: 1 });
       dust(sun);
-      ship(c, t, 201 + (t - 41.5) * 222, 104, 252, -0.1);
     } else Origins.reunion(c, t - 46, images);
   }
 
@@ -1254,44 +1236,25 @@ const Adventure = (() => {
       }
     end();
   }
-  const prologue = [
-    [0, "Every evening, we lit the lantern on our school roof."],
-    [5.6, "That night, a star moved the wrong way."],
-    [10.6, "One by one, the lights went out."],
-    [15.8, "I ran as fast as I could."],
-    [21.4, "One spark. That was all we had left."],
-    [26.3, "If I held it high enough… would someone see us?"],
-  ];
-  const memories = [
-    [
-      "One tiny wing stopped beating.",
-      "The Queen folded her wings around the little one.",
-      "There! A warm light, on the blue planet.",
-    ],
-    [
-      "Titan pulled against the crystal.",
-      "CRACK! A spark leapt from his fist.",
-      "Could Earth’s lantern melt the armour?",
-    ],
-    ["Twelve faces. Twelve voices.", "Which one was hers?", "A single light could lead her home."],
-    [
-      "The wind bent the last flower.",
-      "He caught the lightning before it struck.",
-      "He needed the lantern to calm the sky.",
-    ],
-    [
-      "Another planet. Another meal.",
-      "But one tiny light refused to go out.",
-      "Why did that little spark feel so warm?",
-    ],
-  ];
-  const stills = (time, cuts) => {
+  const cutsByMode = {
+    tag: [6.5, 14, 21, 24, 28],
+    open: [5.6, 10.6, 15.8, 21.4, 26.3, 32, 35.2, 39.2, 45.1, 50.6, 55.8, 60],
+    race: [6, 13],
+    loss: [6, 13, 23],
+    end: [5, 10, 15.5, 19.5, 23.5, 27.5, 31.5, 35.5, 41.5, 46, 52],
+  };
+  function pose(mode, time) {
+    if (mode === "origin") {
+      if (time < 15) return time < 2.2 ? 1.8 : time < 5 ? 4 : time < 10 ? 7 : 12;
+      return time < 22 ? 18 : time < 30 ? 26 : 34;
+    }
+    const cuts = cutsByMode[mode] || cutsByMode.end;
     let last = 0;
     for (const cut of cuts) {
       if (time < cut) return (last + cut) * 0.5;
       last = cut;
     }
     return last - 0.6;
-  };
-  return { opening, ending, origin, cameo, trail, charge, banner, prologue, memories };
+  }
+  return { pose, opening, ending, origin, cameo, trail, charge, banner };
 })();

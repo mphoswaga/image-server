@@ -136,7 +136,7 @@ const Battle = (() => {
     if(!src || victory?.src.endsWith(src))return;
     // Only the teacher plays this clip, so pupils need no victory download.
     victory=new Audio();
-    victory.preload="none";
+    victory.preload="auto";
     victory.src=src;
   }
   function clearFinal(){
@@ -157,8 +157,11 @@ const Battle = (() => {
     };
   }
   function homecoming(m,mode){
-    Lantern.home(m, spoken=>celebrate(m,spoken), i=>music(i,false,true), ()=>{
-      if(m.you<0 && !arena.muted && !document.hidden)victory?.play().catch(()=>{});
+    Lantern.home(m, spoken=>celebrate(m,spoken), i=>music(i,false,true), fallback=>{
+      if(!victory || m.you>=0 || arena.muted || document.hidden || victory.readyState<2)return false;
+      victory.currentTime=0;
+      victory.play().catch(fallback);
+      return true;
     },false,mode);
     if(nova && $("homecoming").open)$("homecoming").append(nova);
   }

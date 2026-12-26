@@ -268,6 +268,7 @@ function setStory(defense) {
     captain?.src ||
     (defense ? FleetVoices.captain?.src || "fleet/5.m4a" : FleetVoices.starlight?.src || "aurora.mp3");
   if (!score.src.endsWith(file)) score.src = file;
+  if(defense)StoryAudio.warm("prologue");
 }
 function classAudio(m) {
   const clips = m?.clips || {};
@@ -326,10 +327,11 @@ function briefing(ms, host) {
   function update() {
     const remaining = Math.max(0, deadline - performance.now());
     const prologue=defense && remaining>28000;
-    const track=prologue?Adventure.prologue:script;
+    const track=prologue?StoryScript.prologue.cues:script;
     const at=(prologue?60:28)-remaining/1000;
     if(!prologue&&!narrated){
       narrated=true;
+      StoryAudio.stop();
       if(host && score.paused && !score.muted && remaining>0){
         score.currentTime=Math.max(0,at);
         playAudio();
@@ -360,12 +362,14 @@ function playAudio() {
   });
 }
 $("sound").onclick = () => {
+  if (StoryAudio.retry()) { $("sound").textContent="Mute"; return; }
   if (score.paused && deadline-performance.now()<=28000) {
     score.currentTime = Math.max(0, 28 - (deadline - performance.now()) / 1000);
     playAudio();
     return;
   }
   score.muted = !score.muted;
+  if(score.muted)StoryAudio.stop();
   $("sound").textContent = score.muted ? "Unmute" : "Mute";
 };
 $("skip").onclick = () => send({ type: "start" });

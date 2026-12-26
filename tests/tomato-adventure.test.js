@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const StoryScript = require("../public/tomato/story-script");
 const rules = require("../public/tomato/defense");
 
 function cast() {
@@ -79,7 +80,7 @@ test("all five stories animate their casts through the memory, voice and flight 
   const film = cast();
   for (let i = 0; i < 5; i++) {
     const render = (time, quiet = false) => sample((c) => film.origin(c, i, time, assets, null, quiet));
-    assert.equal(film.memories[i].length, 3);
+    assert.equal(StoryScript["memory"+i].cues.length, 3);
     for (const t of [
       0, 1.8, 3, 6, 9, 13, 14.99, 15, 18, 20.1, 22, 24.4, 27, 29.99, 30, 31, 35.98, 37.5, 38.3, 39.99,
     ]) {
@@ -141,6 +142,7 @@ test("only a win names the class as heroes and each film releases its canvas on 
     {
       document: { getElementById: (id) => ui[id] },
       arena: { loadFleet() {}, muted: true },
+      StoryScript,
       Adventure: { ending() {} },
       innerWidth: 1280,
       innerHeight: 720,
