@@ -1,13 +1,50 @@
 import { growth, milestones } from './class-cup-growth.mjs';
 const asset = '/assets/colonyquest/';
-export const worker = `<g fill="#b95323" stroke="#4c2316" stroke-width="2.6" stroke-linecap="round">
-  <path class="stride" d="M-9 0l-7 10m14-9 4 9M7 1l9 8"/>
-  <path class="stride back" d="M-8 0l6 10M0 0l-8 10m15-8-2 8"/>
-  <ellipse cx="-12" cy="-3" rx="10" ry="7"/><ellipse rx="7" ry="5"/>
-  <path d="M10-10q-6-13-12-9m16 8q1-11 8-10" fill="none"/>
-  <circle cx="12" cy="-6" r="9" fill="#f48939"/><path class="shut" d="M12-8q3 4 6 0" fill="none"/><circle class="eye" cx="15" cy="-8" r="2" fill="#271620" stroke="none"/>
-  <path d="M-18-5q3-4 7-2" stroke="#ffc573" fill="none"/>
-</g>`;
+// Coordinates are in the two original 720 × 480 ColonyQuest illustrations.
+// Keep a single copy of each layer stack per scene and share it across workers.
+export function cast(prefix) {
+  const id = (key) => prefix + '-' + key;
+  const defs = [];
+  function layer(source, part, path, x, y, action) {
+    const clip = id(part);
+    defs.push(`<clipPath id="${clip}"><path d="${path}"/></clipPath>`);
+    return `<g transform="translate(${x} ${y})"><g class="${action}"><g transform="translate(${-x} ${-y})" clip-path="url(#${clip})"><use href="#${id(source)}"/></g></g></g>`;
+  }
+  const blink = (x, y, rx, ry) =>
+    `<g transform="translate(${x} ${y})"><g class="lid"><ellipse rx="${rx}" ry="${ry}" fill="url(#${id('lid')})"/><path d="M-${rx - 3} 0q${rx - 3} 23 ${2 * rx - 6} 0" stroke="#411610" stroke-width="8" fill="none" stroke-linecap="round"/></g></g>`;
+  const pip = `<g id="${id('pip')}" class="pip">
+ <ellipse cx="350" cy="445" rx="219" ry="21" fill="#200e08" opacity=".35"/>
+ ${layer('worker', 'rear', 'M125 455V360L258 303L269 293L285 311L250 460Z', 270, 305, 'stride')}
+ ${layer('worker', 'middle', 'M285 463V364L319 333L336 340L374 381L353 460Z', 326, 346, 'stride back')}
+ ${layer('worker', 'near', 'M376 345L404 338L509 446V470H420Z', 399, 354, 'stride')}
+ ${layer('worker', 'front', 'M477 322L617 341V452L517 426L477 347Z', 490, 337, 'stride back')}
+ ${layer('worker', 'pack', 'M105 166H416L558 239L486 341L421 338L404 361L374 355L374 328L332 353L312 341L311 323L280 318L273 303L261 310L238 348H105Z', 341, 286, 'pack')}
+ ${layer('worker', 'face', 'M404 136L458 110L503 107L568 133V251L461 235L424 214L400 196Z', 429, 213, 'pipFace')}
+ ${layer('worker', 'leftFeeler', 'M436 116V1H580V45L499 64L468 115Z', 456, 116, 'feeler')}
+ ${layer('worker', 'rightFeeler', 'M481 116L509 75L548 52L677 53V110L522 104L498 119Z', 494, 113, 'feeler other')}
+ ${blink(494, 172, 26, 30)}
+ </g>`;
+  const queen = `<g id="${id('queen')}" class="queen">
+ <ellipse cx="325" cy="431" rx="288" ry="24" fill="#200e08" opacity=".4"/>
+ ${layer('royal', 'feet', 'M35 448L153 354L235 275L293 296L440 278L495 274L661 302V469H35Z', 360, 310, 'feet')}
+ ${layer('royal', 'abdomen', 'M0 106H387L331 294L258 331L240 305L190 376H0Z', 326, 287, 'breath')}
+ ${layer('royal', 'cape', 'M296 293L348 210L461 200L535 279L504 332L459 301L414 326L362 293L296 335Z', 452, 254, 'cape')}
+ <g transform="translate(460 230)"><g class="royalHead"><g transform="translate(-460 -230)">
+ ${layer('royal', 'royalFace', 'M423 52H521L519 97L556 108L635 140V272L501 261L446 222L420 210Z', 460, 230, 'portrait')}
+ ${layer('royal', 'royalLeft', 'M516 116L514 0H671V31L573 44L543 91L533 123Z', 526, 112, 'feeler')}
+ ${layer('royal', 'royalRight', 'M545 112L570 60L619 46L720 52V110H575L559 125Z', 559, 117, 'feeler other')}
+ ${blink(562, 188, 30, 35)}
+ </g></g></g></g>`;
+  return {
+    defs: `<defs>
+ <image id="${id('worker')}" href="${asset}pip-worker.webp" width="720" height="480"/>
+ <image id="${id('royal')}" href="${asset}queen.webp" width="720" height="480"/>
+ <linearGradient id="${id('lid')}" x2="0" y2="1"><stop stop-color="#a7370e"/><stop offset="1" stop-color="#f88321"/></linearGradient>
+ ${defs.join('')}${pip}${queen}</defs>`,
+    worker: `<g transform="scale(.092) translate(-360 -320)"><use href="#${id('pip')}"/></g>`,
+    queen: `<g transform="scale(.19) translate(-360 -270)"><use href="#${id('queen')}"/></g>`,
+  };
+}
 const seed =
   '<ellipse rx="10" ry="7" fill="#fac14f" stroke="#aa541f" stroke-width="2"/>';
 export const art = [
@@ -40,6 +77,7 @@ export const art = [
 ];
 export function drawColony(el, ms, before = ms) {
   const { level, crowns } = growth(ms);
+  const actors = cast('map');
   const old = growth(before).level;
   // Keep the queen on screen until the next district starts earning time.
   const base = ms > 0 && ms === 1800000 * crowns ? level - 6 : crowns * 6;
@@ -65,14 +103,14 @@ export function drawColony(el, ms, before = ms) {
       </g><rect x="-128" y="40" width="256" height="31" rx="15" fill="#301910" opacity=".94"/><text y="62">${milestones[i][1]}</text></g></g>`;
     })
     .join('');
-  el.innerHTML = `<svg viewBox="0 0 600 520" aria-hidden="true" class="burrow">
+  el.innerHTML = `<svg viewBox="0 0 600 520" aria-hidden="true" class="burrow">${actors.defs}
     <image href="${asset}living-underground.webp" width="600" height="520" preserveAspectRatio="xMidYMid slice"/>
     <path d="M300 28V${rooms[Math.max(0, level - base - 1)][1] - 45}" stroke="#381b11" stroke-width="32" stroke-linecap="round"/>
     ${built}
     <path d="M300 30V${rooms[Math.max(0, level - base - 1)][1] - 50}" stroke="#da9445" stroke-width="14" stroke-linecap="round"/>
 
-    <image href="${asset}queen.webp" x="245" y="0" width="110" height="74"/>
-    <g class="scout"><g transform="translate(300 106) rotate(90) scale(.72)">${worker}</g></g>
+    <g transform="translate(300 42) scale(.8)">${actors.queen}</g>
+    <g class="scout"><g transform="translate(300 106) scale(1.12)">${actors.worker}</g></g>
     </svg>`;
   el.setAttribute('role', 'img');
   el.setAttribute(
