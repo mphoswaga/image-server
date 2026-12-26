@@ -353,7 +353,7 @@ async function poll(){if(busy||polling||document.hidden)return;polling=true;cons
  $('status').dataset.pollError='true';
  $('status').textContent=e.status?e.message:'Reconnecting to the game… Your current screen will update automatically.';
  }finally{polling=false;}}
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});document.addEventListener('visibilitychange',()=>{if(!document.hidden && !assessmentMode)poll();});let retryDelay=0;
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});document.addEventListener('visibilitychange',()=>{if(!document.hidden && !assessmentMode)poll();});let retryDelay=0;window.addEventListener('online',()=>{if(!assessmentMode&&!document.hidden)poll();});
 async function refreshLoop(){
  await poll();
  retryDelay=$('status').dataset.pollError?Math.min(8000,(retryDelay||650)*2):0;

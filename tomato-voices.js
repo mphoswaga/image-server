@@ -300,6 +300,16 @@ async function mp3(samples) {
   return Buffer.concat(chunks);
 }
 
+function voiceFilename(id, track) {
+  const version = createHash("sha256")
+    .update(JSON.stringify([settings.model, direction, track]))
+    .digest("hex").slice(0, 12);
+  return id + "-" + version + ".mp3";
+}
+function publicVoicePaths() {
+  return Object.entries(tracks).map(([id, track]) =>
+    "/tomato/fleet/voices/" + voiceFilename(id, track));
+}
 function createCast(
   directory,
   { speak = record, encode = mp3, script = tracks } = {},
@@ -307,11 +317,7 @@ function createCast(
   const ready = {};
   const pending = [];
   for (const [id, track] of Object.entries(script)) {
-    const version = createHash("sha256")
-      .update(JSON.stringify([settings.model, direction, track]))
-      .digest("hex")
-      .slice(0, 12);
-    const filename = id + "-" + version + ".mp3";
+    const filename = voiceFilename(id, track);
     const file = path.join(directory, filename);
     const publish = () => {
       ready[id] = {
@@ -483,6 +489,7 @@ function prepareClass(code, defense, notify) {
 }
 module.exports = {
   loadCast,
+  publicVoicePaths,
   createCast,
   tracks,
   mix,

@@ -106,7 +106,7 @@
           const note = document.getElementById("modelStatus");
           if (note)
             note.textContent =
-              "Classroom models are ready for offline use on this device.";
+              "Classroom models and CodeQuest Academy are ready for offline use on this device.";
         }
       } catch {
         const note = document.getElementById("modelStatus");

@@ -3,7 +3,11 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const { registerWebApp, offlineFiles } = require("../lessonscope-web-app");
+const {
+  registerWebApp,
+  offlineFiles,
+  academyFiles,
+} = require("../lessonscope-web-app");
 const origin = "https://lesson.test";
 const file = (url) =>
   readFileSync(path.join(__dirname, "../public", url.split("?")[0]));
@@ -70,8 +74,10 @@ function worker() {
     deleted = [],
     stored = [];
   let cacheName;
+  const responses = new Map();
   const runtime = {
     URL,
+    Response,
     Request: class extends Request {
       constructor(input, opts) {
         super(new URL(input, origin), opts);
@@ -93,7 +99,9 @@ function worker() {
         return {
           addAll: async (list) => stored.push(...list),
           match: async (url) =>
+            responses.get(url)?.clone() ||
             stored.find((req) => req.url === new URL(url, origin).href),
+          put: async (url, response) => responses.set(url, response),
         };
       },
       keys: async () => ["other-app", "lessonscope-models-old", cacheName],
@@ -143,7 +151,7 @@ test("only public model dependencies and the recovery screen are cached, without
   assert.deepEqual([...offlineFiles].sort(), allowed.sort());
   assert.deepEqual(
     w.stored.map((r) => r.url).sort(),
-    allowed.map((u) => origin + u).sort(),
+    [...allowed, ...academyFiles].map((u) => origin + u).sort(),
   );
   for (const req of w.stored) {
     assert.equal(req.credentials, "omit");
@@ -155,6 +163,10 @@ test("only public model dependencies and the recovery screen are cached, without
     .matchAll(/(?:<script [^>]*src|<link rel="stylesheet" href)="([^"]+)"/g)) {
     assert.ok(allowed.includes(match[1]), match[1]);
   }
+  assert.equal(
+    (await w.visit("/codequest-academy.html?grade=3")).url,
+    origin + "/codequest-academy.html",
+  );
   await w.run("activate");
   assert.deepEqual(w.deleted, ["lessonscope-models-old"]);
   for (const url of [
@@ -167,7 +179,7 @@ test("only public model dependencies and the recovery screen are cached, without
   ]) {
     assert.equal((await w.visit(url)).url, origin + "/ls-app/offline.html");
   }
-  for (const url of allowed)
+  for (const url of [...allowed, ...academyFiles])
     assert.equal((await w.visit(url)).url, origin + url);
 });
 
@@ -175,6 +187,8 @@ test("sessions, live calls, submissions, other origins and unrecognised URLs byp
   const w = worker();
   for (const url of [
     "/api/me",
+    "/tomato/fleet/voices/boss0-123456789012.mp3",
+    "/assets/private/student.png",
     "/api/student/me",
     "/api/students",
     "/oauth",
@@ -245,4 +259,28 @@ test("install prompts require a click, are used once and disappear after install
   assert.equal(link.hidden, false);
   events.appinstalled();
   assert.equal(link.hidden, true);
+});
+
+test("packaged game audio is reused and cached byte ranges play offline", async () => {
+  const w = worker();
+  let requests = 0;
+  w.runtime.fetch = async () => {
+    requests++;
+    return new Response("abcdef", {
+      headers: { "Content-Type": "audio/mpeg" },
+    });
+  };
+  const url = "/tomato/fleet/0.m4a";
+  assert.equal(await (await w.visit(url)).text(), "abcdef");
+  assert.equal(await (await w.visit(url)).text(), "abcdef");
+  assert.equal(requests, 1);
+  w.runtime.fetch = async () => {
+    throw Error("offline");
+  };
+  const range = await w.visit(url, {
+    headers: new Headers({ Range: "bytes=2-4" }),
+  });
+  assert.equal(range.status, 206);
+  assert.equal(range.headers.get("Content-Range"), "bytes 2-4/6");
+  assert.equal(await range.text(), "cde");
 });

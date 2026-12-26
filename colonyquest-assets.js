@@ -23,10 +23,10 @@ function registerColonyAssets(app) {
   }
   for (const page of ['colonyquest', 'colonyquest-live']) {
     const template = fs.readFileSync(path.join(root,page + '.html'),'utf8');
-    const html = rewrite(template).replace(/(src|href)="\/([\w.-]+\.(?:css|js))(?:\?[^"]*)?"/g, (_,attr,file) => {
+    const html = rewrite(template).replace(/(src|href)="\/((?:ls-app\/)?[\w.-]+\.(?:css|js))(?:\?[^"]*)?"/g, (_,attr,file) => {
       if (!scripts.has(file)) {
         const body = rewrite(fs.readFileSync(path.join(root,file),'utf8'));
-        const url = '/cq-static/' + digest(body) + '/' + file;
+        const url = '/cq-static/' + digest(body) + '/' + path.basename(file);
         scripts.set(file,url);
         app.get(url, (_req,res) => res.set('Cache-Control',cache).type(path.extname(file)).send(body));
       }

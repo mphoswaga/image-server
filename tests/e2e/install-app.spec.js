@@ -73,6 +73,9 @@ test("the install guide fits a phone and the classroom still opens after the ser
     await expect(
       page.locator("dialog.ls-board[open] svg[role=img]"),
     ).toBeVisible();
+    await page.goto(origin + "/codequest-academy.html?grade=2");
+    await expect(page.locator("#academy")).toBeVisible();
+    await expect(page.getByRole("button", {name:"Ask Captain Finn for a tip"})).toBeVisible();
   } finally {
     if (server.listening) await disconnect();
   }

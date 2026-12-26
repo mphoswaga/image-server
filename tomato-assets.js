@@ -59,6 +59,7 @@ function registerAssets(app) {
         "globalThis.TomatoArt=" + JSON.stringify(art),
         'for(const img of document.querySelectorAll("img[data-art]")) img.src=globalThis.TomatoArt[img.dataset.art]',
         ...scripts,
+        readFileSync(join(dir,"../ls-app/game-cache.js"),"utf8"),
       ].join("\n;\n"),
     ),
   );
