@@ -143,19 +143,19 @@ test('workers react to sound independently of earned construction', () => {
 });
 
 const { construction } = require('../public/class-cup-growth.mjs');
-test('helpers hatch from actual quiet time, speed up only future construction and cap at double speed', () => {
-  assert.equal(construction({}, 19999).helpers, 0);
-  const first = construction({}, 20000);
-  assert.equal(first.helpers, 1);
-  assert.equal(first.work, 20000);
-  assert.equal(first.multiplier, 1.1);
-  assert.equal(construction({}, 40000).work, 42000);
-  assert.equal(construction({}, 120000).work, 150000);
-  assert.equal(construction({}, 200000).helpers, 10);
-  assert.equal(construction({}, 210000).work, 310000);
-  assert.equal(construction({}, 955000).crowns, 1);
-  assert.equal(construction({}, 955000).helpers, 0);
-  assert.equal(construction({}, 975000).helpers, 1);
+test('quiet minutes hatch workers even after speed caps and districts change', () => {
+  assert.equal(construction({}, 59999).helpers, 0);
+  assert.equal(construction({}, 60000).helpers, 1);
+  assert.equal(construction({}, 60000).work, 60000);
+  assert.equal(construction({}, 120000).work, 126000);
+  assert.equal(construction({}, 600000).multiplier, 2);
+  assert.equal(construction({}, 1800000).helpers, 30);
+  assert.equal(construction({}, 1800000).multiplier, 2);
+  assert.equal(construction({}, 1800000).crowns, 1);
+  const c = {};
+  record(c, result(45000, false), 120000, 'week');
+  assert.equal(construction(c, 15000).helpers, 1);
+  assert.equal(construction(c, 14999).nextHatch, 1);
 });
 test('old colonies keep progress and boosted building never affects Cup time', () => {
   const c = { total: 120000 };
@@ -172,5 +172,5 @@ test('split rounds preserve progress and countdown across a district boundary', 
   const c = {};
   for (let i = 0; i < 10; i++) record(c, result(120000, false), 120000, 'week');
   assert.equal(c.work, construction({}, 1200000).work);
-  assert.equal(construction({}, 950000).left, 5000);
+  assert.equal(construction({}, 1030000).left, 35000);
 });
