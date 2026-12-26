@@ -27,7 +27,9 @@ function relevance(query, description, strict = false) {
   if (strict && [...requested].slice(0,2).some(word => !available.has(word))) return 0;
   let matches = 0;
   for (const word of requested) if (available.has(word)) matches++;
-  return matches >= Math.min(2, requested.size) ? matches : 0;
+  // Generic pairs like "computer input" cannot stand in for a specific device.
+  const required = strict ? Math.min(requested.size, Math.max(3, Math.ceil(requested.size * 0.75))) : Math.min(2, requested.size);
+  return matches >= required ? matches : 0;
 }
 
 function photoMatch(pool, query, used, strict = true) {
@@ -67,6 +69,23 @@ function choosePhoto(results, query) {
     }
   }
   return best;
+}
+
+// Only automatic stock selections are screened. Preserve explicit teacher uploads.
+async function usableStockPhoto(image) {
+  if (!image || image.source === "teacher-upload") return Boolean(image);
+  const path = resolveMedia(image.relpath);
+  if (!path) return false;
+  try {
+    const photo = require("sharp")(path, { limitInputPixels: 40_000_000 });
+    const {width, height, format} = await photo.metadata();
+    if (!["jpeg","png","webp","avif","heif"].includes(format) ||
+        Math.min(width,height) < 180 || Math.max(width,height) > 5 * Math.min(width,height)) return false;
+    const pixels = await photo.flatten({background:"white"}).resize(64,64,{fit:"fill"}).greyscale().raw().toBuffer();
+    return Math.max(...pixels) - Math.min(...pixels) >= 16;
+  } catch {
+    return false;
+  }
 }
 
 async function artworkForDeck({
@@ -110,7 +129,7 @@ async function artworkForDeck({
       continue;
     }
     const key = createHash("sha256")
-      .update(JSON.stringify([preset.id, grade, concept]))
+      .update(JSON.stringify([preset.id, grade, subject, topic, concept]))
       .digest("hex");
     const existing = library.find(
       (img) => img.illustrationKey === key && resolveMedia(img.relpath),
@@ -148,4 +167,4 @@ async function artworkForDeck({
     await Promise.all(jobs.slice(i, i + 2).map(make));
   return artwork;
 }
-module.exports = { artworkForDeck, photoMatch, choosePhoto };
+module.exports = { artworkForDeck, photoMatch, choosePhoto, usableStockPhoto };

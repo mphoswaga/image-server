@@ -175,6 +175,7 @@ function register({
     return states;
   }
   function sync(room, only) {
+    if (!only) room.rosterChanged = false;
     const all = room.match,
       squads = Squads.summary(all, all.phase === "ended");
     // Build the shared player list just once per arena for this broadcast.
@@ -355,7 +356,12 @@ function register({
     room.clients.add(ws);
     if (room.voices) send(ws, room.voices);
     room.updated = Date.now();
-    sync(room);
+    // After a Wi-Fi interruption, initialise the returning pilot immediately,
+    // but invalidate the rest of the class's delta frames only once per tick.
+    if (ws.p && (s.phase === "play" || s.phase === "paused")) {
+      sync(room, ws);
+      room.rosterChanged = true;
+    } else sync(room);
     ws.on("close", () => {
       if (!room.clients.delete(ws)) return;
       if (ws.p) {
@@ -363,7 +369,8 @@ function register({
         ws.p.input = null;
       }
       room.updated = Date.now();
-      sync(room);
+      if (ws.p && (s.phase === "play" || s.phase === "paused")) room.rosterChanged = true;
+      else sync(room);
     });
     let windowStart = 0,
       count = 0,
@@ -471,6 +478,7 @@ function register({
         if (s.players.filter((p) => p.online).length >= 2) Squads.start(s);
         sync(r);
       }
+      if (r.rosterChanged) sync(r);
       if (s.phase === "play" || s.phase === "paused") checkDevices(r, now);
       if (s.phase !== "play") continue;
       const first = s.groups?.find(g => g.phase !== "ended") || s,

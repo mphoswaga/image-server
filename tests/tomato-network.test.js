@@ -996,3 +996,41 @@ test("joining an active story cancels pending readiness callbacks", () => {
   assert.equal(a.preflight,null);
   assert.deepEqual(scenes,[]);
 });
+
+test("a reconnect burst preserves 35 pilots and sends one shared roster update", (t) => {
+  const { host, pupils, advance, connect } = classroom(t, 35, "defense");
+  advance(80);
+  const broadcasts = () => host.messages.filter(m => m.type === "room").length;
+  const before = broadcasts();
+  for (const p of pupils) p.emit("close");
+  const returned = pupils.map((p,i) => {
+    const back = connect("Pilot " + i,3);
+    assert.equal(back.last("room").you,p.last("room").you);
+    return back;
+  });
+  advance(4);
+  assert.equal(broadcasts()-before,1);
+  assert.ok(returned.every(p=>p.frames.length && p.frames[0] instanceof ArrayBuffer));
+});
+
+test("100 simulated pupils across three independent arenas survive two minutes and simultaneous reconnects", t => {
+  const rooms = [35,35,30].map(n => classroom(t,n,"defense"));
+  for (let second=0;second<126;second++) {
+    for (const room of rooms) {
+      if(second===120) {
+        for(const p of room.pupils) p.emit("close");
+        room.pupils = room.pupils.map((p,i)=>{
+          const back=room.connect("Pilot "+i,3);
+          assert.equal(back.last("room").group,p.last("room").group);
+          assert.equal(back.last("room").you,p.last("room").you);
+          return back;
+        });
+      }
+      room.advance(20);
+    }
+  }
+  for (const {pupils,host} of rooms) {
+    assert.equal(host.last("devices").rows.length,pupils.length);
+    assert.ok(pupils.every(p=>p.frames.length>0 && p.last("room").phase==="play"));
+  }
+});

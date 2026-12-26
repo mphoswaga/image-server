@@ -480,3 +480,29 @@ test("classic export recovery retains independent answers alongside a demonstrat
     new Zip(recovered.buffer).file("ppt/slides/slide3.xml").asText(),
   );
 });
+
+test("Teach live gives the owner the saved-lesson sequence on a fresh deck without pilot export rights", () => {
+  const { liveSteps, presentation } = require("../live-lesson");
+  const deck = fixture();
+  const original = structuredClone(deck);
+  const handle = liveSteps(new Map([["d",deck]]), (copy, edits) => {
+    if(edits.length) copy.slides[1].bullets=["35 + 77"];
+  });
+  function run(overrides={}) {
+    let output;
+    handle({params:{id:"d"},userId:"demo",user:{role:"teacher"},body:{},...overrides},
+      {set(){},sendStatus(v){output=v;},json(v){output=v;}});
+    return output;
+  }
+  const expected = presentation({deckSnapshots:[{deck}]}, s=>s)[0].options;
+  assert.ok(expected.length);
+  assert.deepEqual(run(),{options:expected});
+  assert.notDeepEqual(run({body:{edits:[{index:1}]}}).options,expected);
+  assert.deepEqual(deck,original);
+  assert.equal(run({userId:"other"}),404);
+  assert.equal(run({user:{role:"student"}}),403);
+  assert.equal(run({user:{accessMode:"newsletter"}}),403);
+  assert.equal(run({body:{edits:[{index:8}]}}),400);
+  deck.slides[1].assessmentProtected=true;
+  assert.equal(run(),404);
+});

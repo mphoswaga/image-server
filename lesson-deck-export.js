@@ -59,6 +59,22 @@ function validateAlignedExport(buffer, deck) {
   const missing = [];
   for (let i = 0; i < pages.length; i++) {
     const slide = pages[i], doc = readXml(zip, `ppt/slides/slide${i+1}.xml`);
+    const ids = new Set(Array.from(doc.getElementsByTagName("p:cNvPr"), el => el.getAttribute("id")));
+    for (const target of Array.from(doc.getElementsByTagName("p:spTgt"))) {
+      if (!ids.has(target.getAttribute("spid")))
+        throw Error("Slide " + (i+1) + " has an animation pointing to a missing object.");
+    }
+    const pictures = Array.from(doc.getElementsByTagName("a:blip"), el => el.getAttribute("r:embed")).filter(Boolean);
+    if (pictures.length) {
+      const rels = readXml(zip, "ppt/slides/_rels/slide" + (i+1) + ".xml.rels");
+      const targets = new Map(Array.from(rels.getElementsByTagName("Relationship"), el =>
+        [el.getAttribute("Id"), el.getAttribute("Target")]));
+      for (const ref of pictures) {
+        const target = targets.get(ref);
+        const part = target && require("node:path").posix.resolve("/ppt/slides", target).slice(1);
+        if (!part || !zip.file(part)) throw Error("Slide " + (i+1) + " has a missing picture.");
+      }
+    }
     const texts = [textIn(doc), paragraphTextIn(doc)];
     const keys = new Set((slide.shortcuts || []).map(s => s.keys));
     if (requiredText(slide, getPreset(deck.presetId)).filter(Boolean).some(value => !containsText(texts, value, keys.has(value)))) missing.push(i);

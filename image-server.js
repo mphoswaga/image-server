@@ -5853,6 +5853,7 @@ app.patch('/api/lesson-workspaces/:id', requireAuth, (req, res) => {
 });
 
 require('./live-lesson').register(app, requireAuth, lessonWorkspaces, previewEntry);
+app.post('/api/decks/:id/live-steps', requireAuth, require('./live-lesson').liveSteps(decks, applyDeckEdits));
 app.get('/api/lesson-workspaces/:id/resume', requireAuth, (req, res) => {
   const record = lessonWorkspaces.get(req.userId, req.params.id);
   if (!record) return res.status(404).json({ error: 'Lesson workspace not found.' });

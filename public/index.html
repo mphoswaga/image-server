@@ -3136,6 +3136,13 @@
       </div>
 
       <div class="lesson-flow-page active" data-flow-page="1">
+        <section hidden id="practiceBridge">
+          <label for="practiceDraft">Plan targeted practice from TeacherScope</label>
+          <p>Paste the reviewed skill and teaching approach. Leave out names, IDs and private notes. Choose the subject and topic below.</p>
+          <textarea id="practiceDraft" rows="4" aria-describedby="practiceMessage"></textarea>
+          <button type="button" class="btn" id="applyPractice">Use as lesson focus</button>
+          <span role="status" id="practiceMessage"></span>
+        </section>
 
       <!-- The school lesson-plan template. It moves to whichever start card is
            showing (see placeTemplateRow) — every route out of this stage ends in
@@ -4743,6 +4750,9 @@
       if($('assistantPanel').classList.contains('open')) refreshAssistantContext();
     }
     function setStartMode(m,begin=false){ startMode=m;
+      $('practiceBridge').hidden=true;
+      $('practiceDraft').value='';
+      $('practiceMessage').textContent='';
       if(begin) clearWorkspaceState();
       composerPage=begin?1:0;
       composerMaxPage=1;
@@ -4793,6 +4803,18 @@
     }
     charCounter('objectives', 'objCount', 12000);
     charCounter('focus', 'focusCount', 400);
+    $('applyPractice').onclick=()=>{
+      const draft=$('practiceDraft').value.trim(), field=$('focus'), status=$('practiceMessage');
+      if (!draft || draft.length>field.maxLength) {
+        status.textContent = !draft ? 'Paste a practice focus first.' : 'Shorten your focus to 400 characters. Nothing has been cut.';
+        return;
+      }
+      if(field.value.trim() && field.value.trim()!==draft && !confirm('Replace the current lesson focus?'))return;
+      field.value=draft;
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      status.textContent='Focus added. You can review it again in step 3.';
+    };
+    $('practiceDraft').oninput=()=>{$('practiceMessage').textContent='Choose Use as lesson focus to apply this text.';};
 
     // Template packs: save several lesson-plan formats, pick one per lesson.
     let templates=[], selectedTemplateId=null, planTemplateId=null;
@@ -6281,9 +6303,19 @@
       window.launchTeachLiveSample();
     };
     $('teachGoals').onclick=()=>presentLive(()=>[{subject:ctx?.subject,plan:{...collectPlan(),topic:ctx?.topic||'Today’s lesson'}}]);
-    $('teachLive').onclick=()=>presentLive(()=>{
+    $('teachLive').onclick=()=>presentLive(async signal=>{
       const edits=collectEdits(true);
       const deck=applyEditsToDeck(lastDeckPreview,edits);
+      if (!smartMathsPilot && currentDeckId && (deck.lessonPurpose || 'lesson') === 'lesson') {
+        try {
+          const response=await fetch('/api/decks/'+encodeURIComponent(currentDeckId)+'/live-steps',{
+            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits}),
+            signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])
+          });
+          if(response.ok) return [{...deck,options:(await response.json()).options || []}];
+        } catch { /* Keep ordinary slides available during connection issues. */ }
+        if(!signal.aborted)toast('Teaching steps unavailable. Showing the slides without extra animations.');
+      }
       const options=lessonSteps?.id===currentDeckId&&lessonSteps.key===JSON.stringify(edits)&&$('teachingOn').checked
         ?lessonSteps.options.filter(p=>lessonSteps.chosen.has(p.index)).map(p=>({...p,frames:p.alternatives?.[lessonSteps.designs?.[p.index]]||p.frames})):[];
       return [{...deck,options}];
@@ -8265,6 +8297,10 @@
         return;
       }
       setActiveNav('homeBtn');
+      if(new URLSearchParams(location.search).get('from')==='student360' && !currentDeckId){
+        setStartMode('plan',true);
+        $('practiceBridge').hidden=false;
+      }
       // Show the contextual guide button (nav "Guide" link is always available)
 
       // The tour is available on demand, without interrupting a teacher's first action.

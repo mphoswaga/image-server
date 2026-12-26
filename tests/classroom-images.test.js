@@ -171,3 +171,18 @@ test("The primary generator reuses briefs, prioritises tasks over covers, and ke
   assert.equal(requests.length - before, 4);
   assert.equal(second[4].relpath, result[4].relpath);
 });
+
+test("automatic stock screening checks the specific device, image dimensions and pixel contrast", async()=>{
+  const {usableStockPhoto,choosePhoto}=require("../lesson-artwork");
+  const {mediaWriteDir}=require("../media");
+  const sharp=require("sharp");
+  assert.equal(choosePhoto([{description:"computer input mouse"}],"computer input keyboard"),undefined);
+  const dir=mediaWriteDir("screen");
+  const image={relpath:"screen/photo.png"};
+  const save=async size=>sharp({create:{width:size,height:size,channels:3,background:"white"}}).png().toFile(path.join(dir,"photo.png"));
+  await save(16);assert.equal(await usableStockPhoto(image),false);
+  await save(300);assert.equal(await usableStockPhoto(image),false);
+  await sharp({create:{width:300,height:300,channels:3,background:"white"}})
+    .composite([{input:{create:{width:100,height:100,channels:3,background:"black"}}}]).png().toFile(path.join(dir,"photo.png"));
+  assert.equal(await usableStockPhoto(image),true);
+});

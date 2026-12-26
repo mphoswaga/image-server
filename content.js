@@ -1019,7 +1019,7 @@ async function generateContent(subject, topic, slideCount, grade = 'middle schoo
     assessmentManifest,
     assessmentDeckPolicyVersion: 4,
     activityQuestionPolicyVersion: 2,
-    classroomVisualVersion: 7,
+    classroomVisualVersion: 8,
     ...(extras.teachingAnimations && lessonPurpose==="lesson"?{teachingAnimationsVersion:2}:{}),
     successCriteriaSlideVersion: 1,
     successCriteria: extras.successCriteria || [],

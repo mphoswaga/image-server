@@ -259,7 +259,7 @@ async function selectImages(slides, subject, topic, sourceImages = [], preset = 
 
   const used = new Set();
   const chosen = [];
-  const { artworkForDeck, photoMatch, choosePhoto } = require('./lesson-artwork');
+  const { artworkForDeck, photoMatch, choosePhoto, usableStockPhoto } = require('./lesson-artwork');
   const usedPhotos = new Set();
   const artwork = primary
     ? await artworkForDeck({ slides, subject, topic, preset, grade, uploads: uploadedImages, library: LIBRARY.images, save: addLibraryImages })
@@ -299,7 +299,7 @@ async function selectImages(slides, subject, topic, sourceImages = [], preset = 
     const photo = primary && slide.picturePurpose === 'photo';
     if (photo) {
       const match = photoMatch(uploadedImages, slide.imageQuery, used) || photoMatch(pool, slide.imageQuery, used);
-      if (match) {
+      if (match && await usableStockPhoto(match)) {
         if (match.unsplashId) usedPhotos.add(match.unsplashId);
         used.add(match.relpath);
         chosen.push(match);
@@ -322,6 +322,7 @@ async function selectImages(slides, subject, topic, sourceImages = [], preset = 
       console.log(`No strong match for "${slide.imageQuery}" → rewritten to "${rewrittenQ}" — fetching from Unsplash…`);
       fetched = await fetchUnsplashImage({ query: rewrittenQ, subject, topic, publicDir: MEDIA_DIR, choose: photo ? results => choosePhoto(results.filter(item => !usedPhotos.has(item.id)), rewrittenQ) : undefined });
     }
+    if (photo && fetched && !await usableStockPhoto(fetched)) fetched = null;
     if (fetched) {
       if (fetched.unsplashId) usedPhotos.add(fetched.unsplashId);
       pool.push(fetched);

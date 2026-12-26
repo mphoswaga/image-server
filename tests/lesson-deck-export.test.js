@@ -87,3 +87,12 @@ test('classic saved tables retain native cells and explicit click-to-reveal answ
  const buffer=await exportDeck(deck);validateAlignedExport(buffer,deck);
  const xml=new PizZip(buffer).file('ppt/slides/slide1.xml').asText();assert.match(xml,/<a:tbl>/);assert.match(xml,/The drawing app is software/);assert.match(xml,/clickEffect/);
 });
+
+test("reject orphaned animation targets and missing embedded images",async()=>{
+  const d=fixture(), bytes=await exportDeck(d), path="ppt/slides/slide1.xml";
+  for (const [tag,expected] of [['<p:spTgt spid="999999"/>',/missing object/],['<a:blip r:embed="rId999999"/>',/missing picture|missing ppt/]]) {
+    const zip = new PizZip(bytes);
+    zip.file(path, zip.file(path).asText().replace('</p:sld>',tag+'</p:sld>'));
+    assert.throws(()=>validateAlignedExport(zip.generate({type:'nodebuffer'}),d),expected);
+  }
+});

@@ -119,6 +119,29 @@ function presentation(record, preview) {
   }
   return decks;
 }
+// Share the saved lesson projection without exposing the workspace or enabling exports.
+function liveSteps(decks, applyDeckEdits) {
+  return (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!req.userId || req.user?.role === "student" || req.user?.accessMode === "newsletter")
+      return res.sendStatus(403);
+    const deck = decks.get(req.params.id);
+    if (!deck || deck.ownerId !== req.userId || !teachable(deck)) return res.sendStatus(404);
+    const edits = req.body?.edits ?? [];
+    if (!Array.isArray(edits) || edits.length > 100 || edits.some(e =>
+      !Number.isInteger(e?.index) || e.index < 0 || e.index >= deck.slides.length))
+      return res.sendStatus(400);
+    try {
+      const snapshot = structuredClone(deck);
+      applyDeckEdits(snapshot, edits);
+      const [view] = presentation({deckSnapshots:[{deck:snapshot}]}, s => s);
+      return res.json({options:view?.options || []});
+    } catch {
+      return res.sendStatus(400);
+    }
+  };
+}
+
 function register(app, auth, workspaces, preview) {
   app.get("/api/lesson-workspaces/:id/live", auth, (req, res) => {
     res.set("Cache-Control", "private, no-store");
@@ -133,4 +156,4 @@ function register(app, auth, workspaces, preview) {
     return res.json({ decks: presentation(record, preview) });
   });
 }
-module.exports = { presentation, register, canPresent };
+module.exports = { presentation, register, canPresent, liveSteps };
