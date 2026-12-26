@@ -46,6 +46,9 @@ function landscape(width) {
    <g class="goods">${contents}</g></g>
    <g class="gem" transform="translate(${-sign * 99} -34) scale(.8)">${crystal}</g>
    </g>
+   <g class="digger"><g class="body">${worker}</g>
+    <g class="chips" fill="#e9a759"><circle r="3" cx="21" cy="4"/><circle r="2.5" cx="27" cy="-4"/><circle r="2" cx="24" cy="10"/></g>
+   </g>
    <g class="runner"><g class="body">${worker}<g class="load">${dirt}</g></g>
    <text class="zzz" x="-14" y="-25" font-size="19" fill="#fff3c4" font-weight="bold">z Z</text></g>
    </g>`;
@@ -58,6 +61,15 @@ function landscape(width) {
  </defs>
  <image href="${asset}living-underground.webp" width="${width}" height="540" preserveAspectRatio="xMidYMid slice"/>
  <rect width="100%" height="100%" fill="url(#shade)"/>
+ <path d="M-10 517Q${mid} 498 ${width + 10} 517" fill="none" stroke="#150e0c" stroke-width="56"/>
+ <path d="M-10 517Q${mid} 498 ${width + 10} 517" fill="none" stroke="#673917" stroke-width="3"/>
+ ${[0, 1, 2]
+   .map(
+     () => `<g class="forager"><g class="body">${worker}
+ <path d="M-2 -13Q-11-43-43-35Q-38-10-2-13" fill="#9fc561" stroke="#446435" stroke-width="2"/>
+ <path d="M4-9L-36-31" stroke="#42622c" stroke-width="2"/></g></g>`,
+   )
+   .join('')}
  <path class="shaft" d="M${mid} 30V470" stroke="#ae6e3c" stroke-width="56" stroke-linecap="round" pathLength="440"/>
  <path class="shaft" d="M${mid} 30V470" stroke="#2d150e" stroke-width="48" stroke-linecap="round" pathLength="440"/>
  <ellipse id="glow" rx="204" ry="145" fill="url(#pool)"/>
@@ -82,7 +94,7 @@ export function createNest(el) {
     data,
     active = false,
     celebrate = 0;
-  let porter, glow, royal, shaft, descent;
+  let foragers, porter, glow, royal, shaft, descent;
   function layout() {
     if (!active || !el.clientHeight) return;
     const w = Math.round(
@@ -92,6 +104,8 @@ export function createNest(el) {
     width = w;
     el.innerHTML = landscape(w);
     sites = [...el.querySelectorAll('.site')].map((node) => ({
+      node,
+      digger: node.querySelector('.digger'),
       bore: node.querySelector('.bore'),
       room: node.querySelector('.room'),
       goods: [...node.querySelector('.goods').children],
@@ -101,6 +115,7 @@ export function createNest(el) {
       path: node.querySelector('.bore path'),
       length: node.querySelector('.bore path').getTotalLength(),
     }));
+    foragers = el.querySelectorAll('.forager');
     porter = el.querySelector('.porter');
     glow = el.querySelector('#glow');
     royal = el.querySelector('.royal');
@@ -113,17 +128,34 @@ export function createNest(el) {
     const { room, fraction, crowns } = data;
     const i = Math.min(room, 5);
     const y = 119 + Math.floor(i / 2) * 148 + (i % 2) * 36;
-    descent = y;
-    shaft.forEach((p) => p.setAttribute('stroke-dasharray', y - 25 + ' 500'));
+    // Begin near the centre, opening space below as the first chamber grows.
+    const shift = room === 0 ? 126 * (1 - fraction) : 0;
+    descent = y + shift;
+    shaft.forEach((p) =>
+      p.setAttribute('stroke-dasharray', descent - 25 + ' 500'),
+    );
     glow.setAttribute(
       'cx',
       width / 2 + (i % 2 ? 1 : -1) * width * 0.31 * clamp(fraction * 2 + 0.15),
     );
-    glow.setAttribute('cy', y);
+    glow.setAttribute('cy', descent);
     el.querySelector('.crest').style.opacity = crowns ? 1 : 0;
     sites.forEach((s, j) => {
+      if (j > room && s.hidden) return;
+      s.hidden = j > room;
+      s.node.style.display = s.hidden ? 'none' : '';
+      if (s.hidden) return;
+      const rowY = 119 + Math.floor(j / 2) * 148 + (j % 2) * 36 + shift;
+      s.node.setAttribute('transform', `translate(${width / 2} ${rowY})`);
       const progress = j < room ? 1 : j === room ? fraction : 0;
-      s.reach = progress ? clamp(0.14 + progress * 2) : j === room ? 0.14 : 0;
+      s.reach = clamp(0.28 + progress * 1.6);
+      const sign = j % 2 ? 1 : -1;
+      const tip = s.path.getPointAtLength(s.reach * s.length);
+      s.digger.style.display = j === room ? '' : 'none';
+      s.digger.setAttribute(
+        'transform',
+        `translate(${sign * tip.x} ${tip.y}) scale(${sign * 0.9} .9)`,
+      );
       s.bore.setAttribute('stroke-dasharray', 100 * s.reach + ' 120');
       s.room.setAttribute(
         'transform',
@@ -145,12 +177,13 @@ export function createNest(el) {
     if (!width) return;
     const t = reduced.matches ? 0.22 : phase;
     sites.forEach((s, j) => {
-      if (!s.reach) return;
+      if (s.hidden) return;
       const u = (t / (4 + j * 0.3) + 0.17 + j * 0.23) % 1;
       const back = u > 0.5,
         sign = j % 2 ? 1 : -1;
       const point = s.path.getPointAtLength(
-        (1 - Math.abs(2 * u - 1)) * s.reach * s.length,
+        (1 - Math.abs(2 * u - 1)) *
+          Math.max(0, s.reach * s.length - (j === data.room ? 35 : 0)),
       );
       const bob = Math.sin(t * 14 + j) * 1.4;
       s.ant.setAttribute(
@@ -158,6 +191,13 @@ export function createNest(el) {
         `translate(${sign * point.x} ${point.y + bob}) scale(${sign * (back ? -1 : 1) * 0.84} .84)`,
       );
       s.load.style.opacity = back ? 1 : 0;
+    });
+    foragers.forEach((ant, i) => {
+      const f = (t / 20 + i * 0.33 + 0.1) % 1;
+      ant.setAttribute(
+        'transform',
+        `translate(${f * (width + 110) - 55} ${504 - 38 * f * (1 - f) + Math.sin(t * 11 + i) * 1.6})`,
+      );
     });
     const u = (t / 5 + 0.65) % 1;
     porter.setAttribute(
@@ -221,8 +261,9 @@ export function createNest(el) {
       if (state === 'preview') celebrate = 0;
       data = next;
       active = true;
-      el.dataset.state = state;
-      el.dataset.speed = String(data.speed);
+      if (el.dataset.state !== state) el.dataset.state = state;
+      if (el.dataset.speed !== String(data.speed))
+        el.dataset.speed = String(data.speed);
       if (!width) layout();
       if (changed) {
         construct();

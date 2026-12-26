@@ -329,3 +329,38 @@ test('focus view digs, sleeps and resumes without banking practice', async ({
   await page.click('#void');
   await expect(page.locator('#map')).toContainText('Level 0');
 });
+
+test('workers carry leaves, sleep when noisy and wake on a real animation frame', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(mockDevice);
+  await page.goto('/class-cup.html');
+  await page.fill('#nickname', 'Oak');
+  await page.press('#nickname', 'Enter');
+  await page.evaluate(() => {
+    window.calls = 1;
+  });
+  await page.click('#start');
+  const field = page.locator('#garden');
+  const worker = field.locator('.forager').first();
+  const position = () => worker.getAttribute('transform');
+  const first = await position();
+  await expect.poll(position).not.toEqual(first);
+  await page.evaluate(() => {
+    window.input = 0.15;
+  });
+  await expect(field).toHaveAttribute('data-state', 'out');
+  await expect(field.locator('.zzz').first()).toBeVisible();
+  const paused = await position();
+  await expect(page.locator('#clock')).not.toHaveText(
+    await page.locator('#clock').textContent(),
+  );
+  expect(await position()).toBe(paused);
+  await page.evaluate(() => {
+    window.input = 0.005;
+  });
+  await expect(field).toHaveAttribute('data-state', 'lit');
+  await expect.poll(position).not.toEqual(paused);
+  await page.click('#void');
+});

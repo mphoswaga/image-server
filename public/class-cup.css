@@ -720,3 +720,38 @@ body.focus {
     padding: 6px;
   }
 }
+#garden .digger .body {
+  animation: digging 0.78s ease-in-out infinite alternate;
+}
+#garden .chips {
+  animation: soil 1.56s ease-out infinite;
+}
+#garden[data-speed='0'] .chips {
+  visibility: hidden;
+}
+#garden[data-state='dim'] .chips {
+  visibility: hidden;
+}
+@keyframes digging {
+  from {
+    transform: rotate(-17deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes soil {
+  0%,
+  44% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  95%,
+  100% {
+    opacity: 0;
+    transform: translate(-27px, 13px);
+  }
+}
