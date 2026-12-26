@@ -192,7 +192,20 @@ $('map').onclick = () => {
     g.crowns +
     ' golden queen' +
     (g.crowns === 1 ? '' : 's');
-  drawColony($('habitat'), total);
+  let previous = false;
+  const toggle = $('previousDistrict');
+  toggle.hidden = !g.crowns || total === g.crowns * 1800000;
+  function district() {
+    drawColony($('habitat'), previous ? g.crowns * 1800000 : total);
+    toggle.textContent = previous
+      ? 'Return to current district'
+      : 'Show completed district';
+  }
+  district();
+  toggle.onclick = () => {
+    previous = !previous;
+    district();
+  };
   $('nextRoom').textContent =
     time(total) +
     ' earned · ' +
@@ -203,7 +216,10 @@ $('map').onclick = () => {
   $('road').replaceChildren(
     ...milestones.map(([minute, title], i) => {
       const li = document.createElement('li');
-      li.textContent = (i < g.level % 6 ? '✓ ' : minute + 'm · ') + title;
+      li.textContent =
+        (i < (total && total === g.crowns * 1800000 ? 6 : g.level % 6)
+          ? '✓ '
+          : minute + 'm · ') + title;
       return li;
     }),
   );
@@ -462,7 +478,8 @@ function finish() {
     ? 'MANUAL PRACTICE · UNRANKED'
     : 'MIC ROUND';
   $('winner').textContent = selected().name;
-  $('score').textContent = seconds(score.ms) + ' within target';
+  $('score').textContent =
+    (score.ms > 120000 ? time(score.ms) : seconds(score.ms)) + ' within target';
   $('outcome').textContent =
     goal + (score.reached ? ' goal reached!' : ' goal not reached');
   const g = growth(total);

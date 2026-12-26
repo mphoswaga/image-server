@@ -50,7 +50,8 @@ const art = [
 export function drawColony(el, ms, before = ms) {
   const { level, crowns } = growth(ms);
   const old = growth(before).level;
-  const base = Math.max(0, Math.floor((level - 1) / 6)) * 6;
+  // Keep the queen on screen until the next district starts earning time.
+  const base = ms > 0 && ms === 1800000 * crowns ? level - 6 : crowns * 6;
   const rooms = [
     [156, 110],
     [444, 148],
@@ -70,13 +71,15 @@ export function drawColony(el, ms, before = ms) {
       <g transform="translate(${x} ${y})"><g class="interior">
       <image x="-122" y="-65" width="244" height="122" href="${asset}living-chamber.webp"/>
       ${open ? art[i] : `<text y="8">${milestones[i][0]} min</text>`}
-      </g><text y="62">${milestones[i][1]}</text></g></g>`;
+      </g><rect x="-128" y="40" width="256" height="31" rx="15" fill="#301910" opacity=".94"/><text y="62">${milestones[i][1]}</text></g></g>`;
     })
     .join('');
   el.innerHTML = `<svg viewBox="0 0 600 520" aria-hidden="true" class="burrow">
     <image href="${asset}living-underground.webp" width="600" height="520" preserveAspectRatio="xMidYMid slice"/>
     <path d="M300 28V${rooms[Math.max(0, level - base - 1)][1] - 45}" stroke="#381b11" stroke-width="32" stroke-linecap="round"/>
     ${built}
+    <path d="M300 30V${rooms[Math.max(0, level - base - 1)][1] - 50}" stroke="#da9445" stroke-width="14" stroke-linecap="round"/>
+
     <image href="${asset}pip-worker.webp" x="245" y="0" width="110" height="74"/>
     <g class="scout"><g transform="translate(300 106) rotate(90) scale(.72)">${worker}</g></g>
     </svg>`;

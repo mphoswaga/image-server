@@ -404,9 +404,7 @@ th {
 .burrow text {
   font: bold 19px system-ui;
   fill: #fff5d0;
-  stroke: #401d13;
-  stroke-width: 5;
-  paint-order: stroke;
+  text-shadow: 0 1px 3px #24170a;
   text-anchor: middle;
 }
 .locked image,
@@ -499,5 +497,33 @@ th {
   }
   .ant2 {
     transform: translateX(430px);
+  }
+}
+
+.revealMap .burrow {
+  animation: descend 1.1s ease-out;
+}
+@keyframes descend {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (min-width: 851px) {
+  #setup .wide {
+    margin-top: 9px;
+  }
+  #setup label {
+    margin-top: 9px;
+  }
+  #setup p {
+    font-size: 15px;
+  }
+  #setup h2 {
+    font-size: 32px;
+    margin-bottom: 14px;
+  }
+  #panel {
+    padding: clamp(20px, 2.2vw, 32px);
   }
 }
