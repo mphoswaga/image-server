@@ -5,8 +5,8 @@ import {
   weekKey,
   milestones,
 } from './class-cup-growth.mjs';
-import { trail, drawColony } from './class-cup-art.mjs';
-import { createLantern } from './class-cup-lantern.mjs';
+import { drawColony } from './class-cup-art.mjs';
+import { createNest } from './class-cup-nest.mjs';
 import { Round, result } from './class-cup-round.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -63,6 +63,7 @@ window.addEventListener('storage', (e) => {
   }
 });
 function mapLabel() {
+  nest.show(selected()?.total || 0, 'preview');
   if (selected())
     $('map').textContent =
       'View colony · Level ' + growth(selected().total || 0).level;
@@ -226,15 +227,13 @@ $('map').onclick = () => {
   $('atlas').showModal();
 };
 const scene = $('scene');
-const lantern = scene.querySelector('svg');
-const flame = createLantern(lantern);
-const ants = $('trail');
-trail(ants);
+const garden = $('garden');
+const nest = createNest(garden);
 const caption = $('caption');
 const labels = {
-  lit: 'Within target',
-  dim: 'Lower the volume',
-  out: 'Wick out',
+  lit: 'Building',
+  dim: 'Quieter, please',
+  out: 'Ants sleeping',
   waiting: 'No signal',
 };
 let round, frame, mic, checkTimeout, paused;
@@ -257,13 +256,9 @@ function reset() {
   release();
   round = null;
   scene.classList.remove('finished');
-  scene.replaceChildren(lantern, ants, caption);
-  ants.speed = null;
-  for (const a of ants.getAnimations({ subtree: true }))
-    a.updatePlaybackRate(1);
-  scene.dataset.light = 'lit';
-  flame.set('lit', 0);
-  caption.textContent = 'Keep the lantern lit';
+  document.body.classList.remove('focus');
+  scene.replaceChildren(garden, caption);
+  caption.textContent = 'Quiet time grows your colony';
   $('live').hidden = $('result').hidden = true;
   $('summary').hidden = $('setup').hidden = false;
   refresh();
@@ -379,22 +374,9 @@ function tick(initial) {
         Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
       $('earned').textContent = seconds(round.earned);
       document.querySelector('progress').value = round.earned;
-      scene.dataset.light = round.state;
       const ratio = round.level / round.target;
-      flame.set(round.state, ratio);
-      const speed =
-        round.state === 'lit'
-          ? ratio < 0.55
-            ? 1.5
-            : 1
-          : round.state === 'dim'
-            ? 0.35
-            : 0;
-      if (ants.speed !== speed) {
-        ants.speed = speed;
-        for (const animation of ants.getAnimations({ subtree: true }))
-          animation.updatePlaybackRate(speed);
-      }
+      nest.show((selected().total || 0) + round.earned, round.state, ratio);
+      document.body.dataset.sound = round.state;
       const g = growth((selected().total || 0) + round.earned);
       const label = g.next + ' in ' + time(g.left);
       if ($('milestone').textContent !== label)
@@ -415,6 +397,8 @@ function begin(manual, input = 0) {
 
   $('mode').textContent = manual ? 'MANUAL PRACTICE · UNRANKED' : 'MIC ROUND';
   $('current').textContent = selected().name;
+  document.body.classList.add('focus');
+  $('signal').append(caption);
   $('setup').hidden = $('summary').hidden = true;
   $('live').hidden = false;
   $('toggle').hidden = !manual;
@@ -505,7 +489,8 @@ function finish() {
   $('summary').hidden = $('result').hidden = false;
   $('result').querySelector('details').open = false;
   scene.classList.add('finished');
-  flame.stop();
+  nest.stop();
+  document.body.classList.remove('focus');
   const map = document.createElement('div');
   map.className = 'revealMap';
   scene.replaceChildren(map, caption);
