@@ -236,6 +236,8 @@ $('map').onclick = () => {
 const scene = $('scene');
 const garden = $('garden');
 const nest = createNest(garden);
+const watch = $('watch');
+watch.onclick = () => nest.replay();
 const caption = $('caption');
 const labels = {
   lit: 'Building',
@@ -264,7 +266,7 @@ function reset() {
   round = null;
   scene.classList.remove('finished');
   document.body.classList.remove('focus');
-  scene.replaceChildren(garden, caption);
+  scene.replaceChildren(garden, watch, caption);
   caption.textContent = 'Quiet time grows your colony';
   $('live').hidden = $('result').hidden = true;
   $('summary').hidden = $('setup').hidden = false;

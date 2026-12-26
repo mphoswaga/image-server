@@ -80,8 +80,12 @@ function landscape(width) {
  <g class="crest" transform="translate(64 4) scale(.75)">${crown}</g></g>
  <g class="porter"><g class="body">${worker}<g class="load">${dirt}</g></g></g>
  ${Array.from(
-   { length: helperLimit },
+   { length: helperLimit + 1 },
    () => `<g class="helper" display="none">
+ <g class="shine">
+ <ellipse rx="63" ry="55" fill="url(#pool)"/>
+ ${Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${45 * i}) translate(0 -32)" d="M0-6L1-1L5 0L1 1L0 6L-1 1L-5 0L-1-1Z" fill="#fff0aa"/>`).join('')}
+ </g>
  <g class="newAnt"><g class="body">${worker}<path d="M-8-6L-4 3" stroke="#9fecd6" stroke-width="5"/><g class="load">${dirt}</g></g></g>
  <g class="egg" fill="#ffebb3" stroke="#bb7a34" stroke-width="1.5">
  <path class="top" d="M-14 0Q-12-24 0-24T14 0L7-6L0 0L-7-6Z"/>
@@ -93,7 +97,15 @@ function landscape(width) {
  ${Array.from({ length: 14 }, (_, i) => `<path transform="translate(${mid + Math.cos((i * 3.14) / 7) * 166} ${257 + Math.sin((i * 3.14) / 7) * 126})" d="M-7 0Q0 0 0-13Q0 0 7 0Q0 0 0 13Q0 0-7 0" fill="#ffe79c"/>`).join('')}</g></svg>`;
 }
 export function createNest(el) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let override = false,
+    hatchClock = 0,
+    demoStart = 0;
+  const preference = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = {
+    get matches() {
+      return preference.matches && !override;
+    },
+  };
   let width = 0,
     frame = 0,
     last = 0,
@@ -129,6 +141,7 @@ export function createNest(el) {
     helpers = [...el.querySelectorAll('.helper')].map((node) => ({
       node,
       ant: node.querySelector('.newAnt'),
+      shine: node.querySelector('.shine'),
       egg: node.querySelector('.egg'),
       load: node.querySelector('.load'),
       top: node.querySelector('.top'),
@@ -216,18 +229,39 @@ export function createNest(el) {
       );
       s.load.style.opacity = back ? 1 : 0;
     });
+    // Use a separate, unscored actor on the setup screen.
+    const preview = data.preview && !reduced.matches;
+    const previewAge = (hatchClock - demoStart) % 11;
+    const demo = helpers[helperLimit];
+    if (preview && previewAge < 5.8) demo.node.removeAttribute('display');
+    else demo.node.setAttribute('display', 'none');
     // Send the newest recruits along the active branch and spread older ones
     // across the previous tunnels. Carry soil only on the trip home.
-    helpers.forEach(({ node, ant, egg, load, top, bottom }, i) => {
-      if (i >= data.helpers) return;
+    helpers.forEach(({ node, ant, egg, load, top, bottom, shine }, i) => {
+      const sample = i === helperLimit;
+      if (sample ? !preview || previewAge >= 5.8 : i >= data.helpers) return;
       const branches = Math.min(6, data.room + 1);
-      const j = branches - 1 - (i % branches);
+      const j = branches - 1 - (sample ? 0 : i % branches);
       const site = sites[j];
       const sign = j % 2 ? 1 : -1;
-      const age = i === birth && !reduced.matches ? phase - birthTime : 10;
-      const burst = clamp((age - 0.45) / 0.7);
-      const travel = clamp((age - 1.1) / 1.6);
-      const startY = descent - 36;
+      const age = sample
+        ? previewAge
+        : i === birth && !reduced.matches
+          ? hatchClock - birthTime
+          : 10;
+      const burst = clamp((age - 1.35) / 1.1);
+      const u = clamp((age - 3.35) / 1.85);
+      const travel = u * u * (3 - 2 * u);
+      const startY = 268;
+      const scale = 1 + (1 - travel) * 2.8;
+      const wiggle = age < 1.35 ? Math.sin(age * 19) * 9 : 0;
+      const pop = Math.sin(Math.PI * burst);
+      shine.style.opacity = (1 - travel) * (0.52 + 0.48 * pop);
+      shine.setAttribute(
+        'transform',
+        `rotate(${Math.min(5, age) * 8}) scale(${0.84 + 0.23 * pop})`,
+      );
+      if (sample) node.style.opacity = clamp((5.8 - age) / 0.6);
       const cycle = (t / 8 + (i + 0.5) * 0.381966) % 1;
       const back = cycle > 0.5;
       const distance = 1 - Math.abs(2 * cycle - 1);
@@ -235,10 +269,13 @@ export function createNest(el) {
         distance * Math.max(0, site.reach * site.length - 22),
       );
       const y = site.y + point.y + (back ? -10 : 10);
-      const x = width / 2 + sign * point.x * travel;
+      const x =
+        width / 2 +
+        sign * point.x * travel -
+        sign * Math.min(152, width * 0.19) * (1 - travel);
       node.setAttribute(
         'transform',
-        `translate(${x} ${startY + (y - startY) * travel})`,
+        `translate(${x} ${startY + (y - startY) * travel - 30 * Math.sin(Math.PI * travel)}) rotate(${wiggle}) scale(${scale})`,
       );
       egg.style.opacity = 1 - burst;
       top.setAttribute(
@@ -246,10 +283,10 @@ export function createNest(el) {
         `translate(0 ${-burst * 20}) rotate(${-burst * 36})`,
       );
       bottom.setAttribute('transform', `translate(0 ${burst * 8})`);
-      const size = burst * 0.61;
+      const size = burst * (0.78 + 0.14 * pop);
       ant.setAttribute(
         'transform',
-        `scale(${sign * (back ? -1 : 1) * size} ${size})`,
+        `translate(0 ${-6 * pop}) scale(${sign * (back ? -1 : 1) * size} ${size})`,
       );
       load.style.opacity = back && travel === 1 ? 1 : 0;
     });
@@ -274,6 +311,8 @@ export function createNest(el) {
     if (now - last >= 40) {
       const delta = Math.min(0.1, (now - last) / 1000);
       phase += delta * data.speed;
+      if (data.speed) hatchClock += delta;
+      if (override && hatchClock - demoStart >= 5.8) override = false;
       celebrate = Math.max(0, celebrate - delta);
       last = now;
       move();
@@ -298,16 +337,26 @@ export function createNest(el) {
   }
   new ResizeObserver(layout).observe(el);
   document.addEventListener('visibilitychange', schedule);
-  reduced.addEventListener('change', () => {
+  preference.addEventListener('change', () => {
+    override = false;
     celebrate = 0;
     move();
     schedule();
   });
   return {
     stop,
+    replay() {
+      override = true;
+      demoStart = hatchClock;
+      move();
+      schedule();
+    },
     show(ms, state, ratio, count = 0) {
       const next = buildState(ms, state, ratio);
       next.helpers = count;
+      next.preview = state === 'preview';
+      if (!next.preview) override = false;
+      if (next.preview && !data?.preview) demoStart = hatchClock;
       if (
         state === 'preview' ||
         !active ||
@@ -317,10 +366,11 @@ export function createNest(el) {
         birth = -1;
       else if (count > data.helpers) {
         birth = count - 1;
-        birthTime = phase;
+        birthTime = hatchClock;
       }
       const changed =
         !active ||
+        next.preview !== data.preview ||
         next.level !== data.level ||
         next.fraction !== data.fraction ||
         next.room !== data.room;
@@ -340,7 +390,7 @@ export function createNest(el) {
       if (!width) layout();
       if (changed) {
         construct();
-        if (reduced.matches || !data.speed) move();
+        if (reduced.matches || !data.speed || next.preview) move();
       }
       schedule();
     },
