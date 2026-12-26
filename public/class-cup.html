@@ -17,7 +17,7 @@
       <div class="brand">
         <img src="/lessonscope-logo.svg" alt="LessonScope" />Class Cup
       </div>
-      <button id="summary">Session results</button>
+      <button id="summary">Weekly Cup</button>
     </header>
     <main>
       <section id="scene" data-light="lit">
@@ -133,11 +133,12 @@
             </g>
           </g>
         </svg>
+        <div id="trail" aria-hidden="true"></div>
         <h1 id="caption">Keep the lantern lit</h1>
       </section>
       <section id="panel">
         <div id="setup">
-          <strong>2 MIN ROUND · 90 SEC GOAL</strong>
+          <strong>Living colony · Class Cup</strong>
           <h2>Choose a class</h2>
           <div id="picker" hidden>
             <label for="classes">Class nickname</label>
@@ -160,6 +161,13 @@
             <button id="cancel" type="button" hidden>Cancel</button>
           </form>
           <div id="controls" hidden>
+            <button id="map" class="wide">View colony</button>
+            <label for="minutes">Focus time · 75% quiet goal</label>
+            <select id="minutes">
+              <option value="2">2 minutes</option><option value="5">5 minutes</option>
+              <option value="10">10 minutes</option><option value="15">15 minutes</option>
+              <option value="20">20 minutes</option><option value="30">30 minutes</option>
+            </select>
             <label for="target"
               >Volume target · <output id="value"></output
             ></label>
@@ -178,8 +186,7 @@
           <button id="manual" class="wide">Manual practice · no mic</button>
           <p role="status" id="notice"></p>
           <p>
-            Every 30s within target earns a chamber. Noise never takes time
-            away. Mic volume stays on this device. No recording.
+            Quiet time builds tunnels. Noise pauses growth. Finish a mic round to bank progress. Practice is just for fun. No audio is recorded or sent.
           </p>
         </div>
         <div id="live" hidden>
@@ -187,7 +194,8 @@
           <h2 id="current"></h2>
           <div id="clock" role="timer"></div>
           <progress aria-label="Time within target" max="120000"></progress>
-          <p><b id="earned"></b> within target · Goal 90s</p>
+          <p><b id="earned"></b> within target · Goal <span id="goal"></span></p>
+          <div id="dig"><b id="milestone"></b><div class="track"><div id="fill"></div></div></div>
           <button id="toggle" class="wide">Pause credit</button>
           <button id="void" class="wide">Stop &amp; void</button>
         </div>
@@ -196,45 +204,41 @@
           <h2 id="winner"></h2>
           <h2 id="score"></h2>
           <p id="outcome"></p>
+          <p id="unlocks"></p>
           <details>
-            <summary>Preview next ICT lesson</summary>
+            <summary>Next lesson’s game</summary>
             <p id="reward"></p>
-            Preview only. Nothing has been scheduled or launched.
+            
           </details>
-          <button id="again" class="primary wide">Choose next class</button>
+          <button id="replay" class="wide">Replay reveal</button><button id="again" class="primary wide">Choose next class</button>
         </div>
       </section>
     </main>
     <footer>
-      <span id="privacy"
-        >Private guest session · Closing this tab can erase classes and
-        results.</span
-      >
-      <div id="signup" hidden>
-        <a
-          href="https://educscope.com/account?mode=signup"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Sign up</a
-        >
-        · Saving classes and results for next week is coming later. Guest data
-        won’t transfer.
-      </div>
+      <label class="remember"><input type="checkbox" id="keep"/> Remember classes and colonies on this browser</label>
+      <span id="privacy" role="status">Private guest session · Closing this tab can erase progress.</span>
     </footer>
-    <dialog>
-      <h2>Session results</h2>
-      <p>Private · latest mic round per class</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Class</th>
-            <th>Within target</th>
-            <th>Practice only</th>
-          </tr>
-        </thead>
+    <dialog id="cup">
+      <h2>Weekly Cup</h2>
+      <div class="row"><button id="past">Last week</button><button id="now">This week</button></div>
+      <p id="week"></p>
+      <table id="ranking">
+        <thead><tr><th>Rank</th><th>Class</th><th>Quiet %</th><th>Level</th></tr></thead>
         <tbody></tbody>
       </table>
+      <b id="champion"></b>
+      <p>All completed mic rounds on this browser count, weighted by duration. Ties share first place. Agree on the same volume target before playing.</p>
+      <details><summary>Latest rounds</summary>
+        <table id="latest"><thead><tr><th>Class</th><th>Within target</th><th>Practice only</th></tr></thead><tbody></tbody></table>
+      </details>
       <form method="dialog"><button class="wide">Close</button></form>
+    </dialog>
+    <dialog id="atlas">
+      <strong id="atlasName"></strong><h2 id="atlasTitle"></h2>
+      <div id="habitat"></div>
+      <p id="nextRoom"></p>
+      <ol id="road"></ol>
+      <form method="dialog"><button class="wide primary">Back to class</button></form>
     </dialog>
   </body>
 </html>

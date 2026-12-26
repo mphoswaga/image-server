@@ -1,26 +1,76 @@
+import {
+  growth,
+  record,
+  standings,
+  weekKey,
+  milestones,
+} from './class-cup-growth.mjs';
+import { trail, drawColony } from './class-cup-art.mjs';
 import { createLantern } from './class-cup-lantern.mjs';
 import { Round, result } from './class-cup-round.mjs';
 
 const $ = (id) => document.getElementById(id);
 const key = 'lessonscope.class-cup.v1';
 let session = { classes: [], selected: 0, target: 25 };
-const storageWarning = () =>
-  ($('privacy').textContent =
-    'Storage unavailable. Refreshing will erase this guest session.');
+const keep = $('keep');
+function storageWarning() {
+  $('privacy').textContent =
+    'Storage unavailable. Changes may be lost when you close this tab.';
+}
 try {
-  session = JSON.parse(sessionStorage.getItem(key)) || session;
+  const saved = localStorage.getItem(key);
+  keep.checked = !!saved;
+  session = JSON.parse(saved || sessionStorage.getItem(key)) || session;
+  if (saved)
+    $('privacy').textContent =
+      'Saved on this browser. Anyone using this profile can see these nicknames. Uncheck to remove the saved copy.';
 } catch {
   storageWarning();
 }
-
 function persist() {
   try {
-    sessionStorage.setItem(key, JSON.stringify(session));
+    if (keep.checked) {
+      localStorage.setItem(key, JSON.stringify(session));
+      sessionStorage.removeItem(key);
+      $('privacy').textContent =
+        'Saved on this browser. Anyone using this profile can see these nicknames. Uncheck to remove the saved copy.';
+    } else {
+      sessionStorage.setItem(key, JSON.stringify(session));
+      $('privacy').textContent =
+        'Private guest session · Closing this tab can erase progress.';
+    }
   } catch {
     storageWarning();
   }
 }
-
+keep.onchange = () => {
+  if (!keep.checked) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      keep.checked = true;
+      $('privacy').textContent = 'Could not remove the saved copy.';
+      return;
+    }
+  }
+  persist();
+};
+window.addEventListener('storage', (e) => {
+  if (e.key === key && keep.checked) {
+    keep.checked = false;
+    $('privacy').textContent =
+      'Saved classes changed in another tab. Reload before continuing. This tab is now temporary.';
+  }
+});
+function mapLabel() {
+  if (selected())
+    $('map').textContent =
+      'View colony · Level ' + growth(selected().total || 0).level;
+}
+$('minutes').onchange = () => {
+  session.minutes = Number($('minutes').value);
+  persist();
+};
 const selected = () => session.classes[session.selected];
 const seconds = (ms) => Math.floor(ms / 1000) + 's';
 const notice = (message) => ($('notice').textContent = message);
@@ -42,7 +92,8 @@ function refresh() {
   $('classes').selectedIndex = session.selected;
   $('picker').hidden = $('controls').hidden = !selected();
   $('editor').hidden = !!selected();
-  $('signup').hidden = !session.classes.some((c) => c.mic || c.practice);
+  $('minutes').value = session.minutes || 2;
+  mapLabel();
   $('target').value = $('value').textContent = session.target;
   notice('');
 }
@@ -76,6 +127,7 @@ $('editor').onsubmit = (event) => {
 };
 $('classes').onchange = () => {
   session.selected = $('classes').selectedIndex;
+  mapLabel();
   persist();
 };
 $('target').oninput = () => {
@@ -83,9 +135,36 @@ $('target').oninput = () => {
   $('value').textContent = session.target;
   persist();
 };
+function winners(rows) {
+  return rows
+    .filter((r) => r.rank === 1 && r.points > 0)
+    .map((r) => r.name)
+    .join(' & ');
+}
+function board(offset) {
+  const week = weekKey(new Date(), offset);
+  const rows = standings(session.classes, week);
+  $('week').textContent = 'Week starting ' + week;
+  $('past').disabled = offset === -1;
+  $('now').disabled = offset === 0;
+  const body = $('ranking').tBodies[0];
+  body.replaceChildren();
+  for (const r of rows) {
+    const tr = body.insertRow();
+    for (const v of [r.rank, r.name, r.points / 10 + '%', r.level])
+      tr.insertCell().textContent = v;
+  }
+  const names = winners(rows);
+  $('champion').textContent = names
+    ? (offset ? 'Game choice this week · ' : 'Leading for next week · ') + names
+    : 'No quiet time banked this week.';
+}
+$('past').onclick = () => board(-1);
+$('now').onclick = () => board(0);
 $('summary').onclick = () => {
   release();
-  const body = document.querySelector('tbody');
+  board(0);
+  const body = $('latest').tBodies[0];
   body.replaceChildren();
   for (const c of session.classes) {
     const row = body.insertRow();
@@ -95,12 +174,46 @@ $('summary').onclick = () => {
     ])
       row.insertCell().textContent = value;
   }
-  document.querySelector('dialog').showModal();
+  $('cup').showModal();
 };
-
+const time = (ms) =>
+  ms < 60000
+    ? Math.ceil(ms / 1000) + 's'
+    : Math.floor(ms / 60000) + 'm ' + Math.floor((ms % 60000) / 1000) + 's';
+$('map').onclick = () => {
+  release();
+  const total = selected().total || 0;
+  const g = growth(total);
+  $('atlasName').textContent = selected().name;
+  $('atlasTitle').textContent =
+    'Level ' +
+    g.level +
+    ' · ' +
+    g.crowns +
+    ' golden queen' +
+    (g.crowns === 1 ? '' : 's');
+  drawColony($('habitat'), total);
+  $('nextRoom').textContent =
+    time(total) +
+    ' earned · ' +
+    time(g.left) +
+    ' until ' +
+    g.next +
+    '. Each queen starts a new district.';
+  $('road').replaceChildren(
+    ...milestones.map(([minute, title], i) => {
+      const li = document.createElement('li');
+      li.textContent = (i < g.level % 6 ? '✓ ' : minute + 'm · ') + title;
+      return li;
+    }),
+  );
+  $('atlas').showModal();
+};
 const scene = $('scene');
 const lantern = scene.querySelector('svg');
 const flame = createLantern(lantern);
+const ants = $('trail');
+trail(ants);
 const caption = $('caption');
 const labels = {
   lit: 'Within target',
@@ -128,7 +241,10 @@ function reset() {
   release();
   round = null;
   scene.classList.remove('finished');
-  scene.replaceChildren(lantern, caption);
+  scene.replaceChildren(lantern, ants, caption);
+  ants.speed = null;
+  for (const a of ants.getAnimations({ subtree: true }))
+    a.updatePlaybackRate(1);
   scene.dataset.light = 'lit';
   flame.set('lit', 0);
   caption.textContent = 'Keep the lantern lit';
@@ -248,7 +364,26 @@ function tick(initial) {
       $('earned').textContent = seconds(round.earned);
       document.querySelector('progress').value = round.earned;
       scene.dataset.light = round.state;
-      flame.set(round.state, round.level / round.target);
+      const ratio = round.level / round.target;
+      flame.set(round.state, ratio);
+      const speed =
+        round.state === 'lit'
+          ? ratio < 0.55
+            ? 1.5
+            : 1
+          : round.state === 'dim'
+            ? 0.35
+            : 0;
+      if (ants.speed !== speed) {
+        ants.speed = speed;
+        for (const animation of ants.getAnimations({ subtree: true }))
+          animation.updatePlaybackRate(speed);
+      }
+      const g = growth((selected().total || 0) + round.earned);
+      const label = g.next + ' in ' + time(g.left);
+      if ($('milestone').textContent !== label)
+        $('milestone').textContent = label;
+      $('fill').style.transform = 'scaleX(' + g.fraction + ')';
       caption.textContent =
         round.manual && paused ? 'Credit paused' : labels[round.state];
       if (!round.remaining) return finish();
@@ -270,8 +405,12 @@ function begin(manual, input = 0) {
   $('toggle').textContent = 'Pause credit';
   $(manual ? 'toggle' : 'void').focus({ preventScroll: true });
   window.scrollTo(0, 0);
-  $('signup').hidden = true;
-  round = new Round(performance.now(), session.target, manual);
+
+  const length = Number($('minutes').value) * 60000;
+  document.querySelector('progress').max = length;
+  $('goal').textContent = time(length * 0.75);
+  round = new Round(performance.now(), session.target, manual, length);
+  round.week = weekKey();
   tick(input);
 }
 
@@ -311,65 +450,58 @@ window.addEventListener('pagehide', () => {
 
 function finish() {
   release();
-  const score = result(round.earned, round.manual);
+  const score = result(round.earned, round.manual, round.length);
+  const before = selected().total || 0;
+  const total = before + score.ms;
+  const week = round.week;
+  const goal = time(round.length * 0.75);
+  record(selected(), score, round.length, week);
   round = null;
-  selected()[score.manual ? 'practice' : 'mic'] = score;
   persist();
   $('kind').textContent = score.manual
     ? 'MANUAL PRACTICE · UNRANKED'
     : 'MIC ROUND';
   $('winner').textContent = selected().name;
   $('score').textContent = seconds(score.ms) + ' within target';
-  $('outcome').textContent = score.reached
-    ? '90s goal reached!'
-    : '90s goal not reached';
-  $('reward').textContent =
-    (score.reached
-      ? 'At 90s, the teacher can approve a short game for this class next ICT lesson. '
-      : 'Reach 90s to qualify for a teacher-approved game next ICT lesson. ') +
-    (session.classes.length > 1
-      ? 'In a future weekly Cup, tied leaders could choose together.'
-      : 'With one class, no comparison is needed.');
+  $('outcome').textContent =
+    goal + (score.reached ? ' goal reached!' : ' goal not reached');
+  const g = growth(total);
+  const unlocked = Array.from(
+    { length: g.level - growth(before).level },
+    (_, i) => milestones[(growth(before).level + i) % 6][1],
+  );
+  $('unlocks').textContent =
+    (score.manual ? 'Preview only · ' : '') +
+    (unlocked.length ? 'Unlocked ' + unlocked.join(', ') + '. ' : '') +
+    time(g.left) +
+    ' until ' +
+    g.next +
+    '.';
+  const names = winners(standings(session.classes, week));
+  $('reward').textContent = score.manual
+    ? 'Practice does not enter the Cup.'
+    : names
+      ? names +
+        ' currently lead. The weekly winners choose a teacher-approved game next week.'
+      : 'Bank quiet time to enter the Cup.';
   $('live').hidden = true;
-  $('summary').hidden = $('result').hidden = $('signup').hidden = false;
-  document.querySelector('details').open = false;
-  colony(score.chambers);
-  $('again').focus({ preventScroll: true });
-  window.scrollTo(0, 0);
-}
-
-function colony(count) {
-  const svg = lantern.cloneNode(false);
-  // Only fixed artwork and numeric positions enter this SVG.
-  svg.innerHTML =
-    `
-    <rect width="600" height="520" fill="#10283b"/>
-    <path d="M0 105Q115 118 236 85Q300 22 364 85Q490 119 600 105V426H0Z" fill="#6e423a" stroke="#a2c975" stroke-width="12"/>
-    <path d="M300 73V370M40 255l75 12m355-28 85-14M56 377l70 12" stroke="#482e32" stroke-width="21" stroke-linecap="round"/>
-    <defs><g id="ant" fill="#351f29" stroke="#351f29" stroke-width="3">
-    <ellipse rx="10" ry="7"/><circle cx="14" r="4"/><circle cx="25" r="6"/>
-    <path d="M10 1l-7 9m11-8v9m4-9 5 9m0-14-3-11m8 11 6-9"/></g></defs>
-    <use href="#ant" transform="translate(258 48)"/>
-    ` +
-    [
-      [160, 166],
-      [443, 207],
-      [155, 316],
-      [439, 355],
-    ]
-      .slice(0, count)
-      .map(
-        ([x, y], i) => `
-    <g class="chamber">
-    <path d="M300 ${y - 36} Q300 ${y} ${x} ${y}" fill="none" stroke="#ffcd81" stroke-width="22"/>
-    <ellipse cx="${x}" cy="${y}" rx="91" ry="49" fill="#ffcd81"/>
-    <use href="#ant" transform="translate(${x - 31} ${y + 7}) scale(1.35)"/>
-    <text x="${x + 29}" y="${y + 13}" font-size="34" font-weight="700" fill="#482e32">${i + 1}</text></g>`,
-      )
-      .join('');
+  $('summary').hidden = $('result').hidden = false;
+  $('result').querySelector('details').open = false;
   scene.classList.add('finished');
   flame.stop();
-  scene.replaceChildren(svg, caption);
-  caption.textContent = count + ' of 4 chambers';
+  const map = document.createElement('div');
+  map.className = 'revealMap';
+  scene.replaceChildren(map, caption);
+  caption.textContent =
+    (score.manual ? 'Preview · ' : '') +
+    'Level ' +
+    g.level +
+    ' · ' +
+    g.crowns +
+    ' crowns';
+  $('replay').onclick = () => drawColony(map, total, before);
+  $('replay').onclick();
+  $('again').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
 refresh();

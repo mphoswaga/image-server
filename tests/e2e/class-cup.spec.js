@@ -48,7 +48,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   page.on('request', (req) => {
     if (
       req.method() !== 'GET' ||
-      !/^\/(class-cup(-round|-lantern)?\.(html|css|mjs)|lessonscope-logo\.svg)$/.test(
+      !/^\/(class-cup(-round|-lantern|-art|-growth)?\.(html|css|mjs)|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen)\.webp|lessonscope-logo\.svg)$/.test(
         new URL(req.url()).pathname + new URL(req.url()).search,
       )
     )
@@ -106,10 +106,10 @@ test('standalone guest rounds', async ({ page }, info) => {
   await click('start');
   await page.clock.runFor(120100);
   await expect(page.locator('#score')).toHaveText('120s within target');
-  await expect(page.locator('.chamber')).toHaveCount(4);
+  await expect(page.locator('.built')).toHaveCount(1);
   expect(
     await page
-      .locator('.chamber')
+      .locator('.newRoom .interior')
       .first()
       .evaluate((el) => getComputedStyle(el).animationName),
   ).toBe('none');
@@ -128,7 +128,13 @@ test('standalone guest rounds', async ({ page }, info) => {
   await click('start');
   await page.clock.runFor(120100);
   await click('summary');
-  await expect(page.locator('tbody td')).toHaveText([
+  await expect(page.locator('#ranking tbody td')).toHaveText([
+    '1',
+    'Mint Orbit',
+    '50%',
+    '1',
+  ]);
+  await expect(page.locator('#latest tbody td')).toHaveText([
     'Mint Orbit',
     '0s',
     '120s',
@@ -256,4 +262,29 @@ test('live low-level Web Audio signal earns time without hardware', async ({
   await page.click('#void');
   expect(await page.evaluate(() => window.track.readyState)).toBe('ended');
   await page.evaluate(() => window.source.close());
+});
+
+test('optional local saving, map, long practice and removal', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.goto('/class-cup.html');
+  await page.fill('#nickname', 'Honeydew');
+  await page.press('#nickname', 'Enter');
+  await page.check('#keep');
+  await page.selectOption('#minutes', '5');
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect(page.locator('#classes option')).toHaveText('Honeydew');
+  await page.click('#map');
+  await expect(page.locator('#road li')).toHaveCount(6);
+  await page.keyboard.press('Escape');
+  await page.click('#manual');
+  await expect(page.locator('#goal')).toHaveText('3m 45s');
+  await page.click('#void');
+  await page.uncheck('#keep');
+  expect(
+    await page.evaluate(() => localStorage.getItem('lessonscope.class-cup.v1')),
+  ).toBeNull();
 });

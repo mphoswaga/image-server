@@ -1,17 +1,23 @@
 export const duration = 120000;
 export const goal = 90000;
 
-export function result(ms, manual) {
-  return { ms, manual, chambers: Math.floor(ms / 30000), reached: ms >= goal };
+export function result(ms, manual, length = duration) {
+  return {
+    ms,
+    manual,
+    chambers: Math.floor(ms / 30000),
+    reached: ms >= (length * goal) / duration,
+  };
 }
 
 // Levels are relative RMS units. Smooth in real time, independently of frame rate.
 export class Round {
-  constructor(start, target, manual = false) {
+  constructor(start, target, manual = false, length = duration) {
+    this.length = length;
     this.start = this.last = start;
     this.target = target;
     this.manual = manual;
-    this.remainingUs = duration * 1000;
+    this.remainingUs = this.length * 1000;
     this.earnedUs = 0;
     this.disconnect();
   }
@@ -36,7 +42,7 @@ export class Round {
     // Subtract integer timestamps so fractional frames cannot turn 120s
     // into 119.999999s and cost a class its fourth chamber.
     const elapsedUs = Math.round((now - this.start) * 1000);
-    const remainingUs = Math.max(0, duration * 1000 - elapsedUs);
+    const remainingUs = Math.max(0, this.length * 1000 - elapsedUs);
     const dtUs = this.remainingUs - remainingUs;
     this.last = now;
     this.remainingUs = remainingUs;

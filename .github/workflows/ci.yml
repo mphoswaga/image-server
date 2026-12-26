@@ -40,4 +40,4 @@ jobs:
           node-version: '20'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test teach-live.spec.js practice-bridge.spec.js install-app.spec.js --project=windows-100
+      - run: npx playwright test class-cup.spec.js teach-live.spec.js practice-bridge.spec.js install-app.spec.js --project=windows-100
