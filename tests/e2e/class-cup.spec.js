@@ -478,3 +478,40 @@ test('teacher saves a completed round and resumes a private roster without brows
     await other.close();
   }
 });
+
+test('ColonyQuest artwork is visible in the rendered nest', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/class-cup.html');
+  const scene = page.locator('#garden');
+  await expect(scene.locator('image[href$="pip-worker.webp"]')).toHaveCount(1);
+  await expect(scene.locator('image[href$="queen.webp"]')).toHaveCount(1);
+  // Check actual pixels, since an SVG reference may exist but fail to paint.
+  const colours = async () => {
+    const png = await scene.screenshot();
+    return page.evaluate(async (encoded) => {
+      const bytes = Uint8Array.from(atob(encoded), (s) => s.charCodeAt(0));
+      const image = await createImageBitmap(
+        new Blob([bytes], { type: 'image/png' }),
+      );
+      const c = document.createElement('canvas');
+      c.width = image.width;
+      c.height = image.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const pix = ctx.getImageData(0, 0, c.width, c.height).data;
+      let scarf = 0,
+        cape = 0;
+      for (let i = 0; i < pix.length; i += 4) {
+        const r = pix[i],
+          g = pix[i + 1],
+          b = pix[i + 2];
+        if (g > r + 35 && b > r + 28 && g > 65) scarf++;
+        if (b > g + 32 && r > g + 25 && b > 85) cape++;
+      }
+      return scarf > 8 && cape > 20;
+    }, png.toString('base64'));
+  };
+  await expect.poll(colours).toBe(true);
+});

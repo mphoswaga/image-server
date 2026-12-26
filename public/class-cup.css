@@ -275,17 +275,17 @@ th {
   padding: 8px 10px 24px;
 }
 .stride {
-  animation: walk 0.34s ease-in-out infinite alternate;
+  animation: step 0.29s ease-in-out infinite alternate;
 }
-.back {
-  animation-delay: -0.34s;
+.stride.back {
+  animation-delay: -0.29s;
 }
-@keyframes walk {
+@keyframes step {
   from {
-    transform: skewX(-21deg);
+    transform: rotate(-10deg);
   }
   to {
-    transform: skewX(21deg);
+    transform: rotate(10deg) translateY(-9px);
   }
 }
 .remember {
@@ -504,24 +504,36 @@ th {
   transform-box: fill-box;
   transform-origin: center bottom;
 }
-.shut,
 .zzz {
   display: none;
 }
-#garden[data-speed='0'] :is(.eye, .load) {
+#garden[data-speed='0'] .load {
   display: none;
 }
-#garden[data-speed='0'] :is(.shut, .zzz) {
+#garden[data-speed='0'] .zzz {
   display: block;
 }
 #garden[data-speed='0'] * {
   animation-play-state: paused;
 }
 #garden[data-speed='0'] .body {
-  transform: translateY(4px) scaleY(0.8);
+  transform: translateY(3px) rotate(6deg);
 }
 #garden[data-state='dim'] .stride {
   animation-duration: 0.8s;
+}
+#garden[data-speed='0'] .lid {
+  opacity: 1;
+  animation: none;
+}
+#garden[data-speed='0'] .stride {
+  animation: none;
+}
+#garden[data-state='dim'] .stride.back {
+  animation-delay: -0.8s;
+}
+#garden[data-speed='1.45'] .stride.back {
+  animation-delay: -0.2s;
 }
 #garden[data-state='dim'] .body {
   animation: listen 1.9s ease-in-out infinite alternate;
@@ -790,25 +802,72 @@ body.focus {
   color: #075d4e;
   background: #eef7ec;
 }
-.queen .royalHead,
-.queen .feeler,
-.queen .blink,
-.queen .breath {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-}
 .royalHead {
-  animation: nod 3.7s ease-in-out infinite alternate;
+  animation: nod 3.6s ease-in-out infinite alternate;
 }
 .feeler {
-  animation: sense 1.9s ease-in-out infinite alternate;
+  animation: probe 1.6s ease-in-out infinite alternate;
 }
-.blink {
+.feeler.other {
+  animation-delay: -1.35s;
+  animation-duration: 1.95s;
+}
+.pip .feeler {
+  animation-duration: 0.75s;
+}
+.pip .feeler.other {
+  animation-delay: -0.65s;
+}
+.lid {
+  opacity: 0;
   animation: blink 4.6s infinite;
-  transform-origin: center !important;
+}
+.pip .lid {
+  animation-delay: -2s;
 }
 .breath {
-  animation: breathe 2.3s ease-in-out infinite alternate;
+  animation: breathe 2.4s ease-in-out infinite alternate;
+}
+.pack {
+  animation: pack 0.29s ease-in-out infinite alternate;
+}
+@keyframes pack {
+  to {
+    transform: translateY(-3px);
+  }
+}
+@keyframes nod {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+@keyframes probe {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+@keyframes blink {
+  0%,
+  45%,
+  50%,
+  100% {
+    opacity: 0;
+  }
+  46%,
+  49% {
+    opacity: 1;
+  }
+}
+@keyframes breathe {
+  to {
+    transform: scale(1.018, 1.035);
+  }
 }
 .mote {
   animation: drift 7s ease-in-out infinite alternate;
@@ -820,35 +879,6 @@ body.focus {
 .mote:nth-child(3n) {
   animation-delay: -2s;
   animation-duration: 9s;
-}
-@keyframes nod {
-  from {
-    transform: rotate(-6deg);
-  }
-  to {
-    transform: rotate(7deg) translateY(3px);
-  }
-}
-@keyframes sense {
-  to {
-    transform: scaleX(0.86) rotate(-6deg);
-  }
-}
-@keyframes blink {
-  0%,
-  45%,
-  49%,
-  100% {
-    transform: scaleY(1);
-  }
-  47% {
-    transform: scaleY(0.05);
-  }
-}
-@keyframes breathe {
-  to {
-    transform: scale(1.035, 1.12);
-  }
 }
 @keyframes drift {
   0% {

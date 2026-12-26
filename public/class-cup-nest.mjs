@@ -1,4 +1,4 @@
-import { worker, art } from './class-cup-art.mjs';
+import { cast, art } from './class-cup-art.mjs';
 import { growth, helperLimit } from './class-cup-growth.mjs';
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const asset = '/assets/colonyquest/';
@@ -19,22 +19,8 @@ export function buildState(ms, state, ratio = 1) {
 }
 const crystal = `<g stroke="#c8fff8" stroke-width="1.1"><path fill="#3d9ca8" d="M-10 4L-17-13L-10-18L0-4L4-30L12-34L16-20L8 6Z"/><path fill="#70edd9" d="M4 4L4-30L12-34L9-19Z"/><path fill="#8ae5fb" d="M-9 3L-17-13L-10-18Z"/></g>`;
 const dirt =
-  '<path fill="#c58242" stroke="#5d3019" stroke-width="2" d="M-21-12L-24-20L-15-26L-4-23L-2-15L-12-11Z"/>';
-const queen = `<g class="queen" stroke="#492017" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
- <ellipse cy="20" rx="64" ry="7" fill="#190a08" stroke="none" opacity=".62"/>
- <path d="M-13 5l-13 14h-7M-4 4l-5 17h-7M5 6l7 15h8M12 2l16 16h8" fill="none" stroke-width="4"/>
- <g class="breath"><ellipse cx="-29" cy="1" rx="31" ry="16" fill="url(#ruby)"/>
- <path d="M-46-11q8 10-1 22M-30-14q9 14 0 30" fill="none" stroke="#ffb646" stroke-width="4"/>
- <ellipse rx="17" ry="13" fill="url(#ruby)"/><path d="M-10-6Q-31-27-56 8Q-29 0-11 9Z" fill="#8d51b7" stroke="#ffc963"/>
- <circle cx="6" cy="-5" r="6" fill="#74ffdf" stroke="#ffcb49"/></g>
- <g class="royalHead">
- <g class="feeler" fill="#ffd67b"><path d="M12-23Q-2-49-18-30M39-24Q60-46 65-28" fill="none" stroke="#fc9b39" stroke-width="3"/><circle cx="-18" cy="-30" r="4"/><circle cx="65" cy="-28" r="4"/></g>
- <ellipse cx="27" cy="-10" rx="24" ry="21" fill="url(#amber)"/>
- <g class="eye blink"><ellipse cx="20" cy="-12" rx="5.5" ry="7" fill="#321928"/><ellipse cx="39" cy="-12" rx="5" ry="7" fill="#321928"/><path d="M21-15h1m17 0h1" stroke="white" stroke-width="4"/></g>
- <path class="shut" d="M14-10q6 6 12 0m7 0q6 6 12 0" fill="none"/>
- <path d="M24-2q6 7 12-1" fill="none"/>
- <path d="M11-28L5-45L18-38L25-53L33-38L46-46L41-29Z" fill="#ffc12e" stroke="#fff39a"/><path d="M25-44l5 7-5 5-5-5Z" fill="#db2456" stroke="none"/>
- </g></g>`;
+  '<path fill="#c58242" stroke="#5d3019" stroke-width="2" d="M-18-10L-22-16L-13-24L-4-23L-2-15L-10-10Z"/>';
+const { defs, worker, queen } = cast('nest');
 // Only constant artwork and numeric coordinates are inserted into the SVG.
 function landscape(width) {
   const mid = width / 2,
@@ -60,15 +46,14 @@ function landscape(width) {
    <g class="gem" transform="translate(${-sign * 99} -34) scale(.8)">${crystal}</g>
    </g>
    <g class="runner"><g class="body">${worker}<g class="load">${dirt}</g></g>
-   <g class="chips" fill="#ffcc68"><circle r="3" cx="21" cy="4"/><circle r="2.5" cx="27" cy="-4"/><circle r="2" cx="24" cy="10"/></g>
+   <g class="chips" fill="#ffcc68"><circle r="3" cx="24" cy="4"/><circle r="2.5" cx="27" cy="-4"/><circle r="2" cx="24" cy="10"/></g>
    <text class="zzz" x="-14" y="-25" font-size="19" fill="#fff3c4" font-weight="bold">z Z</text></g>
    </g>`;
     })
     .join('');
   return `<svg viewBox="0 0 ${width} 540" aria-hidden="true">
+ ${defs}
  <defs>
- <radialGradient id="amber" cx=".35" cy=".25" r=".78"><stop stop-color="#ffde7f"/><stop offset=".6" stop-color="#ff8c32"/><stop offset="1" stop-color="#c54119"/></radialGradient>
- <radialGradient id="ruby" cx=".3" cy=".15" r=".9"><stop stop-color="#ffb72a"/><stop offset=".5" stop-color="#df4923"/><stop offset="1" stop-color="#702030"/></radialGradient>
  <radialGradient id="pool"><stop stop-color="#ffb94c" stop-opacity=".64"/><stop offset="1" stop-color="#ff962c" stop-opacity="0"/></radialGradient>
  <linearGradient id="shade" x2="0" y2="1"><stop stop-color="#271109" stop-opacity="0"/><stop offset="1" stop-color="#130a0b" stop-opacity=".76"/></linearGradient>
  </defs>
@@ -92,7 +77,7 @@ function landscape(width) {
  <ellipse rx="63" ry="55" fill="url(#pool)"/>
  ${Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${45 * i}) translate(0 -32)" d="M0-6L1-1L5 0L1 1L0 6L-1 1L-5 0L-1-1Z" fill="#fff0aa"/>`).join('')}
  </g>
- <g class="newAnt"><g class="body">${worker}<path d="M-8-6L-4 3" stroke="#9fecd6" stroke-width="5"/><g class="load">${dirt}</g></g></g>
+ <g class="newAnt"><g class="body">${worker}<g class="load">${dirt}</g></g></g>
  <g class="egg" fill="#ffebb3" stroke="#bb7a34" stroke-width="1.5">
  <path class="top" d="M-14 0Q-12-24 0-24T14 0L7-6L0 0L-7-6Z"/>
  <path class="bottom" d="M-14 0L-7-6L0 0L7-6L14 0C14 22-14 22-14 0Z"/></g></g>`,
