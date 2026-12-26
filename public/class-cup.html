@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Class Cup · LessonScope</title>
+    <link rel="icon" href="/lessonscope-logo.svg" />
+    <link rel="stylesheet" href="/class-cup.css" />
+    <script type="module" src="/class-cup.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="/lessonscope-logo.svg" alt="LessonScope" />Class Cup
+      </div>
+      <button id="summary">Session results</button>
+    </header>
+    <main>
+      <section id="scene" data-light="lit">
+        <svg viewBox="0 0 600 520" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1">
+              <stop stop-color="#101f45" />
+              <stop offset=".63" stop-color="#416691" />
+              <stop offset=".85" stop-color="#f49e78" />
+            </linearGradient>
+            <radialGradient id="halo">
+              <stop stop-color="#ffda67" />
+              <stop offset="1" stop-color="#ff9420" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="brass">
+              <stop stop-color="#956039" />
+              <stop offset=".3" stop-color="#ffe39a" />
+              <stop offset=".7" stop-color="#d68c48" />
+              <stop offset="1" stop-color="#76432e" />
+            </linearGradient>
+            <path
+              id="fir"
+              d="M0 0l-18 40 10-3-19 34 13-4-23 40h74L14 67l13 4L8 37l10 3Z"
+            />
+            <pattern
+              id="stars"
+              width="183"
+              height="152"
+              patternUnits="userSpaceOnUse"
+              fill="#fffade"
+            >
+              <circle cx="24" cy="33" r="1.7" />
+              <circle cx="65" cy="124" r="2" />
+              <circle cx="129" cy="77" r="1" />
+              <path d="M141 15l2 7 6 2-6 2-2 7-2-7-6-2 6-2Z" />
+            </pattern>
+          </defs>
+          <rect width="600" height="520" fill="url(#sky)" />
+          <rect width="600" height="319" fill="url(#stars)" />
+          <path d="M98 65a37 37 0 1 0 43 49A43 43 0 0 1 98 65" fill="#fff2c9" />
+          <path
+            fill="#284367"
+            d="M0 252l88 45 71-56 142 122 149-120 33 16 65-69 52 33v240H0Z"
+          />
+          <path fill="#183755" d="M0 243q131 39 326 159L600 247v215H0Z" />
+          <g fill="#10283b">
+            <use href="#fir" transform="translate(34 181) scale(2.2)" />
+            <use href="#fir" transform="translate(103 269) scale(1.5)" />
+            <use href="#fir" transform="translate(489 252) scale(1.6)" />
+            <use href="#fir" transform="translate(569 157) scale(2.5)" />
+            <path d="M0 365Q310 439 600 352V520H0Z" />
+          </g>
+          <ellipse cx="300" cy="407" rx="167" ry="12" fill="#091c2d" />
+          <g
+            id="lamp"
+            stroke="#291e25"
+            stroke-width="6"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M239 182C180 30 420 30 361 182"
+              stroke="#cc904d"
+              stroke-width="9"
+              fill="none"
+            />
+            <path
+              d="M225 196Q186 359 246 365H354Q414 359 375 196Z"
+              fill="#fff3c2"
+              fill-opacity=".17"
+            />
+            <circle
+              class="glow"
+              cx="300"
+              cy="281"
+              r="200"
+              fill="url(#halo)"
+              stroke="none"
+            />
+            <path
+              d="M201 209L273 146V127H327V146L399 209Z M217 356H383L404 398H196Z"
+              fill="url(#brass)"
+            />
+            <path
+              d="M222 210l13 145m143-145-13 145"
+              stroke="url(#brass)"
+              stroke-width="13"
+            />
+            <path d="M256 355l17-26h54l17 26Z" fill="url(#brass)" />
+            <path d="M300 329v-20" stroke-width="10" />
+            <g id="fire" stroke="none">
+              <path
+                fill="#ff8c23"
+                d="M300 321C236 309 305 252 291 222Q371 302 300 321"
+              />
+              <path
+                fill="#fff8bc"
+                d="M300 321Q267 314 303 262Q337 315 300 321"
+              />
+            </g>
+            <path
+              stroke="#ffedb9"
+              fill="none"
+              stroke-linecap="round"
+              d="M250 233l-3 42M273 164l-35 30"
+            />
+          </g>
+        </svg>
+        <h1 id="caption">Keep the lantern lit</h1>
+      </section>
+      <section id="panel">
+        <div id="setup">
+          <strong>2 MIN ROUND · 90 SEC GOAL</strong>
+          <h2>Choose a class</h2>
+          <div id="picker" hidden>
+            <label for="classes">Class nickname</label>
+            <div class="row">
+              <select id="classes"></select
+              ><button id="rename">Rename</button><button id="add">Add</button>
+            </div>
+          </div>
+          <form id="editor">
+            <label for="nickname">Class nickname only</label>
+            <div class="row">
+              <input
+                id="nickname"
+                required
+                maxlength="28"
+                placeholder="e.g. Blue Comets"
+                autocomplete="off"
+              /><button class="primary" id="save">Create</button>
+            </div>
+            <button id="cancel" type="button" hidden>Cancel</button>
+          </form>
+          <div id="controls" hidden>
+            <label for="target"
+              >Volume target · <output id="value"></output
+            ></label>
+            <input id="target" type="range" min="1" max="100" value="25" />
+            <div id="check" hidden>
+              Room level · <output id="level"></output
+              ><meter aria-label="Relative room volume" max="100"></meter>
+              <p>
+                Set the target just above the usual room level. Mic check ends
+                after 30 seconds.
+              </p>
+            </div>
+            <button id="calibrate">Check mic</button>
+            <button id="start" class="primary wide">Start round</button>
+          </div>
+          <button id="manual" class="wide">Manual practice · no mic</button>
+          <p role="status" id="notice"></p>
+          <p>
+            Every 30s within target earns a chamber. Noise never takes time
+            away. Mic volume stays on this device. No recording.
+          </p>
+        </div>
+        <div id="live" hidden>
+          <strong id="mode"></strong>
+          <h2 id="current"></h2>
+          <div id="clock" role="timer"></div>
+          <progress aria-label="Time within target" max="120000"></progress>
+          <p><b id="earned"></b> within target · Goal 90s</p>
+          <button id="toggle" class="wide">Pause credit</button>
+          <button id="void" class="wide">Stop &amp; void</button>
+        </div>
+        <div id="result" hidden>
+          <strong id="kind"></strong>
+          <h2 id="winner"></h2>
+          <h2 id="score"></h2>
+          <p id="outcome"></p>
+          <details>
+            <summary>Preview next ICT lesson</summary>
+            <p id="reward"></p>
+            Preview only. Nothing has been scheduled or launched.
+          </details>
+          <button id="again" class="primary wide">Choose next class</button>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span id="privacy"
+        >Private guest session · Closing this tab can erase classes and
+        results.</span
+      >
+      <div id="signup" hidden>
+        <a
+          href="https://educscope.com/account?mode=signup"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Sign up</a
+        >
+        · Saving classes and results for next week is coming later. Guest data
+        won’t transfer.
+      </div>
+    </footer>
+    <dialog>
+      <h2>Session results</h2>
+      <p>Private · latest mic round per class</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Class</th>
+            <th>Within target</th>
+            <th>Practice only</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <form method="dialog"><button class="wide">Close</button></form>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,83 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { Round, result } = require('../public/class-cup-round.mjs');
+
+function feed(r, level, time, interval = 50) {
+  for (let elapsed = 0; elapsed < time; elapsed += interval)
+    r.sample(r.last + interval, level);
+}
+
+test('brief bumps, sustained noise and hysteresis at both thresholds', () => {
+  const r = new Round(0, 10);
+  r.sample(0, 5);
+  feed(r, 30, 100);
+  assert.ok(r.level > 5 && r.level < 30);
+  feed(r, 5, 1200);
+  assert.equal(r.earned, 1300);
+  feed(r, 12, 1500);
+  assert.equal(r.state, 'dim');
+  const earned = r.earned;
+  feed(r, 9.5, 1500);
+  assert.equal(r.state, 'dim');
+  feed(r, 22, 1500);
+  assert.equal(r.state, 'out');
+  feed(r, 19, 1500);
+  assert.equal(r.state, 'out');
+  feed(r, 16, 1500);
+  assert.equal(r.state, 'dim');
+  assert.equal(r.earned, earned);
+  feed(r, 8, 1800);
+  assert.ok(r.earned > earned);
+});
+
+test('actual elapsed time, boundaries and hard stop', () => {
+  for (const interval of [16, 100, 250]) {
+    const r = new Round(0, 10);
+    r.sample(0, 1);
+    feed(r, 1, 121000, interval);
+    assert.equal(r.earned, 120000);
+    assert.equal(r.remaining, 0);
+  }
+  for (const n of [1, 2, 3, 4]) {
+    assert.equal(result(n * 30000 - 1, false).chambers, n - 1);
+    assert.equal(result(n * 30000, false).chambers, n);
+  }
+  assert.equal(result(89999, false).reached, false);
+  assert.equal(result(90000, false).reached, true);
+});
+
+test('hidden, missing and stalled intervals earn nothing and consume clock', () => {
+  const r = new Round(0, 20);
+  r.sample(0, null);
+  feed(r, null, 1000);
+  r.sample(1100, 2);
+  r.sample(1200, null);
+  r.sample(60000, 1);
+  assert.equal(r.earned, 0);
+  r.sample(60100, 2);
+  r.sample(120000, 2);
+  assert.equal(r.earned, 100);
+  assert.equal(r.remaining, 0);
+});
+
+test('practice credits only unpaused time and preserves manual status', () => {
+  const r = new Round(0, 25, true);
+  r.sample(0, 0);
+  r.sample(150, 1000);
+  feed(r, 1000, 1000);
+  r.sample(1250, 0);
+  r.sample(1300, 0);
+  assert.deepEqual(result(r.earned, r.manual), {
+    ms: 200,
+    manual: true,
+    chambers: 0,
+    reached: false,
+  });
+});
+
+test('fractional browser timestamps preserve a perfect fourth chamber', () => {
+  const r = new Round(123.1, 25);
+  for (let time = r.start; time < 120250; time += 80.1) r.sample(time, 2);
+  assert.equal(r.earned, 120000);
+  assert.equal(result(r.earned, false).chambers, 4);
+});
