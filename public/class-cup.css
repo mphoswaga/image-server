@@ -207,31 +207,6 @@ th {
   padding: 8px 5px;
   border-bottom: 1px solid #bac4ce;
 }
-#fire,
-.glow {
-  transform-origin: 300px 320px;
-  transition:
-    opacity 0.45s,
-    transform 0.45s;
-}
-[data-light='lit'] #fire {
-  animation: breathe 3s ease-in-out infinite alternate;
-}
-[data-light='dim'] #fire {
-  transform: scale(0.48);
-}
-[data-light='dim'] .glow {
-  opacity: 0.25;
-}
-[data-light='out'] :is(#fire, .glow),
-[data-light='waiting'] :is(#fire, .glow) {
-  opacity: 0;
-}
-@keyframes breathe {
-  to {
-    transform: scale(0.96, 0.88) rotate(3deg);
-  }
-}
 .chamber {
   animation: reveal 0.55s backwards;
 }

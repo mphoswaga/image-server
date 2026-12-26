@@ -48,7 +48,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   page.on('request', (req) => {
     if (
       req.method() !== 'GET' ||
-      !/^\/(class-cup(-round)?\.(html|css|mjs)|lessonscope-logo\.svg)$/.test(
+      !/^\/(class-cup(-round|-lantern)?\.(html|css|mjs)|lessonscope-logo\.svg)$/.test(
         new URL(req.url()).pathname + new URL(req.url()).search,
       )
     )
