@@ -48,7 +48,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   page.on('request', (req) => {
     if (
       req.method() !== 'GET' ||
-      !/^\/(class-cup(-round|-lantern|-art|-growth)?\.(html|css|mjs)|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen)\.webp|lessonscope-logo\.svg)$/.test(
+      !/^\/(class-cup(-round|-nest|-art|-growth)?\.(html|css|mjs)|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen)\.webp|lessonscope-logo\.svg)$/.test(
         new URL(req.url()).pathname + new URL(req.url()).search,
       )
     )
@@ -287,4 +287,45 @@ test('optional local saving, map, long practice and removal', async ({
   expect(
     await page.evaluate(() => localStorage.getItem('lessonscope.class-cup.v1')),
   ).toBeNull();
+});
+
+test('focus view digs, sleeps and resumes without banking practice', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.goto('/class-cup.html');
+  await page.fill('#nickname', 'Builders');
+  await page.press('#nickname', 'Enter');
+  await page.click('#manual');
+  const tunnel = page.locator('#garden .bore').first();
+  const reach = () => tunnel.getAttribute('stroke-dasharray');
+  const start = await reach();
+  await page.clock.runFor(6000);
+  expect(await reach()).not.toEqual(start);
+  await page.click('#toggle');
+  await page.clock.runFor(300);
+  await expect(page.locator('#garden')).toHaveAttribute('data-speed', '0');
+  const asleep = await reach();
+  await page.clock.runFor(3000);
+  expect(await reach()).toEqual(asleep);
+  for (const [width, height] of [
+    [1366, 768],
+    [390, 844],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const bounds = await page.locator('#garden').boundingBox();
+    expect(bounds.height).toBeGreaterThan(height * 0.66);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.click('#toggle');
+  await page.clock.runFor(1400);
+  expect(await reach()).not.toEqual(asleep);
+  await page.click('#void');
+  await expect(page.locator('#map')).toContainText('Level 0');
 });

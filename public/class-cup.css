@@ -274,27 +274,6 @@ th {
   font-size: clamp(21px, 2.3vw, 34px);
   padding: 8px 10px 24px;
 }
-#scene:not(.finished) > svg {
-  margin-bottom: -10%;
-}
-#trail {
-  width: 100%;
-  position: relative;
-  display: grid;
-  justify-items: center;
-}
-#trail svg {
-  overflow: visible;
-}
-.march {
-  animation: forage 16s linear infinite;
-}
-.ant1 {
-  animation-delay: -6s;
-}
-.ant2 {
-  animation-delay: -12s;
-}
 .stride {
   animation: walk 0.34s ease-in-out infinite alternate;
 }
@@ -307,20 +286,6 @@ th {
   }
   to {
     transform: skewX(21deg);
-  }
-}
-@keyframes forage {
-  0% {
-    transform: translateX(0);
-    opacity: 0;
-  }
-  8%,
-  92% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(440px);
-    opacity: 0;
   }
 }
 .remember {
@@ -470,9 +435,6 @@ th {
   }
 }
 @media (max-width: 850px) {
-  #scene:not(.finished) > svg {
-    margin-bottom: -3.9vh;
-  }
   #scene h1 {
     padding-bottom: 15px;
   }
@@ -491,15 +453,6 @@ th {
     font-size: 14px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ant1 {
-    transform: translateX(210px);
-  }
-  .ant2 {
-    transform: translateX(430px);
-  }
-}
-
 .revealMap .burrow {
   animation: descend 1.1s ease-out;
 }
@@ -525,5 +478,245 @@ th {
   }
   #panel {
     padding: clamp(20px, 2.2vw, 32px);
+  }
+}
+#scene:not(.finished) {
+  background: #28130b;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#garden {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.15;
+  overflow: hidden;
+  background: #2b170e url('/assets/colonyquest/living-underground.webp')
+    center/cover;
+}
+#garden svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#garden .goods > g {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.shut,
+.zzz {
+  display: none;
+}
+#garden[data-speed='0'] :is(.eye, .load) {
+  display: none;
+}
+#garden[data-speed='0'] :is(.shut, .zzz) {
+  display: block;
+}
+#garden[data-speed='0'] * {
+  animation-play-state: paused;
+}
+#garden[data-speed='0'] .body {
+  transform: translateY(4px) scaleY(0.8);
+}
+#garden[data-state='dim'] .stride {
+  animation-duration: 0.8s;
+}
+#garden[data-state='dim'] .body {
+  animation: listen 1.9s ease-in-out infinite alternate;
+}
+@keyframes listen {
+  to {
+    transform: rotate(-16deg);
+  }
+}
+#garden[data-speed='1.45'] .stride {
+  animation-duration: 0.2s;
+}
+#garden[data-speed='0'] #glow {
+  opacity: 0.25;
+}
+#scene h1 {
+  padding: 16px;
+}
+body.focus {
+  background: #1d100b;
+}
+.focus header,
+.focus footer {
+  display: none;
+}
+.focus main {
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  border-radius: 0;
+}
+.focus #garden {
+  height: 100%;
+  aspect-ratio: auto;
+}
+.focus #scene {
+  min-height: 0;
+}
+.focus #panel {
+  background: #182c2c;
+  color: #fff7dd;
+  padding: 12px 2vw;
+}
+#live {
+  display: flex;
+  gap: 1.5vw;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+#team {
+  min-width: 0;
+  max-width: 16vw;
+}
+#mode {
+  font-size: 11px;
+  color: #a3d5bf;
+}
+#current {
+  font-size: 20px;
+  margin: 4px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#signal {
+  color: #99eec1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#signal::before {
+  content: '';
+  display: block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 12px currentColor;
+}
+[data-sound='dim'] #signal {
+  color: #ffcf76;
+}
+:is([data-sound='out'], [data-sound='waiting']) #signal {
+  color: #ffab94;
+}
+#signal h1 {
+  position: static;
+  font-size: clamp(16px, 1.6vw, 24px);
+  text-shadow: none;
+  text-align: left;
+}
+#live #clock {
+  font-size: clamp(28px, 3.4vw, 48px);
+}
+#live p,
+#live #dig {
+  font-size: clamp(13px, 1.2vw, 17px);
+  margin: 0;
+  color: inherit;
+}
+#live #dig {
+  flex: 1;
+  max-width: 28vw;
+  background: none;
+  padding: 0;
+}
+#live progress {
+  height: 14px;
+  accent-color: #8edab9;
+}
+#live .track {
+  background: #416059;
+}
+#live #fill {
+  background: #ffd375;
+}
+#actions {
+  display: flex;
+  gap: 6px;
+}
+#actions button {
+  background: #203d3b;
+  color: inherit;
+  margin: 0;
+  font-size: 14px;
+  min-height: 40px;
+}
+@media (max-width: 980px) {
+  #live {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 6px 12px;
+  }
+  #team {
+    display: none;
+  }
+  #actions {
+    grid-column: 3;
+    grid-row: 1/3;
+    flex-direction: column;
+  }
+  #live #dig {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: none;
+  }
+  #signal {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #live #clock {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #quota {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #garden {
+    max-height: 42vh;
+  }
+  .focus #garden {
+    max-height: none;
+  }
+}
+@media (max-width: 560px) {
+  #live {
+    grid-template-columns: 1fr auto;
+  }
+  #signal {
+    grid-column: 1;
+  }
+  #live #clock {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  #live #dig {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #quota {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  #actions {
+    grid-column: 2;
+    grid-row: 2/4;
+  }
+  #actions button {
+    padding: 6px;
   }
 }

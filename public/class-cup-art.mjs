@@ -1,25 +1,16 @@
 import { growth, milestones } from './class-cup-growth.mjs';
 const asset = '/assets/colonyquest/';
-const worker = `<g fill="#b95323" stroke="#4c2316" stroke-width="2.6" stroke-linecap="round">
+export const worker = `<g fill="#b95323" stroke="#4c2316" stroke-width="2.6" stroke-linecap="round">
   <path class="stride" d="M-9 0l-7 10m14-9 4 9M7 1l9 8"/>
   <path class="stride back" d="M-8 0l6 10M0 0l-8 10m15-8-2 8"/>
   <ellipse cx="-12" cy="-3" rx="10" ry="7"/><ellipse rx="7" ry="5"/>
   <path d="M10-10q-6-13-12-9m16 8q1-11 8-10" fill="none"/>
-  <circle cx="12" cy="-6" r="9" fill="#f48939"/><circle cx="15" cy="-8" r="2" fill="#271620" stroke="none"/>
+  <circle cx="12" cy="-6" r="9" fill="#f48939"/><path class="shut" d="M12-8q3 4 6 0" fill="none"/><circle class="eye" cx="15" cy="-8" r="2" fill="#271620" stroke="none"/>
   <path d="M-18-5q3-4 7-2" stroke="#ffc573" fill="none"/>
 </g>`;
-export function trail(el) {
-  el.innerHTML = `<svg viewBox="0 0 600 52"><path d="M45 39H555" stroke="#f8cf88" opacity=".22" stroke-dasharray="3 7"/>
-  ${[0, 1, 2]
-    .map(
-      (i) => `<g class="march ant${i}"><g transform="translate(80 28)">${worker}
-  <path d="M-8 -11Q-10-28-32-23Q-26-7-8-11" fill="#91c477" stroke="#39582f" /></g></g>`,
-    )
-    .join('')}</svg>`;
-}
 const seed =
   '<ellipse rx="10" ry="7" fill="#fac14f" stroke="#aa541f" stroke-width="2"/>';
-const art = [
+export const art = [
   `<g transform="translate(0 10)">${worker}</g>`,
   [-32, -10, 12, 34, -21, 1, 22, -9, 11]
     .map(

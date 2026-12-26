@@ -82,91 +82,6 @@ test('fractional browser timestamps preserve a perfect fourth chamber', () => {
   assert.equal(result(r.earned, false).chambers, 4);
 });
 
-test('lantern reacts to the round, sleeps when hidden and respects reduced motion', (t) => {
-  const { createLantern } = require('../public/class-cup-lantern.mjs');
-  const attrs = {};
-  let now = 0,
-    next = null;
-  const media = {
-    matches: false,
-    addEventListener(_, cb) {
-      this.change = cb;
-    },
-  };
-  const doc = {
-    hidden: false,
-    addEventListener(_, cb) {
-      this.change = cb;
-    },
-  };
-  t.mock.method(performance, 'now', () => now);
-  for (const [key, value] of Object.entries({
-    document: doc,
-    matchMedia: () => media,
-    requestAnimationFrame: (cb) => {
-      next = cb;
-      return 1;
-    },
-    cancelAnimationFrame: () => {
-      next = null;
-    },
-  })) {
-    const original = Object.getOwnPropertyDescriptor(globalThis, key);
-    t.after(() => {
-      if (original) Object.defineProperty(globalThis, key, original);
-      else delete globalThis[key];
-    });
-    globalThis[key] = value;
-  }
-  function advance(frames) {
-    while (frames--) {
-      now += 40;
-      const cb = next;
-      next = null;
-      cb?.(now);
-    }
-  }
-  const lamp = createLantern({
-    querySelector: (id) => ({
-      setAttribute: (key, value) => {
-        (attrs[id] ??= {})[key] = value;
-      },
-    }),
-  });
-  const first = attrs['#tongue'].d;
-  advance(5);
-  assert.notEqual(attrs['#tongue'].d, first);
-  assert.match(attrs['#tongue'].d, /^M300 306/);
-  lamp.set('dim', 1.5);
-  advance(25);
-  assert.ok(+attrs['#lightSpill'].opacity < 0.5);
-  lamp.set('out', 2);
-  advance(20);
-  assert.equal(+attrs['#lightSpill'].opacity, 0);
-  assert.ok(+attrs['#smoke'].opacity > 0);
-  advance(30);
-  assert.equal(+attrs['#smoke'].opacity, 0);
-  assert.equal(next, null);
-  lamp.set('lit', 0);
-  advance(12);
-  assert.ok(+attrs['#lightSpill'].opacity > 0.8);
-  doc.hidden = true;
-  doc.change();
-  assert.equal(next, null);
-  doc.hidden = false;
-  doc.change();
-  assert.ok(next);
-  media.matches = true;
-  media.change();
-  lamp.set('out', 2);
-  assert.equal(+attrs['#lightSpill'].opacity, 0);
-  assert.equal(next, null);
-  lamp.stop();
-  media.matches = false;
-  media.change();
-  assert.equal(next, null);
-});
-
 const {
   growth,
   record,
@@ -212,4 +127,17 @@ test('long focus rounds stop at the configured duration and scale their goal', (
   assert.equal(r.earned, 1800000);
   assert.equal(result(1349999, false, r.length).reached, false);
   assert.equal(result(1350000, false, r.length).reached, true);
+});
+
+const { buildState } = require('../public/class-cup-nest.mjs');
+test('workers react to sound independently of earned construction', () => {
+  const speeds = ['lit', 'lit', 'dim', 'out', 'waiting'].map(
+    (s, i) => buildState(60000, s, i === 0 ? 0.2 : 0.9).speed,
+  );
+  assert.deepEqual(speeds, [1.45, 1, 0.32, 0, 0]);
+  assert.equal(buildState(60000, 'out').fraction, 0.5);
+  assert.equal(buildState(120000, 'lit').room, 1);
+  assert.equal(buildState(1800000, 'lit').room, 6);
+  assert.equal(buildState(1800001, 'lit').room, 0);
+  assert.equal(buildState(1800001, 'lit').crowns, 1);
 });
