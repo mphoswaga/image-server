@@ -26,3 +26,18 @@ jobs:
         run: npm run check
       - name: Wallet money-path tests (reserve/capture/release, idempotency)
         run: npm test
+
+  classroom-browser:
+    name: Teach live and practice handoff (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test teach-live.spec.js practice-bridge.spec.js --project=windows-100
