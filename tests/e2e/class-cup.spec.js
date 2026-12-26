@@ -155,7 +155,9 @@ test('standalone guest rounds', async ({ page }, info) => {
 test('cancel permission, lose signal, switch applications and recover without backfill', async ({
   page,
 }) => {
-  await page.clock.install();
+  const base = Date.now();
+  await page.clock.install({ time: new Date(base) });
+  await page.clock.pauseAt(new Date(base + 5000));
   await page.addInitScript(mockDevice);
   await page.goto('/class-cup.html');
   await page.fill('#nickname', 'Cloud Mint');
@@ -369,7 +371,9 @@ test('an egg opens, a helper joins the dig and paused practice cannot hatch more
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.clock.install();
+  const base = Date.now();
+  await page.clock.install({ time: new Date(base) });
+  await page.clock.pauseAt(new Date(base + 5000));
   await page.goto('/class-cup.html');
   await page.fill('#nickname', 'Builders');
   await page.press('#nickname', 'Enter');

@@ -1,6 +1,14 @@
 import { cast, art } from './class-cup-art.mjs';
 import { growth, helperLimit } from './class-cup-growth.mjs';
 const clamp = (x) => Math.max(0, Math.min(1, x));
+// Only instantiate the layered puppet for the digger and close-up hatch.
+// Distant workers use the same original artwork with a single image draw.
+const { defs, worker, queen } = cast('nest');
+const sprite = worker.replace('#nest-pip', '#nest-worker');
+function pose(node, animated) {
+  const ref = animated ? '#nest-pip' : '#nest-worker';
+  if (node.getAttribute('href') !== ref) node.setAttribute('href', ref);
+}
 const asset = '/assets/colonyquest/';
 export function buildState(ms, state, ratio = 1) {
   const { level, fraction, crowns } = growth(ms);
@@ -20,7 +28,7 @@ export function buildState(ms, state, ratio = 1) {
 const crystal = `<g stroke="#c8fff8" stroke-width="1.1"><path fill="#3d9ca8" d="M-10 4L-17-13L-10-18L0-4L4-30L12-34L16-20L8 6Z"/><path fill="#70edd9" d="M4 4L4-30L12-34L9-19Z"/><path fill="#8ae5fb" d="M-9 3L-17-13L-10-18Z"/></g>`;
 const dirt =
   '<path fill="#c58242" stroke="#5d3019" stroke-width="2" d="M-18-10L-22-16L-13-24L-4-23L-2-15L-10-10Z"/>';
-const { defs, worker, queen } = cast('nest');
+
 // Only constant artwork and numeric coordinates are inserted into the SVG.
 function landscape(width) {
   const mid = width / 2,
@@ -45,7 +53,7 @@ function landscape(width) {
    <g class="goods">${contents}</g></g>
    <g class="gem" transform="translate(${-sign * 99} -34) scale(.8)">${crystal}</g>
    </g>
-   <g class="runner"><g class="body">${worker}<g class="load">${dirt}</g></g>
+   <g class="runner"><g class="body">${sprite}<g class="load">${dirt}</g></g>
    <g class="chips" fill="#ffcc68"><circle r="3" cx="24" cy="4"/><circle r="2.5" cx="27" cy="-4"/><circle r="2" cx="24" cy="10"/></g>
    <text class="zzz" x="-14" y="-25" font-size="19" fill="#fff3c4" font-weight="bold">z Z</text></g>
    </g>`;
@@ -77,7 +85,7 @@ function landscape(width) {
  <ellipse rx="63" ry="55" fill="url(#pool)"/>
  ${Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${45 * i}) translate(0 -32)" d="M0-6L1-1L5 0L1 1L0 6L-1 1L-5 0L-1-1Z" fill="#fff0aa"/>`).join('')}
  </g>
- <g class="newAnt"><g class="body">${worker}<g class="load">${dirt}</g></g></g>
+ <g class="newAnt"><g class="body">${sprite}<g class="load">${dirt}</g></g></g>
  <g class="egg" fill="#ffebb3" stroke="#bb7a34" stroke-width="1.5">
  <path class="top" d="M-14 0Q-12-24 0-24T14 0L7-6L0 0L-7-6Z"/>
  <path class="bottom" d="M-14 0L-7-6L0 0L7-6L14 0C14 22-14 22-14 0Z"/></g></g>`,
@@ -116,6 +124,23 @@ export function createNest(el) {
     if (w === width) return;
     width = w;
     el.innerHTML = landscape(w);
+    // All six mirrored tunnels follow the same curve. Sample it once per
+    // resize so movement does not trigger SVG layout after each DOM write.
+    const curve = el.querySelector('.bore path');
+    const length = curve.getTotalLength();
+    const points = Array.from({ length: 129 }, (_, i) =>
+      curve.getPointAtLength((length * i) / 128),
+    );
+    const path = {
+      getPointAtLength(d) {
+        const index = clamp(d / length) * 128;
+        const i = Math.min(127, Math.floor(index)),
+          f = index - i;
+        const a = points[i],
+          b = points[i + 1];
+        return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+      },
+    };
     sites = [...el.querySelectorAll('.site')].map((node) => ({
       node,
       chips: node.querySelector('.chips'),
@@ -125,12 +150,14 @@ export function createNest(el) {
       gem: node.querySelector('.gem'),
       ant: node.querySelector('.runner'),
       load: node.querySelector('.load'),
-      path: node.querySelector('.bore path'),
-      length: node.querySelector('.bore path').getTotalLength(),
+      path,
+      length,
+      actor: node.querySelector('.runner use'),
     }));
     helpers = [...el.querySelectorAll('.helper')].map((node) => ({
       node,
       ant: node.querySelector('.newAnt'),
+      actor: node.querySelector('.newAnt use'),
       shine: node.querySelector('.shine'),
       egg: node.querySelector('.egg'),
       load: node.querySelector('.load'),
@@ -166,6 +193,7 @@ export function createNest(el) {
 
     sites.forEach((s, j) => {
       if (j > room && s.hidden) return;
+      pose(s.actor, j === i);
       s.hidden = j > room;
       s.node.style.display = s.hidden ? 'none' : '';
       if (s.hidden) return;
@@ -220,59 +248,62 @@ export function createNest(el) {
     else demo.node.setAttribute('display', 'none');
     // Send the newest recruits along the active branch and spread older ones
     // across the previous tunnels. Carry soil only on the trip home.
-    helpers.forEach(({ node, ant, egg, load, top, bottom, shine }, i) => {
-      const sample = i === helperLimit;
-      if (sample ? !preview || previewAge >= 5.8 : i >= data.helpers) return;
-      const branches = Math.min(6, data.room + 1);
-      const j = branches - 1 - (sample ? 0 : i % branches);
-      const site = sites[j];
-      const sign = j % 2 ? 1 : -1;
-      const age = sample
-        ? previewAge
-        : i === birth && !reduced.matches
-          ? hatchClock - birthTime
-          : 10;
-      const burst = clamp((age - 1.35) / 1.1);
-      const u = clamp((age - 3.35) / 1.85);
-      const travel = u * u * (3 - 2 * u);
-      const startY = 268;
-      const scale = 1 + (1 - travel) * 2.8;
-      const wiggle = age < 1.35 ? Math.sin(age * 19) * 9 : 0;
-      const pop = Math.sin(Math.PI * burst);
-      shine.style.opacity = (1 - travel) * (0.52 + 0.48 * pop);
-      shine.setAttribute(
-        'transform',
-        `rotate(${Math.min(5, age) * 8}) scale(${0.84 + 0.23 * pop})`,
-      );
-      if (sample) node.style.opacity = clamp((5.8 - age) / 0.6);
-      const cycle = (t / 8 + (i + 0.5) * 0.381966) % 1;
-      const back = cycle > 0.5;
-      const distance = 1 - Math.abs(2 * cycle - 1);
-      const point = site.path.getPointAtLength(
-        distance * Math.max(0, site.reach * site.length - 22),
-      );
-      const y = site.y + point.y + (back ? -10 : 10);
-      const x =
-        width / 2 +
-        sign * point.x * travel -
-        sign * Math.min(152, width * 0.19) * (1 - travel);
-      node.setAttribute(
-        'transform',
-        `translate(${x} ${startY + (y - startY) * travel - 30 * Math.sin(Math.PI * travel)}) rotate(${wiggle}) scale(${scale})`,
-      );
-      egg.style.opacity = 1 - burst;
-      top.setAttribute(
-        'transform',
-        `translate(0 ${-burst * 20}) rotate(${-burst * 36})`,
-      );
-      bottom.setAttribute('transform', `translate(0 ${burst * 8})`);
-      const size = burst * (0.78 + 0.14 * pop);
-      ant.setAttribute(
-        'transform',
-        `translate(0 ${-6 * pop}) scale(${sign * (back ? -1 : 1) * size} ${size})`,
-      );
-      load.style.opacity = back && travel === 1 ? 1 : 0;
-    });
+    helpers.forEach(
+      ({ node, actor, ant, egg, load, top, bottom, shine }, i) => {
+        const sample = i === helperLimit;
+        if (sample ? !preview || previewAge >= 5.8 : i >= data.helpers) return;
+        const branches = Math.min(6, data.room + 1);
+        const j = branches - 1 - (sample ? 0 : i % branches);
+        const site = sites[j];
+        const sign = j % 2 ? 1 : -1;
+        const age = sample
+          ? previewAge
+          : i === birth && !reduced.matches
+            ? hatchClock - birthTime
+            : 10;
+        pose(actor, age < 5);
+        const burst = clamp((age - 1.35) / 1.1);
+        const u = clamp((age - 3.35) / 1.85);
+        const travel = u * u * (3 - 2 * u);
+        const startY = 268;
+        const scale = 1 + (1 - travel) * 2.8;
+        const wiggle = age < 1.35 ? Math.sin(age * 19) * 9 : 0;
+        const pop = Math.sin(Math.PI * burst);
+        shine.style.opacity = (1 - travel) * (0.52 + 0.48 * pop);
+        shine.setAttribute(
+          'transform',
+          `rotate(${Math.min(5, age) * 8}) scale(${0.84 + 0.23 * pop})`,
+        );
+        if (sample) node.style.opacity = clamp((5.8 - age) / 0.6);
+        const cycle = (t / 8 + (i + 0.5) * 0.381966) % 1;
+        const back = cycle > 0.5;
+        const distance = 1 - Math.abs(2 * cycle - 1);
+        const point = site.path.getPointAtLength(
+          distance * Math.max(0, site.reach * site.length - 22),
+        );
+        const y = site.y + point.y + (back ? -10 : 10);
+        const x =
+          width / 2 +
+          sign * point.x * travel -
+          sign * Math.min(152, width * 0.19) * (1 - travel);
+        node.setAttribute(
+          'transform',
+          `translate(${x} ${startY + (y - startY) * travel - 30 * Math.sin(Math.PI * travel)}) rotate(${wiggle}) scale(${scale})`,
+        );
+        egg.style.opacity = 1 - burst;
+        top.setAttribute(
+          'transform',
+          `translate(0 ${-burst * 20}) rotate(${-burst * 36})`,
+        );
+        bottom.setAttribute('transform', `translate(0 ${burst * 8})`);
+        const size = burst * (0.78 + 0.14 * pop);
+        ant.setAttribute(
+          'transform',
+          `translate(0 ${-6 * pop}) scale(${sign * (back ? -1 : 1) * size} ${size})`,
+        );
+        load.style.opacity = back && travel === 1 ? 1 : 0;
+      },
+    );
     royal.style.opacity =
       celebrate > 0 ? clamp(Math.min(celebrate, 4 - celebrate) * 2) : 0;
   }
