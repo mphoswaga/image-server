@@ -305,6 +305,12 @@ app.use(require('./activity-log').middleware((req,res)=>{
 
 app.use(securityHeaders);
 
+// Only this standalone document may ask for a microphone.
+app.get('/class-cup.html', (req, res) => {
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+  res.sendFile(path.join(__dirname, 'public', 'class-cup.html'));
+});
+
 const authLimiter = createRateLimiter({ name: 'auth', windowMs: 15 * 60_000, max: Number(process.env.AUTH_RATE_LIMIT || 40) });
 const joinLimiter = createRateLimiter({ name: 'student-join', windowMs: 5 * 60_000, max: Number(process.env.JOIN_RATE_LIMIT || 80) });
 const checkpointLimiter = createRateLimiter({ name: 'practice-checkpoint', windowMs: 60_000, max: Number(process.env.CHECKPOINT_RATE_LIMIT || 300) });

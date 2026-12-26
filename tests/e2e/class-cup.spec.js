@@ -1,0 +1,259 @@
+function mockDevice() {
+  window.calls = window.stops = 0;
+  Object.defineProperty(navigator, 'mediaDevices', { value: {} });
+  navigator.mediaDevices.getUserMedia = async () => {
+    if (!window.calls++) throw Error('denied');
+    if (window.pending)
+      await new Promise((resolve) => (window.allow = resolve));
+    const track = (window.track = {
+      enabled: true,
+      readyState: 'live',
+      stop() {
+        window.stops++;
+      },
+    });
+    return (window.stream = {
+      active: true,
+      getTracks: () => [track],
+      getAudioTracks: () => [track],
+    });
+  };
+  window.AudioContext = class {
+    state = 'running';
+    get currentTime() {
+      return window.frozen ? 1 : performance.now() / 1000;
+    }
+    async resume() {}
+    async close() {}
+    createMediaStreamSource() {
+      return { connect() {} };
+    }
+    createAnalyser() {
+      return {
+        fftSize: 64,
+        getFloatTimeDomainData(a) {
+          a.fill(window.input ?? 0.005);
+        },
+      };
+    }
+  };
+}
+
+const { test, expect } = require('@playwright/test');
+
+test('standalone guest rounds', async ({ page }, info) => {
+  test.setTimeout(90000);
+  const unexpected = [];
+  page.on('pageerror', (e) => unexpected.push(e.message));
+  page.on('request', (req) => {
+    if (
+      req.method() !== 'GET' ||
+      !/^\/(class-cup(-round)?\.(html|css|mjs)|lessonscope-logo\.svg)$/.test(
+        new URL(req.url()).pathname + new URL(req.url()).search,
+      )
+    )
+      unexpected.push(req.url());
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.addInitScript(mockDevice);
+  const snap = async (name) => {
+    if (process.env.CUP_SHOTS)
+      await page.screenshot({
+        path: info.outputPath(name + '.png'),
+        fullPage: true,
+      });
+    expect(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    ).toBe(true);
+  };
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const res = await page.goto('/class-cup.html');
+  expect(res.headers()['permissions-policy']).toContain('microphone=(self)');
+  const click = (id) => page.locator('#' + id).click();
+  const create = async (name) => {
+    await page.fill('#nickname', name);
+    await page.press('#nickname', 'Enter');
+  };
+  await create('Mint Orbit');
+  await click('add');
+  await create('Amber Kite');
+  await click('rename');
+  await create('Copper Kite');
+  await page.selectOption('#classes', '0');
+  await page.reload();
+  await expect(page.locator('#classes')).toHaveValue('0');
+  await expect(page.locator('#classes option').last()).toHaveText(
+    'Copper Kite',
+  );
+  expect(await page.evaluate(() => window.calls)).toBe(0);
+  await snap('setup');
+  await click('start');
+  await expect(page.locator('#notice')).toContainText('unavailable');
+  expect(await page.evaluate(() => window.calls)).toBe(1);
+  await click('manual');
+  await click('toggle');
+  await page.clock.runFor(1500);
+  await expect(page.locator('#earned')).toHaveText('0s');
+  await click('void');
+  await click('calibrate');
+  await expect(page.locator('#check')).toBeVisible();
+  await click('start');
+  await page.clock.runFor(1500);
+  await snap('live');
+  await click('void');
+  expect(await page.evaluate(() => window.stops)).toBe(1);
+  await click('start');
+  await page.clock.runFor(120100);
+  await expect(page.locator('#score')).toHaveText('120s within target');
+  await expect(page.locator('.chamber')).toHaveCount(4);
+  expect(
+    await page
+      .locator('.chamber')
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName),
+  ).toBe('none');
+  expect(await page.evaluate(() => window.stops)).toBe(2);
+  await snap('finish');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await snap('phonefinish');
+  await click('again');
+  await snap('phone');
+  await click('manual');
+  await snap('practice');
+  await page.clock.runFor(120100);
+  await expect(page.locator('#kind')).toContainText('UNRANKED');
+  await click('again');
+  await page.evaluate(() => (window.input = 0.15));
+  await click('start');
+  await page.clock.runFor(120100);
+  await click('summary');
+  await expect(page.locator('tbody td')).toHaveText([
+    'Mint Orbit',
+    '0s',
+    '120s',
+    'Copper Kite',
+    'Not played',
+    'Not played',
+  ]);
+  await page.keyboard.press('Escape');
+  await click('again');
+  await click('start');
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pagehide')),
+  );
+  expect(await page.evaluate(() => window.stops)).toBe(4);
+  expect(unexpected).toEqual([]);
+});
+
+test('cancel permission, lose signal, switch applications and recover without backfill', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.addInitScript(mockDevice);
+  await page.goto('/class-cup.html');
+  await page.fill('#nickname', 'Cloud Mint');
+  await page.press('#nickname', 'Enter');
+  await page.evaluate(() => {
+    window.calls = 1;
+    window.pending = true;
+  });
+  await page.click('#start');
+  await page.click('#calibrate');
+  await page.evaluate(() => window.allow());
+  expect(await page.evaluate(() => window.stops)).toBe(1);
+  await expect(page.locator('#setup')).toBeVisible();
+  await page.evaluate(() => {
+    window.pending = false;
+    window.input = 0.000001;
+  });
+  await page.click('#start');
+  await page.clock.runFor(1300);
+  await expect(page.locator('#earned')).toHaveText('1s');
+  const progress = () => page.locator('progress').evaluate((el) => el.value);
+  const before = await progress();
+  for (const change of [
+    () => (window.track.muted = true),
+    () => Object.assign(window.track, { muted: false, enabled: false }),
+    () => {
+      window.track.enabled = true;
+      window.stream.active = false;
+    },
+    () => {
+      window.stream.active = true;
+      window.input = 0;
+    },
+    () => {
+      window.input = 0.000001;
+      window.frozen = true;
+    },
+    () => {
+      window.frozen = false;
+      window.dispatchEvent(new Event('blur'));
+    },
+    () => {
+      window.dispatchEvent(new Event('focus'));
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        value: true,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    () => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.track.readyState = 'ended';
+    },
+  ]) {
+    await page.evaluate(change);
+    await page.clock.runFor(450);
+    expect(await progress()).toBe(before);
+  }
+  await page.evaluate(() => window.track.onended());
+  await expect(page.locator('#notice')).toContainText('unavailable');
+  expect(await page.evaluate(() => window.stops)).toBe(2);
+  await page.click('#start');
+  await page.clock.runFor(1100);
+  const initial = await progress();
+  await page.clock.fastForward(30000);
+  expect(await progress()).toBe(initial);
+  await page.clock.runFor(1300);
+  expect(await progress()).toBeGreaterThan(initial + 1000);
+  await expect(page.locator('#clock')).toHaveText('1:28');
+  await page.click('#void');
+  expect(await page.evaluate(() => window.stops)).toBe(3);
+});
+
+test('live low-level Web Audio signal earns time without hardware', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        async getUserMedia() {
+          const source = new AudioContext();
+          await source.resume();
+          const tone = source.createOscillator();
+          const gain = source.createGain();
+          gain.gain.value = 0.0001;
+          const sink = source.createMediaStreamDestination();
+          tone.connect(gain).connect(sink);
+          tone.start();
+          window.source = source;
+          window.track = sink.stream.getAudioTracks()[0];
+          return sink.stream;
+        },
+      },
+    });
+  });
+  await page.goto('/class-cup.html');
+  await page.fill('#nickname', 'Blue Pebble');
+  await page.press('#nickname', 'Enter');
+  await page.click('#start');
+  await expect(page.locator('#earned')).toHaveText('1s');
+  await page.evaluate(() => (window.track.enabled = false));
+  await expect(page.locator('#caption')).toHaveText('No signal');
+  await page.click('#void');
+  expect(await page.evaluate(() => window.track.readyState)).toBe('ended');
+  await page.evaluate(() => window.source.close());
+});
