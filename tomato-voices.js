@@ -167,6 +167,45 @@ async function record(text, track) {
   return pcm.subarray(Math.max(0, first - 1200), last + 3600);
 }
 
+// Validate before requesting the next cue. A quiet, rushed or long take
+// can be replaced without recording the rest of the scene a second time.
+function takeGain(pcm, available) {
+  let peak = 0,
+    energy = 0,
+    active = 0;
+  for (const sample of pcm) {
+    peak = Math.max(peak, Math.abs(sample));
+    if (Math.abs(sample) > 240) {
+      energy += sample * sample;
+      active++;
+    }
+  }
+  if (active < rate * 0.1 || peak < 600 || pcm.length > available)
+    return 0;
+  return Math.min(0.84 / peak, 0.155 / Math.sqrt(energy / active));
+}
+
+async function storyTake(speak, line, role, available) {
+  let actor = role;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let pcm;
+    try {
+      pcm = await speak(line, actor);
+    } catch (e) {
+      const mismatch = e.code === "ASSESSMENT_NARRATION_TEXT_MISMATCH";
+      if (attempt === 2 || (!mismatch && !/connect|timed out|incomplete|complete audio/i.test(e.message))) throw e;
+      if (mismatch) actor = { ...role, character: role.character + " Read the exact words once, without improvising." };
+      continue;
+    }
+    if (takeGain(pcm, available)) return pcm;
+    const direction = pcm.length > available
+      ? " Deliver this cue briskly, without pauses."
+      : " Use a clear, fully voiced delivery.";
+    actor = { ...role, character: role.character + direction };
+  }
+  throw Error("Unusable voice take");
+}
+
 // Leave the voice dry. A soft two-note arrival and a resolving chord sit
 // outside the dialogue so consonants remain clear on classroom speakers.
 function mix(track, takes) {
@@ -239,19 +278,8 @@ function mix(track, takes) {
   for (const [i, pcm] of takes.entries()) {
     const start = Math.round(track.lines[i][0] * rate);
     const end = Math.round((track.lines[i + 1]?.[0] ?? track.seconds) * rate);
-    let peak = 0,
-      energy = 0,
-      active = 0;
-    for (const sample of pcm) {
-      peak = Math.max(peak, Math.abs(sample));
-      if (Math.abs(sample) > 240) {
-        energy += sample * sample;
-        active++;
-      }
-    }
-    if (active < rate * 0.1 || peak < 600 || start + pcm.length > end)
-      throw Error("Unusable voice take");
-    const gain = Math.min(0.84 / peak, 0.155 / Math.sqrt(energy / active));
+    const gain = takeGain(pcm, end - start);
+    if (!gain) throw Error("Unusable voice take");
     for (let n = 0; n < pcm.length; n++)
       samples[start + n] +=
         pcm[n] * gain * Math.min(1, n / 120, (pcm.length - 1 - n) / 240);
@@ -297,37 +325,32 @@ function createCast(
   async function prepare(onReady = () => {}) {
     for (const { id, track, file, publish } of pending) {
       if (ready[id]) continue;
+      const takes = [];
       try {
-        const takes = [];
         for (const [i, [at, line]] of track.lines.entries()) {
-          const part = track.performers?.[i] || track;
-          // Retry this one cue once. A connection drop on line eleven
-          // should not cost ten good performances or shift the next cut.
-          const available = Math.round(((track.lines[i + 1]?.[0] ?? track.seconds) - at) * rate);
-          let take;
-          try {
-            take = await speak(line, part);
-          } catch (e) {
-            if (e.code !== "ASSESSMENT_NARRATION_TEXT_MISMATCH" &&
-                !(track.performers && /connect|timed out|incomplete|complete audio/i.test(e.message))) throw e;
-            takes.push(await speak(line, part));
+          if (track.performers) {
+            const available = Math.round(((track.lines[i + 1]?.[0] ?? track.seconds) - at) * rate);
+            takes.push(await storyTake(speak, line, track.performers[i], available));
             continue;
           }
-          if (track.performers && take.length > available) {
-            take = await speak(line, {
-              ...part,
-              character: part.character + " Deliver this cue briskly, without pauses.",
-            });
+          try {
+            takes.push(await speak(line, track));
+          } catch (e) {
+            if (e.code !== "ASSESSMENT_NARRATION_TEXT_MISMATCH") throw e;
+            takes.push(await speak(line, track));
           }
-          takes.push(take);
         }
         const audio = await encode(mix(track, takes));
         if (audio.length < 1024) throw Error("Empty clip");
         writeFileAtomic(file, audio);
         publish();
         onReady(id, ready[id]);
-      } catch {
-        console.warn("Earth Defenders recording unavailable:", id);
+      } catch (err) {
+        // No class codes, transcripts or provider responses in diagnostics.
+        const where = takes.length < track.lines.length ? "cue " + (takes.length + 1) : "encode";
+        console.warn("Earth Defenders recording unavailable:", id, where,
+          err.code === "ASSESSMENT_NARRATION_TEXT_MISMATCH" ? "transcript" :
+          err.message === "Unusable voice take" ? "duration or volume" : "recording");
       }
     }
   }

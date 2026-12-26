@@ -184,3 +184,28 @@ test("A missing or broken recording uses local English speech only, once per cue
   audio.sync("ending", 52);
   assert.equal(flags.cancels, 3);
 });
+
+test("a silent take and a mismatch near the end do not invalidate ten correct cues", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tt-victory-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const last = tracks.ending.lines.at(-1)[1];
+  let retakes = 0, earlier = 0;
+  const cast = createCast(dir, {
+    script: { ending: tracks.ending },
+    async speak(text) {
+      if (text !== last) earlier++;
+      else {
+        retakes++;
+        if (retakes === 1) return new Int16Array(18000);
+        if (retakes === 2)
+          throw Object.assign(Error("Mismatch"), { code: "ASSESSMENT_NARRATION_TEXT_MISMATCH" });
+      }
+      return new Int16Array(24000).fill(3000);
+    },
+    async encode() { return Buffer.alloc(1400); },
+  });
+  await cast.prepare();
+  assert.equal(earlier, 10);
+  assert.equal(retakes, 3);
+  assert.equal(cast.ready.ending.lines.length, 11);
+});
