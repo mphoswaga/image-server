@@ -74,3 +74,27 @@ test("Ink is isolated by step and a timer can be paused and reset", async ({
     page.getByRole("button", { name: "Timer", exact: true }),
   ).toBeVisible();
 });
+
+test("Food chain reveals organisms and arrows in order and resets cleanly", async ({ page }) => {
+  const { automaticPlans } = require("../../teaching-layout");
+  const chain = ["Grass", "Grasshopper", "Frog", "Snake"];
+  const slides = [
+    { type:"content", modelStage:"i_do", title:"Food chain", bullets:[],
+      visual:{type:"steps",items:chain}, picturePurpose:"none" },
+    { type:"content", modelStage:"practice", title:"Try your own food chain", bullets:[] },
+  ];
+  const options = automaticPlans({ subject:"Science",grade:"Grade 3",presetId:"forest-classic",slides,images:[null,null] });
+  expect(options[0]?.kind).toBe("Food chain");
+  await page.setContent(offline());
+  await page.evaluate(({slides,options})=>window.launchTeachLive(async()=>[{subject:"Science",slides,options}]),{slides,options});
+  const screen = page.locator(".tl-screen");
+  await expect(screen.getByText("Grass", { exact:true })).toHaveCount(0);
+  for (let i=0;i<chain.length;i++) {
+    await page.getByRole("button",{name:"Reveal →",exact:true}).click();
+    await expect(screen.getByText(chain[i],{exact:true})).toBeVisible();
+    if (chain[i+1]) await expect(screen.getByText(chain[i+1],{exact:true})).toHaveCount(0);
+  }
+  await page.getByRole("button",{name:"Restart slide",exact:true}).click();
+  await expect(screen.getByText("Grass",{exact:true})).toHaveCount(0);
+  await expect(screen.getByText("Snake",{exact:true})).toHaveCount(0);
+});

@@ -178,7 +178,8 @@ function chain(title, items, ipo) {
       w = pitch - 54;
     const lines = require("./teaching-steps").lines(
       s,
-      items.length === 4 ? 10 : 14,
+      // The four-card text area still fits common single-word taxa such as Grasshopper.
+      items.length === 4 ? 13 : 14,
     );
     if (!lines) return null;
     base.push(

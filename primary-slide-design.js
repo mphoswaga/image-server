@@ -9,6 +9,14 @@ const {
 const { tableLayout } = require("./lesson-slide-table");
 const { displayVisual, revealText } = require("./classroom-visuals");
 const isPrimary = (p) => p?.design === "primary";
+// Visual teaching policy and the deck's appearance are separate. The original
+// Primary themes still opt in; so do normal early/primary lessons in any theme.
+function lessonPresentationStyle(preset, grade, purpose = "lesson") {
+  if (isPrimary(preset)) return "primary";
+  return purpose === "lesson" && require("./grade").ageFor(grade) <= 12
+    ? "primary"
+    : undefined;
+}
 function hasNativeVisual(s) {
   return !!(
     s.table?.rows?.length ||
@@ -756,6 +764,7 @@ function renderPrimarySlide({
 }
 module.exports = {
   isPrimary,
+  lessonPresentationStyle,
   wantsPicture,
   primaryLayout,
   normalizeFocus,

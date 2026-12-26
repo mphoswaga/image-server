@@ -5567,6 +5567,8 @@ app.post('/api/slide/:id/regenerate', requireAuth, async (req, res) => {
   if (block) return res.status(402).json(block);
   try {
     const avoidTitles = deck.slides.filter((s, j) => s.type === 'content' && j !== i).map(s => s.title);
+    const preset = require('./slide-presets').getPreset(deck.presetId);
+    const presentationStyle = require('./primary-slide-design').lessonPresentationStyle(preset, deck.grade, deck.lessonPurpose);
     const fresh = await generateOneSlide({
       subject: deck.subject,
       topic: deck.topic,
@@ -5577,16 +5579,15 @@ app.post('/api/slide/:id/regenerate', requireAuth, async (req, res) => {
       lessonPurpose: deck.lessonPurpose,
       lessonPlanText: deck.lessonPlanText,
       assessmentDraft: deck.assessmentDraft,
-      presentationStyle: require('./slide-presets').getPreset(deck.presetId).design,
+      presentationStyle,
       preferredStage: deck.slides[i].modelStage,
       alignment: deck.slides[i].alignment,
       lessonSettings: deck.lessonSettings,
       avoidTitles,
     });
     fresh.side = deck.slides[i].side; // keep the image side for layout rhythm
-    const preset = require('./slide-presets').getPreset(deck.presetId);
-    const alt = preset.design === 'primary'
-      ? (await require('./generate').selectImages([fresh],deck.subject,deck.topic,[],preset,{grade:deck.grade}))[0]
+    const alt = presentationStyle === 'primary'
+      ? (await require('./generate').selectImages([fresh],deck.subject,deck.topic,[],preset,{grade:deck.grade,lessonPurpose:deck.lessonPurpose}))[0]
       : alternativeImage({ subject: deck.subject, topic: deck.topic, imageQuery: fresh.imageQuery, exclude: deck.images.map(im => im.relpath) });
     // Commit the replacement only after its illustration has succeeded.
     deck.slides[i] = fresh;

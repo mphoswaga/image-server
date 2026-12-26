@@ -80,7 +80,7 @@ const areas = [
       [
         "Food chain",
         "food chains|food chain|producers and consumers|energy transfer in ecosystems",
-        "Use visual.type steps and 2–4 organism names ordered from food to eater for one linear food chain only.",
+        "Use visual.type steps and 2–4 actual organism names ordered from food to eater for one linear food chain only. Keep the organism labels themselves free of instructions like Start with or Add. Use arrows to show energy transfer, not a numbered list of tasks. Sunlight belongs outside the organism chain. For a scene or photo, depict the named organisms, never classroom or computer stock.",
         "Which way does energy move?",
       ],
       [
