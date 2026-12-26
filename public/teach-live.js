@@ -48,7 +48,7 @@
       return lab.modelFor({ kind: "Clock", steps: time });
     return value || lab.modelFor({ task: s.title, subject });
   }
-  function launch(load, { pilot = false } = {}) {
+  function launch(load, { pilot = false, offline = false } = {}) {
     if (document.querySelector("dialog.tl-live[open]")) return;
     const d = el("dialog", null, "tl-live");
     d.setAttribute("aria-label", "Teach live");
@@ -332,7 +332,11 @@
         content.append(grid);
         if (
           s.image &&
-          /^\/(?![\/\\])/.test(s.image) &&
+          (/^\/(?![\/\\])/.test(s.image) ||
+            (offline &&
+              /^data:image\/(?:png|jpeg|webp|gif|svg\+xml|avif|bmp|x-icon);base64,/i.test(
+                s.image,
+              ))) &&
           s.pictureMode !== "hide"
         ) {
           const picture = el("img", null, "tl-picture");
@@ -447,7 +451,10 @@
         if (
           /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(s.youtube?.url)
         ) {
-          const a = el("a", "Play video ↗");
+          const a = el(
+            "a",
+            offline ? "Play video when connected ↗" : "Play video ↗",
+          );
           a.href = s.youtube.url;
           a.target = "_blank";
           a.rel = "noopener noreferrer";

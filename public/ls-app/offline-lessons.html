@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#124c40" />
+    <title>Offline lessons · LessonScope</title>
+    <link rel="stylesheet" href="/ls-app/offline-lessons.css" />
+    <link rel="stylesheet" href="/teach-live.css?v=2" />
+    <link rel="stylesheet" href="/teaching-board.css?v=2" />
+    <script defer src="/ls-app/offline-library.js"></script>
+    <script defer src="/teach-live.js?v=2"></script>
+    <script defer src="/ls-app/offline-lessons-page.js"></script>
+  </head>
+  <body class="ols-page">
+    <main>
+      <header>
+        <a href="/">LessonScope</a
+        ><a href="/?launch=lessons">My lessons online</a>
+      </header>
+      <h1>Offline lessons</h1>
+      <p class="ols-muted">
+        Saved plans and teaching slides on this device. Changes to the online
+        lesson require a fresh download. Live games, assignments and online
+        videos need a connection.
+      </p>
+      <p id="offlineMessage" role="status"></p>
+      <div id="offlineActions">
+        <button class="ols-action primary" id="offlineUnlock" type="button">
+          Unlock offline lessons
+        </button>
+        <button type="button" id="offlineClear" class="ols-action">
+          Remove all offline copies
+        </button>
+      </div>
+      <section id="offlineList" aria-label="Saved offline lessons"></section>
+      <section id="offlinePlan" hidden>
+        <button type="button" class="ols-action" id="offlineBack">
+          Back to offline lessons
+        </button>
+        <h2 id="offlineTitle"></h2>
+        <div id="offlineContent"></div>
+      </section>
+    </main>
+  </body>
+</html>
