@@ -146,7 +146,7 @@ test("only public model dependencies and the recovery screen are cached, without
     "/ls-app/offline-lessons-page.js",
     "/ls-app/offline-lessons.css",
     "/teach-live.css?v=2",
-    "/teach-live.js?v=2",
+    "/teach-live.js?v=3",
     "/teaching-board.css?v=2",
     "/teaching-board.js?v=2",
     "/teaching-preview.js?v=7",
@@ -156,7 +156,7 @@ test("only public model dependencies and the recovery screen are cached, without
     "/ls-app/install.js",
     "/interactive.html",
     "/teaching-board.css?v=1",
-    "/teaching-lab.js?v=1",
+    "/teaching-lab.js?v=2",
     "/teaching-board.js?v=1",
   ];
   assert.deepEqual([...offlineFiles].sort(), allowed.sort());

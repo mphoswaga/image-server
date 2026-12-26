@@ -98,3 +98,85 @@ test("Food chain reveals organisms and arrows in order and resets cleanly", asyn
   await expect(screen.getByText("Grass",{exact:true})).toHaveCount(0);
   await expect(screen.getByText("Snake",{exact:true})).toHaveCount(0);
 });
+
+test("Teach Live reveals current and legacy answers in place, then advances", async ({page}) => {
+  const { presentation } = require("../../live-lesson");
+  const slides = [
+    {type:"check",title:"What comes between 30 and 50?",bullets:["40"],speakerNotes:"PRIVATE DO NOT SHOW"},
+    {type:"content",title:"Exit ticket",modelStage:"exit_and_reflect",
+     bullets:["Go 5 units right and 3 up."], reveal:["(5, 3)"],learnerTask:{required:true,answer:"PRIVATE KEY"}},
+    {type:"recap",title:"Recap",bullets:["Across before up."]},
+  ];
+  const record = {deckSnapshots:[{deck:{subject:"Maths",slides,images:[]}}]};
+  const payload=presentation(record,s=>s);
+  expect(JSON.stringify(payload)).not.toContain("PRIVATE");
+  await page.setContent(offline());
+  await page.evaluate(data=>{window.launchTeachLive(async()=>data)},payload);
+  const d=page.getByRole("dialog",{name:"Teach live"}), click=name=>d.getByRole("button",{name,exact:true}).click();
+  for(const [i,title,answer] of [[1,"What comes between 30 and 50?","40"],[2,"Exit ticket","(5, 3)"]]){
+    const text=d.getByText(answer,{exact:true});
+    await expect(text).toBeHidden();
+    await click("Reveal →");
+    await expect(d.getByRole("heading",{name:title,exact:true})).toBeVisible();
+    await expect(text).toBeVisible();
+    await expect(d.locator(".tl-bottom span")).toContainText(i+" / 3");
+    await click("Restart slide");
+    await expect(text).toBeHidden();
+    await d.getByRole("button",{name:"Reveal →",exact:true}).press("ArrowRight");
+    await expect(text).toBeVisible();
+    await click("Next →");
+  }
+  await expect(d.getByRole("heading",{name:"Recap"})).toBeVisible();
+});
+
+test("Generated coordinate diagram uses the exact grid and overlay, with no stale pair",async ({page})=>{
+  const {presentation}=require("../../live-lesson");
+  const slides=["(4, 2)","(2, 4)"].map(pair=>({type:"content",modelStage:"i_do",
+    title:"Plot a point on a grid",visual:{type:"none",items:[]},bullets:[pair]}));
+  const payload=presentation({deckSnapshots:[{deck:{subject:"Maths",slides,images:[]}}]},s=>s);
+  await page.setContent(offline());
+  await page.evaluate(data=>{window.launchTeachLive(async()=>data)},payload);
+  const d=page.getByRole("dialog",{name:"Teach live"}), click=name=>d.getByRole("button",{name,exact:true}).click();
+  const grid=d.locator(".tl-screen svg");
+  await expect(grid.getByText("x = 4",{exact:true})).toHaveCount(0);
+  await click("Reveal →");
+  await expect(grid.getByText("x = 4",{exact:true})).toBeVisible();
+  await expect(grid.getByText("y = 2",{exact:true})).toHaveCount(0);
+  await click("Reveal →");
+  await expect(grid.getByText("y = 2",{exact:true})).toBeVisible();
+  await click("Interact · Coordinate plane");
+  const overlay=page.getByRole("dialog",{name:"Interactive classroom"});
+  await expect(overlay.getByRole("status")).toHaveText("(4, 2)");
+  await overlay.getByRole("button",{name:"Done",exact:true}).click();
+  await click("Next →");
+  await click("Reveal →");
+  await expect(grid.getByText("x = 2",{exact:true})).toBeVisible();
+  await expect(grid.getByText("x = 4",{exact:true})).toHaveCount(0);
+  await click("Reveal →");
+  await expect(grid.getByText("y = 4",{exact:true})).toBeVisible();
+});
+
+test("Live number-line arrows and water-cycle labels build one click at a time",async ({page})=>{
+  const {presentation}=require("../../live-lesson");
+  const mk=(subject,title,visual)=>({deckId:title,deck:{subject,slides:[{
+    type:"content",title,modelStage:"i_do",bullets:[],visual}],images:[]}});
+  const data=presentation({deckSnapshots:[
+    mk("Maths","Number line",{type:"numberline",items:["0","20","5"]}),
+    mk("Science","The water cycle",{type:"diagram",items:["Evaporation","Condensation","Precipitation","Collection"]})
+  ]},s=>s);
+  await page.setContent(offline());
+  await page.evaluate(data=>{window.launchTeachLive(async()=>data)},data);
+  const dlg=page.getByRole("dialog",{name:"Teach live"}), grid=dlg.locator(".tl-screen svg");
+  const click=()=>dlg.getByRole("button",{name:"Reveal →",exact:true}).click();
+  await expect(grid.getByText("5",{exact:true})).toHaveCount(0);
+  for(const n of [5,10,15,20]){
+    await click();
+    await expect(grid.getByText(String(n),{exact:true})).toBeVisible();
+  }
+  await dlg.getByRole("combobox",{name:"Choose lesson"}).selectOption({index:1});
+  for(const n of ["Evaporation","Condensation","Precipitation","Collection"]){
+    await expect(grid.getByText(n,{exact:true})).toHaveCount(0);
+    await click();
+    await expect(grid.getByText(n,{exact:true})).toBeVisible();
+  }
+});

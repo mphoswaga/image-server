@@ -112,7 +112,7 @@ function readablePrimary(preset) {
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return 1.05 / (lum + 0.05) >= 4.5 ? preset.primary : fallback;
 }
-function automaticPlans(deck, { variants = false } = {}) {
+function automaticPlans(deck, { variants = false, live = false } = {}) {
   // Keep layout alternatives on the server so downloads never trust client geometry.
   function compose(plan, source) {
     const frames = layout(plan, source);
@@ -190,6 +190,14 @@ function automaticPlans(deck, { variants = false } = {}) {
       s.learnerTask?.stimulus?.length
     )
       continue;
+    if (live) {
+      const native = require("./live-teaching-models").model(s, deck.subject);
+      if (native) {
+        const source = { title, primary };
+        options.push({ ...native, index, source, liveNative: true, ...compose(native, source) });
+        continue;
+      }
+    }
     if (s.visual?.type === "diagram") {
       const diagram = require("./teaching-diagrams").detectDiagram(s);
       if (diagram) {
