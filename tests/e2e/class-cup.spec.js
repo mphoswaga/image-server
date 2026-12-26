@@ -364,3 +364,26 @@ test('workers carry leaves, sleep when noisy and wake on a real animation frame'
   await expect.poll(position).not.toEqual(paused);
   await page.click('#void');
 });
+
+test('an egg opens, a helper joins the dig and paused practice cannot hatch more', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await page.goto('/class-cup.html');
+  await page.fill('#nickname', 'Builders');
+  await page.press('#nickname', 'Enter');
+  await page.click('#manual');
+  await page.clock.runFor(20100);
+  await expect(page.locator('#crew')).toContainText('1 helper · 1.1×');
+  const helper = page.locator('.helper').first();
+  await expect(helper.locator('.egg')).toHaveCSS('opacity', '1');
+  await page.clock.runFor(3000);
+  await expect(helper.locator('.egg')).toHaveCSS('opacity', '0');
+  await expect(helper.locator('.newAnt')).toBeVisible();
+  await page.click('#toggle');
+  await page.clock.runFor(21000);
+  await expect(page.locator('#crew')).toContainText('1 helper · 1.1×');
+  await page.click('#void');
+  await expect(page.locator('#map')).toContainText('0 helpers');
+});

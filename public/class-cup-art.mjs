@@ -61,7 +61,7 @@ export function drawColony(el, ms, before = ms) {
       <path class="tunnel" d="${route}" pathLength="100" stroke="#da9445" stroke-width="14" fill="none"/>
       <g transform="translate(${x} ${y})"><g class="interior">
       <image x="-122" y="-65" width="244" height="122" href="${asset}living-chamber.webp"/>
-      ${open ? art[i] : `<text y="8">${milestones[i][0]} min</text>`}
+      ${open ? art[i] : `<text y="8">Level ${base + i + 1}</text>`}
       </g><rect x="-128" y="40" width="256" height="31" rx="15" fill="#301910" opacity=".94"/><text y="62">${milestones[i][1]}</text></g></g>`;
     })
     .join('');

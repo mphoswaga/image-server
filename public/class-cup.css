@@ -755,3 +755,17 @@ body.focus {
     transform: translate(-27px, 13px);
   }
 }
+#crew {
+  display: block;
+  font-size: clamp(12px, 1vw, 16px);
+  color: #adebcf;
+  font-weight: 650;
+  line-height: 1.35;
+  margin-bottom: 3px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  #crew {
+    font-size: 12px;
+  }
+}
