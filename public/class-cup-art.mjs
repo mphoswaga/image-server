@@ -11,7 +11,7 @@ export const worker = `<g fill="#b95323" stroke="#4c2316" stroke-width="2.6" str
 const seed =
   '<ellipse rx="10" ry="7" fill="#fac14f" stroke="#aa541f" stroke-width="2"/>';
 export const art = [
-  `<g transform="translate(0 10)">${worker}</g>`,
+  `<path fill="#90d772" d="M-34-6Q-16-28 20 16Q-23 29-34-6"/>`,
   [-32, -10, 12, 34, -21, 1, 22, -9, 11]
     .map(
       (x, i) =>
@@ -21,7 +21,7 @@ export const art = [
   [-34, -12, 12, 35]
     .map(
       (x, i) =>
-        `<ellipse cx="${x}" cy="11" rx="10" ry="14" fill="#fff4c1" stroke="#e9ac59" stroke-width="2"/>${i === 2 ? `<g class="hatch"><g transform="translate(10 -5) scale(.65)">${worker}</g></g>` : ''}`,
+        `<ellipse cx="${x}" cy="11" rx="10" ry="14" fill="#fff4c1" stroke="#e9ac59" stroke-width="2"/>`,
     )
     .join(''),
   [-32, 0, 32]
@@ -36,7 +36,7 @@ export const art = [
         `<g transform="translate(${x} 18) scale(${i === 1 ? 1 : 0.7})"><rect x="-18" y="-28" width="36" height="32" rx="6" fill="#eba759"/><path d="M-24-26L0-50 24-26Z" fill="#84b178"/><rect x="-6" y="-14" width="12" height="18" rx="5" fill="#fff5a6"/></g>`,
     )
     .join(''),
-  `<image href="${asset}queen.webp" x="-77" y="-59" width="154" height="103"/>`,
+  `<path fill="#ffb741" stroke="#ffefa4" stroke-width="3" d="M-36 14L-44-24L-15-7L0-38L15-7L44-24L36 14Z"/>`,
 ];
 export function drawColony(el, ms, before = ms) {
   const { level, crowns } = growth(ms);
@@ -71,13 +71,13 @@ export function drawColony(el, ms, before = ms) {
     ${built}
     <path d="M300 30V${rooms[Math.max(0, level - base - 1)][1] - 50}" stroke="#da9445" stroke-width="14" stroke-linecap="round"/>
 
-    <image href="${asset}pip-worker.webp" x="245" y="0" width="110" height="74"/>
+    <image href="${asset}queen.webp" x="245" y="0" width="110" height="74"/>
     <g class="scout"><g transform="translate(300 106) rotate(90) scale(.72)">${worker}</g></g>
     </svg>`;
   el.setAttribute('role', 'img');
   el.setAttribute(
     'aria-label',
-    `Colony level ${level}, ${crowns} golden queens. ${milestones
+    `Colony level ${level}, ${crowns} completed districts. ${milestones
       .slice(0, level - base)
       .map((m) => m[1])
       .join(', ')}`,

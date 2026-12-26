@@ -1,7 +1,6 @@
 import {
   growth,
   construction,
-  helperLimit,
   record,
   standings,
   weekKey,
@@ -29,7 +28,15 @@ try {
 } catch {
   storageWarning();
 }
+const guest = session;
+const cloud = () => session !== guest;
+const endpoint = '/api/rosters/class-cup';
+const accountButton = $('accountClasses');
+function population(n) {
+  return n + 1 + (n ? ' workers' : ' worker');
+}
 function persist() {
+  if (cloud()) return;
   try {
     if (keep.checked) {
       localStorage.setItem(key, JSON.stringify(session));
@@ -58,7 +65,7 @@ keep.onchange = () => {
   persist();
 };
 window.addEventListener('storage', (e) => {
-  if (e.key === key && keep.checked) {
+  if (!cloud() && e.key === key && keep.checked) {
     keep.checked = false;
     $('privacy').textContent =
       'Saved classes changed in another tab. Reload before continuing. This tab is now temporary.';
@@ -67,9 +74,17 @@ window.addEventListener('storage', (e) => {
 function mapLabel() {
   const crew = construction(selected());
   nest.show(crew.work, 'preview', 1, crew.helpers);
+  if (cloud()) {
+    const date = selected().updated;
+    $('accountNotice').textContent =
+      (date
+        ? 'Resumed ' + new Date(date).toLocaleDateString() + '. '
+        : 'New colony. ') +
+      'Completed mic rounds save to this class for at least 31 days.';
+  }
   if (selected())
     $('map').textContent =
-      'View colony · Level ' + crew.level + ' · ' + crew.helpers + ' helpers';
+      'View colony · Level ' + crew.level + ' · ' + population(crew.helpers);
 }
 $('minutes').onchange = () => {
   session.minutes = Number($('minutes').value);
@@ -89,7 +104,90 @@ function edit(rename) {
   $('nickname').focus();
 }
 
+accountButton.onclick = async () => {
+  release();
+  if (cloud()) {
+    session = guest;
+    $('accountNotice').textContent = '';
+    refresh();
+    return;
+  }
+  accountButton.disabled = true;
+  $('accountNotice').textContent = 'Looking up your classes…';
+  try {
+    const response = await fetch(endpoint, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(12000),
+    });
+    if (round || mic) return;
+    if (response.status === 401 || response.status === 403) {
+      $('accountNotice').textContent =
+        'Sign in to LessonScope as a teacher, then retry. ';
+      const a = document.createElement('a');
+      a.href = '/';
+      a.textContent = 'Open LessonScope';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      $('accountNotice').append(a);
+      return;
+    }
+    if (!response.ok) throw Error();
+    const { classes } = await response.json();
+    if (round || mic) return;
+    if (!classes.length) {
+      $('accountNotice').textContent =
+        'No saved classes yet. Create a class in LessonScope or use a guest nickname.';
+      return;
+    }
+    session = {
+      classes,
+      selected: 0,
+      target: guest.target,
+      minutes: guest.minutes,
+    };
+    refresh();
+  } catch {
+    $('accountNotice').textContent =
+      'Could not load your classes. Try again when connected.';
+  } finally {
+    accountButton.disabled = false;
+  }
+};
+async function saveRound(c, body) {
+  $('again').disabled = true;
+  $('retry').hidden = true;
+  $('sync').textContent = 'Saving to your LessonScope class…';
+  try {
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) throw Error();
+    const saved = await r.json();
+    if (saved.id !== c.id) throw Error();
+    Object.assign(c, saved);
+    $('sync').textContent =
+      'Saved to ' + c.name + '. Resume on any signed-in device.';
+  } catch {
+    $('sync').textContent =
+      'Save unconfirmed. Check your connection and sign-in, then retry before leaving.';
+    $('retry').hidden = false;
+    $('retry').onclick = () => saveRound(c, body);
+  } finally {
+    $('again').disabled = false;
+  }
+}
 function refresh() {
+  accountButton.textContent = cloud()
+    ? 'Switch to guest classes'
+    : 'Resume a saved LessonScope class';
+  $('classLabel').textContent = cloud()
+    ? 'Saved LessonScope class'
+    : 'Class nickname';
+  $('rename').hidden = $('add').hidden = cloud();
+  keep.closest('label').hidden = $('privacy').hidden = cloud();
   $('classes').replaceChildren(
     ...session.classes.map((c, i) => new Option(c.name, i)),
   );
@@ -194,7 +292,7 @@ $('map').onclick = () => {
     g.level +
     ' · ' +
     g.crowns +
-    ' golden queen' +
+    ' completed district' +
     (g.crowns === 1 ? '' : 's');
   let previous = false;
   const toggle = $('previousDistrict');
@@ -213,14 +311,14 @@ $('map').onclick = () => {
   $('nextRoom').textContent =
     time(selected().total || 0) +
     ' quiet · ' +
-    g.helpers +
-    ' helpers · ' +
+    population(g.helpers) +
+    ' · ' +
     g.multiplier.toFixed(1) +
     '× speed · ' +
     time(g.left) +
     ' until ' +
     g.next +
-    '. Each queen starts a new district.';
+    '. Your workers stay with the colony.';
   $('road').replaceChildren(
     ...milestones.map(([minute, title], i) => {
       const li = document.createElement('li');
@@ -386,13 +484,9 @@ function tick(initial) {
       const ratio = round.level / round.target;
       const g = construction(selected(), round.earned);
       nest.show(g.work, round.state, ratio, g.helpers);
-      const hatch =
-        g.nextHatch === null
-          ? 'Full crew'
-          : 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
+      const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
       const status =
-        g.helpers +
-        (g.helpers === 1 ? ' helper' : ' helpers') +
+        population(g.helpers) +
         ' · ' +
         g.multiplier.toFixed(1) +
         '× · ' +
@@ -477,8 +571,17 @@ function finish() {
   const before = start.work;
   const g = construction(selected(), score.ms);
   const total = g.work;
-  const born =
-    (g.crowns - start.crowns) * helperLimit + g.helpers - start.helpers;
+  const born = g.helpers - start.helpers;
+  $('sync').textContent = '';
+  $('retry').hidden = true;
+  if (cloud() && !score.manual)
+    saveRound(selected(), {
+      id: selected().id,
+      token: crypto.randomUUID(),
+      ms: score.ms,
+      length: round.length,
+      week: round.week,
+    });
   const week = round.week;
   const goal = time(round.length * 0.75);
   record(selected(), score, round.length, week);
@@ -528,8 +631,7 @@ function finish() {
     'Level ' +
     g.level +
     ' · ' +
-    g.crowns +
-    ' crowns';
+    population(g.helpers);
   $('replay').onclick = () => drawColony(map, total, before);
   $('replay').onclick();
   $('again').focus({ preventScroll: true });

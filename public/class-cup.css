@@ -779,3 +779,87 @@ body.focus {
 .focus #watch {
   display: none;
 }
+#accountNotice:empty,
+#sync:empty {
+  display: none;
+}
+#accountNotice a {
+  color: #006556;
+}
+#accountClasses {
+  color: #075d4e;
+  background: #eef7ec;
+}
+.queen .royalHead,
+.queen .feeler,
+.queen .blink,
+.queen .breath {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.royalHead {
+  animation: nod 3.7s ease-in-out infinite alternate;
+}
+.feeler {
+  animation: sense 1.9s ease-in-out infinite alternate;
+}
+.blink {
+  animation: blink 4.6s infinite;
+  transform-origin: center !important;
+}
+.breath {
+  animation: breathe 2.3s ease-in-out infinite alternate;
+}
+.mote {
+  animation: drift 7s ease-in-out infinite alternate;
+}
+.mote:nth-child(odd) {
+  animation-delay: -4s;
+  animation-duration: 5s;
+}
+.mote:nth-child(3n) {
+  animation-delay: -2s;
+  animation-duration: 9s;
+}
+@keyframes nod {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(7deg) translateY(3px);
+  }
+}
+@keyframes sense {
+  to {
+    transform: scaleX(0.86) rotate(-6deg);
+  }
+}
+@keyframes blink {
+  0%,
+  45%,
+  49%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.05);
+  }
+}
+@keyframes breathe {
+  to {
+    transform: scale(1.035, 1.12);
+  }
+}
+@keyframes drift {
+  0% {
+    opacity: 0.05;
+    transform: translate(-6px, 10px);
+  }
+  55% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0.16;
+    transform: translate(16px, -32px);
+  }
+}

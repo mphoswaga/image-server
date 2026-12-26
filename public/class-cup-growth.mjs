@@ -4,7 +4,7 @@ export const milestones = [
   [10, 'Nursery'],
   [15, 'Mushroom garden'],
   [20, 'Underground district'],
-  [30, 'Golden queen'],
+  [30, 'Royal garden'],
 ];
 export function growth(ms) {
   const crowns = Math.floor(ms / 1800000);
@@ -63,44 +63,35 @@ export function standings(classes, week) {
   });
 }
 
-// Map elapsed quiet time to construction units. Integrate at hatch boundaries,
-// so a fast frame, a slow frame and two saved rounds yield the same progress.
-export const helperLimit = 10;
-const interval = 20000,
-  district = 1800000;
-const thresholds = [0];
-for (let i = 0; i < helperLimit; i++)
-  thresholds.push(thresholds[i] + (interval * (10 + i)) / 10);
-const cycle = helperLimit * interval + (district - thresholds[helperLimit]) / 2;
-function elapsed(work) {
-  const local = work % district;
-  const helpers = thresholds.filter((n) => n <= local).length - 1;
+// Keep every birth across districts. Bound the active sprites and the speed
+// bonus separately so a semester-old colony stays smooth.
+export const helperLimit = 24;
+const interval = 60000,
+  bonusLimit = 10;
+function production(t) {
+  const n = Math.min(bonusLimit, Math.floor(t / interval));
   return (
-    Math.floor(work / district) * cycle +
-    helpers * interval +
-    ((local - thresholds[helpers]) * 10) / (10 + helpers)
+    interval * (n + (n * (n - 1)) / 20) + ((t - n * interval) * (10 + n)) / 10
   );
 }
+function quietNeeded(target) {
+  let n = 0;
+  while (n < bonusLimit && production((n + 1) * interval) <= target) n++;
+  return n * interval + ((target - production(n * interval)) * 10) / (10 + n);
+}
 export function construction(c = {}, quiet = 0) {
-  // Old saves have only actual quiet time. Preserve every room they earned.
-  const saved = c.work ?? c.total ?? 0;
-  const clock = elapsed(saved) + quiet;
-  const local = clock % cycle;
-  const helpers = Math.min(helperLimit, Math.floor(local / interval));
-  const multiplier = (10 + helpers) / 10;
-  const work =
-    quiet === 0
-      ? saved
-      : Math.floor(clock / cycle) * district +
-        thresholds[helpers] +
-        (local - helpers * interval) * multiplier;
+  const start = c.total || 0,
+    clock = start + quiet;
+  const helpers = Math.floor(clock / interval);
+  const baseline = production(start);
+  const work = (c.work ?? start) + (production(clock) - baseline);
   const g = growth(work);
   return {
     ...g,
     work,
     helpers,
-    multiplier,
-    nextHatch: helpers === helperLimit ? null : interval - (local % interval),
-    left: elapsed(work + g.left) - clock,
+    multiplier: 1 + Math.min(helpers, bonusLimit) / 10,
+    nextHatch: interval - (clock % interval),
+    left: quietNeeded(production(clock) + g.left) - clock,
   };
 }

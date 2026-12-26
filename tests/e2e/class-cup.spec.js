@@ -330,7 +330,7 @@ test('focus view digs, sleeps and resumes without banking practice', async ({
   await expect(page.locator('#map')).toContainText('Level 0');
 });
 
-test('workers carry leaves, sleep when noisy and wake on a real animation frame', async ({
+test('workers carry soil, sleep when noisy and wake on a real animation frame', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -343,7 +343,7 @@ test('workers carry leaves, sleep when noisy and wake on a real animation frame'
   });
   await page.click('#start');
   const field = page.locator('#garden');
-  const worker = field.locator('.forager').first();
+  const worker = field.locator('.runner').first();
   const position = () => worker.getAttribute('transform');
   const first = await position();
   await expect.poll(position).not.toEqual(first);
@@ -374,8 +374,12 @@ test('an egg opens, a helper joins the dig and paused practice cannot hatch more
   await page.fill('#nickname', 'Builders');
   await page.press('#nickname', 'Enter');
   await page.click('#manual');
-  await page.clock.runFor(20100);
-  await expect(page.locator('#crew')).toContainText('1 helper · 1.1×');
+  await expect(page.locator('#garden .queen')).toHaveCount(1);
+  await expect(page.locator('#garden .runner:visible')).toHaveCount(1);
+  await page.clock.runFor(59000);
+  await expect(page.locator('#crew')).toContainText('1 worker · 1.0×');
+  await page.clock.runFor(1100);
+  await expect(page.locator('#crew')).toContainText('2 workers · 1.1×');
   const helper = page.locator('.helper').first();
   await expect(helper.locator('.egg')).toHaveCSS('opacity', '1');
   await page.clock.runFor(3000);
@@ -383,9 +387,9 @@ test('an egg opens, a helper joins the dig and paused practice cannot hatch more
   await expect(helper.locator('.newAnt')).toBeVisible();
   await page.click('#toggle');
   await page.clock.runFor(21000);
-  await expect(page.locator('#crew')).toContainText('1 helper · 1.1×');
+  await expect(page.locator('#crew')).toContainText('2 workers · 1.1×');
   await page.click('#void');
-  await expect(page.locator('#map')).toContainText('0 helpers');
+  await expect(page.locator('#map')).toContainText('1 worker');
 });
 
 test('large hatch preview works without a class or mic and replays with reduced motion', async ({
@@ -409,4 +413,68 @@ test('large hatch preview works without a class or mic and replays with reduced 
   await page.click('#watch');
   await expect(demo).toBeVisible();
   expect(await page.evaluate(() => window.calls)).toBe(0);
+});
+
+test('teacher saves a completed round and resumes a private roster without browser storage', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90000);
+  const { signInDisposableTeacher } = require('./helpers');
+  await signInDisposableTeacher(page, '-cup');
+  const r = await page.request.post('/api/roster', {
+    data: {
+      name: 'Oak Grove',
+      idCol: 'id',
+      nameCol: 'name',
+      rows: [{ id: 'TREE1', name: 'Private pupil' }],
+    },
+  });
+  expect(r.ok()).toBeTruthy();
+  const { id } = await r.json();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.addInitScript(mockDevice);
+  await page.goto('/class-cup.html');
+  await page.click('#accountClasses');
+  await expect(page.locator('#classes option')).toHaveText('Oak Grove');
+  await page.evaluate(() => (window.calls = 1));
+  await page.click('#start');
+  await expect(page.locator('#live')).toBeVisible();
+  await page.clock.runFor(120150);
+  await expect(page.locator('#sync')).toContainText('Saved to Oak Grove');
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.reload();
+  await page.click('#accountClasses');
+  await expect(page.locator('#map')).toContainText('3 workers');
+  const url = '/api/rosters/class-cup';
+  const saved = await (await page.request.get(url)).json();
+  expect(saved.classes[0].total).toBe(120000);
+  expect(JSON.stringify(saved)).not.toContain('Private pupil');
+  const other = await browser.newPage();
+  try {
+    await signInDisposableTeacher(other, '-other');
+    expect((await (await other.request.get(url)).json()).classes).toHaveLength(
+      0,
+    );
+    const week = await page.evaluate(() => {
+      const d = new Date();
+      return d.toISOString().slice(0, 10);
+    });
+    const response = await other.request.post(url, {
+      data: {
+        id,
+        token: '12345678-1234-1234-1234-123456789abc',
+        ms: 120000,
+        length: 120000,
+        week,
+      },
+    });
+    expect(response.status()).toBe(404);
+  } finally {
+    await other.close();
+  }
 });

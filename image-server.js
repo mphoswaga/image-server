@@ -6599,6 +6599,7 @@ app.post('/api/roster-sharing',requireAuth,rosterShareRoute(req=>({id:rosterShar
 app.post('/api/roster-sharing/:id/accept',requireAuth,rosterShareRoute(req=>rosterSharing.accept(req.user,req.params.id)));
 app.delete('/api/roster-sharing/:id',requireAuth,rosterShareRoute(req=>{rosterSharing.revoke(req.user,req.params.id);return {ok:true};}));
 
+require('./class-cup').register(app,requireAuth,roster,checkpointLimiter);
 app.get('/api/rosters', requireAuth, (req, res) => res.json({ rosters: roster.listRosters(req.userId) }));
 
 // Teacher: full roster detail with per-student PIN status (never the hash
