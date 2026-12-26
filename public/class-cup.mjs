@@ -1,3 +1,4 @@
+import { createLantern } from './class-cup-lantern.mjs';
 import { Round, result } from './class-cup-round.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -99,6 +100,7 @@ $('summary').onclick = () => {
 
 const scene = $('scene');
 const lantern = scene.querySelector('svg');
+const flame = createLantern(lantern);
 const caption = $('caption');
 const labels = {
   lit: 'Within target',
@@ -128,6 +130,7 @@ function reset() {
   scene.classList.remove('finished');
   scene.replaceChildren(lantern, caption);
   scene.dataset.light = 'lit';
+  flame.set('lit', 0);
   caption.textContent = 'Keep the lantern lit';
   $('live').hidden = $('result').hidden = true;
   $('summary').hidden = $('setup').hidden = false;
@@ -245,6 +248,7 @@ function tick(initial) {
       $('earned').textContent = seconds(round.earned);
       document.querySelector('progress').value = round.earned;
       scene.dataset.light = round.state;
+      flame.set(round.state, round.level / round.target);
       caption.textContent =
         round.manual && paused ? 'Credit paused' : labels[round.state];
       if (!round.remaining) return finish();
@@ -364,6 +368,7 @@ function colony(count) {
       )
       .join('');
   scene.classList.add('finished');
+  flame.stop();
   scene.replaceChildren(svg, caption);
   caption.textContent = count + ' of 4 chambers';
 }

@@ -29,15 +29,28 @@
               <stop offset=".85" stop-color="#f49e78" />
             </linearGradient>
             <radialGradient id="halo">
-              <stop stop-color="#ffda67" />
-              <stop offset="1" stop-color="#ff9420" stop-opacity="0" />
+              <stop stop-color="#fff29b"/><stop offset=".24" stop-color="#ffb72e" stop-opacity=".85"/>
+              <stop offset=".58" stop-color="#ff8316" stop-opacity=".32"/><stop offset="1" stop-color="#ff6819" stop-opacity="0"/>
             </radialGradient>
             <linearGradient id="brass">
-              <stop stop-color="#956039" />
-              <stop offset=".3" stop-color="#ffe39a" />
-              <stop offset=".7" stop-color="#d68c48" />
-              <stop offset="1" stop-color="#76432e" />
+              <stop stop-color="#402338"/><stop offset=".09" stop-color="#9b5033"/>
+              <stop offset=".22" stop-color="#fbb55e"/><stop offset=".32" stop-color="#ffe2a0"/>
+              <stop offset=".48" stop-color="#c87b3a"/><stop offset=".76" stop-color="#803929"/>
+              <stop offset=".93" stop-color="#ca7641"/><stop offset="1" stop-color="#442038"/>
             </linearGradient>
+            <linearGradient id="glass">
+              <stop stop-color="#91d3f9" stop-opacity=".52"/><stop offset=".18" stop-color="#648fba" stop-opacity=".2"/>
+              <stop offset=".63" stop-color="#20364b" stop-opacity=".46"/><stop offset=".91" stop-color="#80aecc" stop-opacity=".3"/>
+              <stop offset="1" stop-color="#defaff" stop-opacity=".6"/>
+            </linearGradient>
+            <linearGradient id="flameGold" x2="0" y2="1">
+              <stop stop-color="#ff6610"/><stop offset=".55" stop-color="#ffb316"/><stop offset=".86" stop-color="#fff26a"/><stop offset="1" stop-color="#ff9026"/>
+            </linearGradient>
+            <linearGradient id="heart" x2="0" y2="1">
+              <stop stop-color="#fff893"/><stop offset=".62" stop-color="#fffef1"/><stop offset="1" stop-color="#ffeabc"/>
+            </linearGradient>
+            <path id="chimney" d="M236 182C244 230 205 251 218 307Q224 336 252 344H348Q376 336 382 307C395 251 356 230 364 182Z"/>
+            <clipPath id="inside"><use href="#chimney"/></clipPath>
             <path
               id="fir"
               d="M0 0l-18 40 10-3-19 34 13-4-23 40h74L14 67l13 4L8 37l10 3Z"
@@ -70,59 +83,54 @@
             <use href="#fir" transform="translate(569 157) scale(2.5)" />
             <path d="M0 365Q310 439 600 352V520H0Z" />
           </g>
-          <ellipse cx="300" cy="407" rx="167" ry="12" fill="#091c2d" />
-          <g
-            id="lamp"
-            stroke="#291e25"
-            stroke-width="6"
-            stroke-linejoin="round"
-          >
-            <path
-              d="M239 182C180 30 420 30 361 182"
-              stroke="#cc904d"
-              stroke-width="9"
-              fill="none"
-            />
-            <path
-              d="M225 196Q186 359 246 365H354Q414 359 375 196Z"
-              fill="#fff3c2"
-              fill-opacity=".17"
-            />
-            <circle
-              class="glow"
-              cx="300"
-              cy="281"
-              r="200"
-              fill="url(#halo)"
-              stroke="none"
-            />
-            <path
-              d="M201 209L273 146V127H327V146L399 209Z M217 356H383L404 398H196Z"
-              fill="url(#brass)"
-            />
-            <path
-              d="M222 210l13 145m143-145-13 145"
-              stroke="url(#brass)"
-              stroke-width="13"
-            />
-            <path d="M256 355l17-26h54l17 26Z" fill="url(#brass)" />
-            <path d="M300 329v-20" stroke-width="10" />
-            <g id="fire" stroke="none">
-              <path
-                fill="#ff8c23"
-                d="M300 321C236 309 305 252 291 222Q371 302 300 321"
-              />
-              <path
-                fill="#fff8bc"
-                d="M300 321Q267 314 303 262Q337 315 300 321"
-              />
+          <g id="lightSpill">
+            <ellipse cx="300" cy="395" rx="281" ry="55" fill="url(#halo)" opacity=".65"/>
+            <circle cx="300" cy="270" r="260" fill="url(#halo)" opacity=".5"/>
+          </g>
+          <ellipse cx="300" cy="403" rx="148" ry="13" fill="#081321" opacity=".81"/>
+          <g id="lamp" stroke="#241a29" stroke-width="4" stroke-linejoin="round">
+            <path d="M205 220C167 -27 433 -27 395 220" fill="none" stroke-width="12"/>
+            <path d="M205 220C167 -27 433 -27 395 220" fill="none" stroke="url(#brass)" stroke-width="7"/>
+            <path d="M225 366Q173 332 192 240L210 174Q218 151 251 151H349Q382 151 390 174L408 240Q427 332 375 366" fill="none" stroke-width="20"/>
+            <path d="M225 366Q173 332 192 240L210 174Q218 151 251 151H349Q382 151 390 174L408 240Q427 332 375 366" fill="none" stroke-width="13" stroke="url(#brass)"/>
+            <use href="#chimney" fill="#13263b"/>
+            <use href="#chimney" fill="url(#glass)" stroke="#9dbace" stroke-width="2"/>
+            <g clip-path="url(#inside)" stroke="none">
+              <g id="reflected">
+                <circle cx="300" cy="281" r="143" fill="url(#halo)"/>
+                <use href="#chimney" fill="none" stroke="#ffc66b" stroke-width="11" opacity=".66"/>
+                <ellipse cx="300" cy="334" rx="79" ry="13" fill="#ffb343"/>
+              </g>
+              <path d="M243 346L258 326H342L357 346Z" fill="url(#brass)"/>
+              <rect x="273" y="314" width="54" height="14" rx="5" fill="url(#brass)"/>
+              <path d="M300 316V302" stroke="#512e26" stroke-width="9"/>
+              <ellipse id="wick" cx="300" cy="305" rx="6" ry="3" fill="#ff7338"/>
+              <g id="fire">
+                <path id="mantle" fill="#ff7014" opacity=".65"/>
+                <path id="tongue" fill="url(#flameGold)"/>
+                <path id="core" fill="url(#heart)"/>
+              </g>
+              <path id="smoke" fill="none" stroke="#d0e3ea" stroke-width="4" stroke-linecap="round" opacity="0"/>
+              <path d="M252 199C259 228 226 260 235 292M365 287Q368 304 359 315" fill="none" stroke="#fff7df" stroke-width="6" opacity=".64" stroke-linecap="round"/>
+              <path d="M260 202Q262 221 249 242" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>
             </g>
-            <path
-              stroke="#ffedb9"
-              fill="none"
-              stroke-linecap="round"
-              d="M250 233l-3 42M273 164l-35 30"
-            />
+            <g fill="url(#brass)">
+              <circle cx="300" cy="107" r="19" fill="none" stroke-width="7" stroke="#dc9956"/>
+              <rect x="257" y="120" width="86" height="41" rx="10"/>
+              <rect x="251" y="114" width="98" height="12" rx="6"/>
+              <path d="M263 147Q249 166 217 175L213 185H387L383 175Q351 166 337 147Z"/>
+              <rect x="209" y="181" width="182" height="13" rx="6"/>
+              <path d="M233 344H367Q393 367 390 398Q300 415 210 398Q207 367 233 344Z"/>
+              <rect x="223" y="338" width="154" height="15" rx="7"/>
+              <rect x="202" y="390" width="196" height="15" rx="7"/>
+              <circle cx="300" cy="373" r="17"/>
+              <circle cx="300" cy="373" r="9" fill="#593032" stroke-width="2"/>
+            </g>
+            <path d="M271 134v6m14-6v6m15-6v6m15-6v6m14-6v6" stroke-width="6" stroke-linecap="round"/>
+            <path d="M231 177Q255 169 265 154M246 361L232 383" fill="none" stroke="#ffe8aa" stroke-linecap="round"/>
+            <g id="rim" stroke="#ffde7c" fill="none" stroke-width="3">
+              <path d="M226 194H374M238 338H362M206 213Q181 295 213 338M394 213Q419 295 387 338"/>
+            </g>
           </g>
         </svg>
         <h1 id="caption">Keep the lantern lit</h1>

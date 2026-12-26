@@ -81,3 +81,88 @@ test('fractional browser timestamps preserve a perfect fourth chamber', () => {
   assert.equal(r.earned, 120000);
   assert.equal(result(r.earned, false).chambers, 4);
 });
+
+test('lantern reacts to the round, sleeps when hidden and respects reduced motion', (t) => {
+  const { createLantern } = require('../public/class-cup-lantern.mjs');
+  const attrs = {};
+  let now = 0,
+    next = null;
+  const media = {
+    matches: false,
+    addEventListener(_, cb) {
+      this.change = cb;
+    },
+  };
+  const doc = {
+    hidden: false,
+    addEventListener(_, cb) {
+      this.change = cb;
+    },
+  };
+  t.mock.method(performance, 'now', () => now);
+  for (const [key, value] of Object.entries({
+    document: doc,
+    matchMedia: () => media,
+    requestAnimationFrame: (cb) => {
+      next = cb;
+      return 1;
+    },
+    cancelAnimationFrame: () => {
+      next = null;
+    },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, key, original);
+      else delete globalThis[key];
+    });
+    globalThis[key] = value;
+  }
+  function advance(frames) {
+    while (frames--) {
+      now += 40;
+      const cb = next;
+      next = null;
+      cb?.(now);
+    }
+  }
+  const lamp = createLantern({
+    querySelector: (id) => ({
+      setAttribute: (key, value) => {
+        (attrs[id] ??= {})[key] = value;
+      },
+    }),
+  });
+  const first = attrs['#tongue'].d;
+  advance(5);
+  assert.notEqual(attrs['#tongue'].d, first);
+  assert.match(attrs['#tongue'].d, /^M300 306/);
+  lamp.set('dim', 1.5);
+  advance(25);
+  assert.ok(+attrs['#lightSpill'].opacity < 0.5);
+  lamp.set('out', 2);
+  advance(20);
+  assert.equal(+attrs['#lightSpill'].opacity, 0);
+  assert.ok(+attrs['#smoke'].opacity > 0);
+  advance(30);
+  assert.equal(+attrs['#smoke'].opacity, 0);
+  assert.equal(next, null);
+  lamp.set('lit', 0);
+  advance(12);
+  assert.ok(+attrs['#lightSpill'].opacity > 0.8);
+  doc.hidden = true;
+  doc.change();
+  assert.equal(next, null);
+  doc.hidden = false;
+  doc.change();
+  assert.ok(next);
+  media.matches = true;
+  media.change();
+  lamp.set('out', 2);
+  assert.equal(+attrs['#lightSpill'].opacity, 0);
+  assert.equal(next, null);
+  lamp.stop();
+  media.matches = false;
+  media.change();
+  assert.equal(next, null);
+});
