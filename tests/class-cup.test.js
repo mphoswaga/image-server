@@ -166,3 +166,50 @@ test('lantern reacts to the round, sleeps when hidden and respects reduced motio
   media.change();
   assert.equal(next, null);
 });
+
+const {
+  growth,
+  record,
+  standings,
+  weekKey,
+} = require('../public/class-cup-growth.mjs');
+test('milestones accumulate across rounds and repeat in a new district', () => {
+  for (const [i, min] of [2, 5, 10, 15, 20, 30].entries()) {
+    assert.equal(growth(min * 60000 - 1).level, i);
+    assert.equal(growth(min * 60000).level, i + 1);
+    assert.equal(growth(min * 60000).fraction, 0);
+  }
+  assert.equal(growth(32 * 60000).level, 7);
+  assert.equal(growth(60 * 60000).crowns, 2);
+});
+test('weekly mic totals weight elapsed time, preserve ties and exclude practice', () => {
+  const a = { name: 'A' },
+    b = { name: 'B' };
+  const sun = weekKey(new Date(2027, 0, 3)),
+    mon = weekKey(new Date(2027, 0, 4));
+  assert.equal(sun, '2026-12-28');
+  assert.equal(weekKey(new Date(2027, 0, 4), -1), sun);
+  record(a, result(120000, false), 120000, sun);
+  record(a, result(90000, false), 300000, sun);
+  record(b, result(60000, false), 120000, sun);
+  record(b, result(120000, true), 120000, mon);
+  assert.equal(b.total, 60000);
+  assert.deepEqual(
+    standings([a, b], sun).map((r) => [r.rank, r.points]),
+    [
+      [1, 500],
+      [1, 500],
+    ],
+  );
+  assert.deepEqual(standings([a, b], mon), []);
+  record(a, result(30000, false), 120000, mon);
+  assert.equal(a.total, 240000);
+});
+test('long focus rounds stop at the configured duration and scale their goal', () => {
+  const r = new Round(0, 25, false, 1800000);
+  r.sample(0, 5);
+  feed(r, 5, 1800200, 80);
+  assert.equal(r.earned, 1800000);
+  assert.equal(result(1349999, false, r.length).reached, false);
+  assert.equal(result(1350000, false, r.length).reached, true);
+});

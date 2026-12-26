@@ -207,24 +207,6 @@ th {
   padding: 8px 5px;
   border-bottom: 1px solid #bac4ce;
 }
-.chamber {
-  animation: reveal 0.55s backwards;
-}
-.chamber:nth-of-type(2) {
-  animation-delay: 0.25s;
-}
-.chamber:nth-of-type(3) {
-  animation-delay: 0.5s;
-}
-.chamber:nth-of-type(4) {
-  animation-delay: 0.75s;
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
 @media (max-width: 850px) {
   main {
     grid-template-columns: 1fr;
@@ -278,4 +260,270 @@ th {
 
 #scene.finished {
   background: #10283b;
+}
+#scene {
+  min-width: 0;
+  justify-items: center;
+}
+#scene:not(.finished) {
+  grid-template-rows: auto auto auto;
+  align-content: center;
+}
+#scene h1 {
+  position: static;
+  font-size: clamp(21px, 2.3vw, 34px);
+  padding: 8px 10px 24px;
+}
+#scene:not(.finished) > svg {
+  margin-bottom: -10%;
+}
+#trail {
+  width: 100%;
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+#trail svg {
+  overflow: visible;
+}
+.march {
+  animation: forage 16s linear infinite;
+}
+.ant1 {
+  animation-delay: -6s;
+}
+.ant2 {
+  animation-delay: -12s;
+}
+.stride {
+  animation: walk 0.34s ease-in-out infinite alternate;
+}
+.back {
+  animation-delay: -0.34s;
+}
+@keyframes walk {
+  from {
+    transform: skewX(-21deg);
+  }
+  to {
+    transform: skewX(21deg);
+  }
+}
+@keyframes forage {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(440px);
+    opacity: 0;
+  }
+}
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
+}
+#keep {
+  width: 19px;
+  min-height: 19px;
+  margin: 0;
+}
+#map,
+#dig,
+#unlocks {
+  background: #e2f0df;
+  color: #164e40;
+  border-color: #acc9b1;
+}
+#dig,
+#unlocks {
+  padding: 14px;
+  border-radius: 14px;
+  margin-top: 16px;
+}
+.track {
+  background: #c4d9c2;
+  height: 8px;
+  margin-top: 9px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+#fill {
+  height: 100%;
+  background: #16745a;
+  transform-origin: left;
+}
+#cup,
+#atlas {
+  width: min(640px, 96%);
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+#atlasTitle {
+  font-size: 26px;
+  margin-bottom: 14px;
+}
+#ranking tr:first-child td {
+  font-weight: 700;
+  color: #106353;
+}
+#cup button:disabled {
+  background: #0b584b;
+  color: white;
+  opacity: 1;
+}
+#road {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-size: 15px;
+}
+#habitat {
+  border-radius: 16px;
+  overflow: hidden;
+  background: #442417;
+}
+#scene.finished {
+  background: #321a13;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.revealMap,
+.burrow {
+  width: 100%;
+}
+.burrow text {
+  font: bold 19px system-ui;
+  fill: #fff5d0;
+  text-shadow: 0 1px 3px #24170a;
+  text-anchor: middle;
+}
+.locked image,
+.locked path {
+  opacity: 0.32;
+}
+.scout {
+  animation: scout 3s infinite ease-in-out alternate;
+}
+@keyframes scout {
+  to {
+    transform: translateY(-38px);
+  }
+}
+.hatch {
+  animation: hatch 2.4s ease-in-out infinite alternate;
+}
+@keyframes hatch {
+  to {
+    transform: translateY(-9px);
+  }
+}
+.stage0 {
+  --delay: 0s;
+}
+.stage1 {
+  --delay: 0.32s;
+}
+.stage2 {
+  --delay: 0.64s;
+}
+.stage3 {
+  --delay: 0.96s;
+}
+.stage4 {
+  --delay: 1.28s;
+}
+.stage5 {
+  --delay: 1.6s;
+}
+.newRoom .tunnel {
+  stroke-dasharray: 100;
+  animation: dig 0.65s var(--delay) ease-out backwards;
+}
+.newRoom .interior {
+  animation: emerge 0.8s calc(var(--delay) + 0.35s) backwards;
+}
+@keyframes dig {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes emerge {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  75% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (max-width: 850px) {
+  #scene:not(.finished) > svg {
+    margin-bottom: -3.9vh;
+  }
+  #scene h1 {
+    padding-bottom: 15px;
+  }
+  .revealMap {
+    max-width: 460px;
+  }
+  #scene.finished {
+    align-items: center;
+  }
+  #cup,
+  #atlas {
+    padding: 15px;
+  }
+  #ranking,
+  .remember {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ant1 {
+    transform: translateX(210px);
+  }
+  .ant2 {
+    transform: translateX(430px);
+  }
+}
+
+.revealMap .burrow {
+  animation: descend 1.1s ease-out;
+}
+@keyframes descend {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (min-width: 851px) {
+  #setup .wide {
+    margin-top: 9px;
+  }
+  #setup label {
+    margin-top: 9px;
+  }
+  #setup p {
+    font-size: 15px;
+  }
+  #setup h2 {
+    font-size: 32px;
+    margin-bottom: 14px;
+  }
+  #panel {
+    padding: clamp(20px, 2.2vw, 32px);
+  }
 }
