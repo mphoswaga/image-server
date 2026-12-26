@@ -141,3 +141,36 @@ test('workers react to sound independently of earned construction', () => {
   assert.equal(buildState(1800001, 'lit').room, 0);
   assert.equal(buildState(1800001, 'lit').crowns, 1);
 });
+
+const { construction } = require('../public/class-cup-growth.mjs');
+test('helpers hatch from actual quiet time, speed up only future construction and cap at double speed', () => {
+  assert.equal(construction({}, 19999).helpers, 0);
+  const first = construction({}, 20000);
+  assert.equal(first.helpers, 1);
+  assert.equal(first.work, 20000);
+  assert.equal(first.multiplier, 1.1);
+  assert.equal(construction({}, 40000).work, 42000);
+  assert.equal(construction({}, 120000).work, 150000);
+  assert.equal(construction({}, 200000).helpers, 10);
+  assert.equal(construction({}, 210000).work, 310000);
+  assert.equal(construction({}, 955000).crowns, 1);
+  assert.equal(construction({}, 955000).helpers, 0);
+  assert.equal(construction({}, 975000).helpers, 1);
+});
+test('old colonies keep progress and boosted building never affects Cup time', () => {
+  const c = { total: 120000 };
+  assert.equal(construction(c).work, 120000);
+  const planned = construction(c, 60000);
+  record(c, result(60000, false), 120000, 'week');
+  assert.equal(c.work, planned.work);
+  assert.equal(c.total, 180000);
+  assert.equal(standings([c], 'week')[0].points, 500);
+  record(c, result(120000, true), 120000, 'week');
+  assert.equal(c.work, planned.work);
+});
+test('split rounds preserve progress and countdown across a district boundary', () => {
+  const c = {};
+  for (let i = 0; i < 10; i++) record(c, result(120000, false), 120000, 'week');
+  assert.equal(c.work, construction({}, 1200000).work);
+  assert.equal(construction({}, 950000).left, 5000);
+});

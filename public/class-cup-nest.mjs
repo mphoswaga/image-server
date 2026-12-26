@@ -1,5 +1,5 @@
 import { worker, art } from './class-cup-art.mjs';
-import { growth } from './class-cup-growth.mjs';
+import { growth, helperLimit } from './class-cup-growth.mjs';
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const asset = '/assets/colonyquest/';
 export function buildState(ms, state, ratio = 1) {
@@ -79,6 +79,14 @@ function landscape(width) {
  <image href="${asset}pip-worker.webp" x="-66" y="-51" width="132" height="88"/>
  <g class="crest" transform="translate(64 4) scale(.75)">${crown}</g></g>
  <g class="porter"><g class="body">${worker}<g class="load">${dirt}</g></g></g>
+ ${Array.from(
+   { length: helperLimit },
+   () => `<g class="helper" display="none">
+ <g class="newAnt"><g class="body">${worker}<path d="M-8-6L-4 3" stroke="#9fecd6" stroke-width="5"/><g class="load">${dirt}</g></g></g>
+ <g class="egg" fill="#ffebb3" stroke="#bb7a34" stroke-width="1.5">
+ <path class="top" d="M-14 0Q-12-24 0-24T14 0L7-6L0 0L-7-6Z"/>
+ <path class="bottom" d="M-14 0L-7-6L0 0L7-6L14 0C14 22-14 22-14 0Z"/></g></g>`,
+ ).join('')}
  <g class="royal"><ellipse cx="${mid}" cy="265" rx="235" ry="218" fill="url(#pool)"/>
  <image href="${asset}queen.webp" x="${mid - 160}" y="142" width="320" height="214"/>
  <g transform="translate(${mid} 156)">${crown}</g>
@@ -94,6 +102,9 @@ export function createNest(el) {
     data,
     active = false,
     celebrate = 0;
+  let helpers = [],
+    birth = -1,
+    birthTime = 0;
   let foragers, porter, glow, royal, shaft, descent;
   function layout() {
     if (!active || !el.clientHeight) return;
@@ -115,6 +126,14 @@ export function createNest(el) {
       path: node.querySelector('.bore path'),
       length: node.querySelector('.bore path').getTotalLength(),
     }));
+    helpers = [...el.querySelectorAll('.helper')].map((node) => ({
+      node,
+      ant: node.querySelector('.newAnt'),
+      egg: node.querySelector('.egg'),
+      load: node.querySelector('.load'),
+      top: node.querySelector('.top'),
+      bottom: node.querySelector('.bottom'),
+    }));
     foragers = el.querySelectorAll('.forager');
     porter = el.querySelector('.porter');
     glow = el.querySelector('#glow');
@@ -126,6 +145,10 @@ export function createNest(el) {
   function construct() {
     if (!width) return;
     const { room, fraction, crowns } = data;
+    helpers.forEach(({ node }, i) => {
+      if (i < data.helpers) node.removeAttribute('display');
+      else node.setAttribute('display', 'none');
+    });
     const i = Math.min(room, 5);
     const y = 119 + Math.floor(i / 2) * 148 + (i % 2) * 36;
     // Begin near the centre, opening space below as the first chamber grows.
@@ -146,6 +169,7 @@ export function createNest(el) {
       s.node.style.display = s.hidden ? 'none' : '';
       if (s.hidden) return;
       const rowY = 119 + Math.floor(j / 2) * 148 + (j % 2) * 36 + shift;
+      s.y = rowY;
       s.node.setAttribute('transform', `translate(${width / 2} ${rowY})`);
       const progress = j < room ? 1 : j === room ? fraction : 0;
       s.reach = clamp(0.28 + progress * 1.6);
@@ -191,6 +215,43 @@ export function createNest(el) {
         `translate(${sign * point.x} ${point.y + bob}) scale(${sign * (back ? -1 : 1) * 0.84} .84)`,
       );
       s.load.style.opacity = back ? 1 : 0;
+    });
+    // Send the newest recruits along the active branch and spread older ones
+    // across the previous tunnels. Carry soil only on the trip home.
+    helpers.forEach(({ node, ant, egg, load, top, bottom }, i) => {
+      if (i >= data.helpers) return;
+      const branches = Math.min(6, data.room + 1);
+      const j = branches - 1 - (i % branches);
+      const site = sites[j];
+      const sign = j % 2 ? 1 : -1;
+      const age = i === birth && !reduced.matches ? phase - birthTime : 10;
+      const burst = clamp((age - 0.45) / 0.7);
+      const travel = clamp((age - 1.1) / 1.6);
+      const startY = descent - 36;
+      const cycle = (t / 8 + (i + 0.5) * 0.381966) % 1;
+      const back = cycle > 0.5;
+      const distance = 1 - Math.abs(2 * cycle - 1);
+      const point = site.path.getPointAtLength(
+        distance * Math.max(0, site.reach * site.length - 22),
+      );
+      const y = site.y + point.y + (back ? -10 : 10);
+      const x = width / 2 + sign * point.x * travel;
+      node.setAttribute(
+        'transform',
+        `translate(${x} ${startY + (y - startY) * travel})`,
+      );
+      egg.style.opacity = 1 - burst;
+      top.setAttribute(
+        'transform',
+        `translate(0 ${-burst * 20}) rotate(${-burst * 36})`,
+      );
+      bottom.setAttribute('transform', `translate(0 ${burst * 8})`);
+      const size = burst * 0.61;
+      ant.setAttribute(
+        'transform',
+        `scale(${sign * (back ? -1 : 1) * size} ${size})`,
+      );
+      load.style.opacity = back && travel === 1 ? 1 : 0;
     });
     foragers.forEach((ant, i) => {
       const f = (t / 20 + i * 0.33 + 0.1) % 1;
@@ -244,8 +305,20 @@ export function createNest(el) {
   });
   return {
     stop,
-    show(ms, state, ratio) {
+    show(ms, state, ratio, count = 0) {
       const next = buildState(ms, state, ratio);
+      next.helpers = count;
+      if (
+        state === 'preview' ||
+        !active ||
+        reduced.matches ||
+        count < data.helpers
+      )
+        birth = -1;
+      else if (count > data.helpers) {
+        birth = count - 1;
+        birthTime = phase;
+      }
       const changed =
         !active ||
         next.level !== data.level ||

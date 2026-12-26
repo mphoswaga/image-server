@@ -1,5 +1,7 @@
 import {
   growth,
+  construction,
+  helperLimit,
   record,
   standings,
   weekKey,
@@ -63,10 +65,11 @@ window.addEventListener('storage', (e) => {
   }
 });
 function mapLabel() {
-  nest.show(selected()?.total || 0, 'preview');
+  const crew = construction(selected());
+  nest.show(crew.work, 'preview', 1, crew.helpers);
   if (selected())
     $('map').textContent =
-      'View colony · Level ' + growth(selected().total || 0).level;
+      'View colony · Level ' + crew.level + ' · ' + crew.helpers + ' helpers';
 }
 $('minutes').onchange = () => {
   session.minutes = Number($('minutes').value);
@@ -183,8 +186,8 @@ const time = (ms) =>
     : Math.floor(ms / 60000) + 'm ' + Math.floor((ms % 60000) / 1000) + 's';
 $('map').onclick = () => {
   release();
-  const total = selected().total || 0;
-  const g = growth(total);
+  const g = construction(selected());
+  const total = g.work;
   $('atlasName').textContent = selected().name;
   $('atlasTitle').textContent =
     'Level ' +
@@ -208,8 +211,12 @@ $('map').onclick = () => {
     district();
   };
   $('nextRoom').textContent =
-    time(total) +
-    ' earned · ' +
+    time(selected().total || 0) +
+    ' quiet · ' +
+    g.helpers +
+    ' helpers · ' +
+    g.multiplier.toFixed(1) +
+    '× speed · ' +
     time(g.left) +
     ' until ' +
     g.next +
@@ -220,7 +227,7 @@ $('map').onclick = () => {
       li.textContent =
         (i < (total && total === g.crowns * 1800000 ? 6 : g.level % 6)
           ? '✓ '
-          : minute + 'm · ') + title;
+          : '') + title;
       return li;
     }),
   );
@@ -375,9 +382,22 @@ function tick(initial) {
       $('earned').textContent = seconds(round.earned);
       document.querySelector('progress').value = round.earned;
       const ratio = round.level / round.target;
-      nest.show((selected().total || 0) + round.earned, round.state, ratio);
+      const g = construction(selected(), round.earned);
+      nest.show(g.work, round.state, ratio, g.helpers);
+      const hatch =
+        g.nextHatch === null
+          ? 'Full crew'
+          : 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
+      const status =
+        g.helpers +
+        (g.helpers === 1 ? ' helper' : ' helpers') +
+        ' · ' +
+        g.multiplier.toFixed(1) +
+        '× · ' +
+        hatch;
+      if ($('crew').textContent !== status) $('crew').textContent = status;
       document.body.dataset.sound = round.state;
-      const g = growth((selected().total || 0) + round.earned);
+
       const label = g.next + ' in ' + time(g.left);
       if ($('milestone').textContent !== label)
         $('milestone').textContent = label;
@@ -451,8 +471,12 @@ window.addEventListener('pagehide', () => {
 function finish() {
   release();
   const score = result(round.earned, round.manual, round.length);
-  const before = selected().total || 0;
-  const total = before + score.ms;
+  const start = construction(selected());
+  const before = start.work;
+  const g = construction(selected(), score.ms);
+  const total = g.work;
+  const born =
+    (g.crowns - start.crowns) * helperLimit + g.helpers - start.helpers;
   const week = round.week;
   const goal = time(round.length * 0.75);
   record(selected(), score, round.length, week);
@@ -466,13 +490,16 @@ function finish() {
     (score.ms > 120000 ? time(score.ms) : seconds(score.ms)) + ' within target';
   $('outcome').textContent =
     goal + (score.reached ? ' goal reached!' : ' goal not reached');
-  const g = growth(total);
+
   const unlocked = Array.from(
     { length: g.level - growth(before).level },
     (_, i) => milestones[(growth(before).level + i) % 6][1],
   );
   $('unlocks').textContent =
     (score.manual ? 'Preview only · ' : '') +
+    (born
+      ? born + (born === 1 ? ' helper hatched. ' : ' helpers hatched. ')
+      : '') +
     (unlocked.length ? 'Unlocked ' + unlocked.join(', ') + '. ' : '') +
     time(g.left) +
     ' until ' +
