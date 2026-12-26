@@ -239,10 +239,16 @@ const Lantern = (() => {
     const name=m.sectionCode||'Aurora Fleet';
     const victory=mode==="end",intro=mode==="open"||mode==="tag";
     const id=intro?"prologue":victory?"ending":mode==="loss"?"regroup":"homeward";
-    const seconds=intro?FleetRules.briefingDuration(mode==="open")/1000:StoryScript[id].seconds;
+    const parts=victory?["ending","reunion","heroes"]:[id];
+    let seconds=0, buffered=-1;
+    const scenes=parts.map(key=>{
+      const start=seconds, {cues,seconds:length}=StoryScript[key];
+      seconds+=length;
+      return {key,start,end:seconds,cues};
+    });
+    if(intro)seconds=FleetRules.briefingDuration(mode==="open")/1000;
     const delay=victory&&!preview?1.65:0;
     let beat=-1,spoken=false,voice,started=false;
-    const scenes=StoryScript[id].cues;
     const audioButton=get("filmSound");
     const blocked=()=>{if(audioButton && sheet.open)audioButton.hidden=false};
     let personal=false;
@@ -298,8 +304,14 @@ const Lantern = (() => {
         }
         if(redraw)Adventure.opening(c,t,arena.assets,voice,quiet,!offset);
       }else{
-        const shot=scenes.findLast(row=>row[0]<=t);
+        const index=scenes.findLastIndex(part=>part.start<=t);
+        const part=scenes[index];
+        const shot=part.cues.findLast(row=>row[0]<=t-part.start);
         words=shot[2];subtitle=shot[1];
+        if(!arena.muted && index!==buffered && scenes[index+1] && part.end-t<6){
+          buffered=index;
+          StoryAudio.warm(scenes[index+1].key);
+        }
         const finalLine=(victory&&t>=46)||(mode==="race"&&t>=6);
         if(finalLine){
           words=victory?name+" saved Earth!":"Welcome home, "+name+"!";
@@ -316,11 +328,11 @@ const Lantern = (() => {
         // Use real elapsed time for the audio during the victory hull break.
         // The first pose eases in over the extra 1.65s, subsequent cuts line up.
         const narration=!personal&&!arena.muted&&time>=delay
-          ? StoryAudio.sync(id,time-delay,false,blocked) : null;
+          ? StoryAudio.sync(part.key,time-delay-part.start,false,blocked) : null;
         if(redraw)Adventure.ending(c,t,arena.assets,quiet,mode,narration);
         accompany(t,mode==="loss"?7:6);
-        const index=Math.floor((t-1.2)/.71);
-        if(victory&&index>beat&&index<19){beat=index;chime(index);}
+        const note=Math.floor((t-1.2)/.71);
+        if(victory&&note>beat&&note<19){beat=note;chime(note);}
       }
       if(title.textContent!==words)title.textContent=words;
       if(copy.textContent!==subtitle)copy.textContent=subtitle;

@@ -69,7 +69,7 @@ test("A failed clip leaves its original recording and caption together without b
   });
   await cast.prepare();
   assert.equal(cast.ready.boss1, undefined);
-  assert.equal(Object.keys(cast.ready).length, 30);
+  assert.equal(Object.keys(cast.ready).length, 32);
 });
 test("The release encoder produces a compact MP3", async (t) => {
   try {

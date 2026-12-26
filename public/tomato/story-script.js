@@ -14,21 +14,35 @@ const StoryScript = (() => {
         [26.3, "If I held it high enough, would someone see us?"],
       ],
     },
+    // Separate reels let the next recording buffer during the current one.
+    // They share the picture clock and can be regenerated independently.
     ending: {
-      seconds: 52,
+      seconds: 15.5,
       speaker: "keeper",
       cues: [
         [0, "I held it up. This time, the stars answered.", "The last lantern"],
         [5, "Light spread down our street, window by window.", "One window at a time"],
         [10, "City by city, the whole world lit up.", "Home"],
-        [15.5, "The hive lit up. Tiny wings beat again.", "The Moon"],
-        [19.5, "Titan could finally reach his friends.", "Mars"],
-        [23.5, "Twelve voices became one.", "Saturn’s rings"],
-        [27.5, "The storm broke. The garden bloomed.", "Jupiter"],
-        [31.5, "Even the darkest heart began to glow.", "Earth orbit"],
-        [35.5, "Look outside, pilots. We made it home!", "Captain Sol", "sol"],
-        [41.5, "They saw my light. Now I could see theirs.", "The school roof"],
-        [46, "You saved Earth! Well done, Aurora Fleet!", "Aurora Fleet saved Earth!", "sol"],
+      ],
+    },
+    reunion: {
+      seconds: 20,
+      speaker: "keeper",
+      cues: [
+        [0, "The hive lit up. Tiny wings beat again.", "The Moon"],
+        [4, "Titan could finally reach his friends.", "Mars"],
+        [8, "Twelve voices became one.", "Saturn’s rings"],
+        [12, "The storm broke. The garden bloomed.", "Jupiter"],
+        [16, "Even the darkest heart began to glow.", "Earth orbit"],
+      ],
+    },
+    heroes: {
+      seconds: 16.5,
+      speaker: "sol",
+      cues: [
+        [0, "Look outside, pilots. We made it home!", "Captain Sol"],
+        [6, "They saw my light. Now I could see theirs.", "The school roof", "keeper"],
+        [10.5, "You saved Earth! Well done, Aurora Fleet!", "Aurora Fleet saved Earth!"],
       ],
     },
     regroup: {

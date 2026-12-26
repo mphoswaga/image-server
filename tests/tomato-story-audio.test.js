@@ -27,6 +27,7 @@ test("Every new spoken caption has the right performance and time slot", () => {
     }
   }
   assert.equal(count, 38);
+  assert.equal(StoryScript.ending.seconds + StoryScript.reunion.seconds + StoryScript.heroes.seconds, 52);
   assert.equal(StoryScript.prologue.seconds + tracks.captain.seconds, 60);
   for (let i = 0; i < 5; i++) {
     assert.equal(
@@ -185,13 +186,13 @@ test("A missing or broken recording uses local English speech only, once per cue
   assert.equal(flags.cancels, 3);
 });
 
-test("a silent take and a mismatch near the end do not invalidate ten correct cues", async (t) => {
+test("a silent take and a mismatch near the end preserve all earlier cues", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tt-victory-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const last = tracks.ending.lines.at(-1)[1];
+  const last = tracks.heroes.lines.at(-1)[1];
   let retakes = 0, earlier = 0;
   const cast = createCast(dir, {
-    script: { ending: tracks.ending },
+    script: { ending: tracks.ending, reunion: tracks.reunion, heroes: tracks.heroes },
     async speak(text) {
       if (text !== last) earlier++;
       else {
@@ -207,5 +208,5 @@ test("a silent take and a mismatch near the end do not invalidate ten correct cu
   await cast.prepare();
   assert.equal(earlier, 10);
   assert.equal(retakes, 3);
-  assert.equal(cast.ready.ending.lines.length, 11);
+  assert.deepEqual(Object.values(cast.ready).map(t=>t.lines.length), [3,5,3]);
 });
