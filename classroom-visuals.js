@@ -14,15 +14,27 @@ const prompt = `PRIMARY CLASSROOM DESIGN:
 Plan how pupils will SEE and reason about each idea. Do not deliver a deck of headings and sparse sentences.
 Use a coherent, age-appropriate situation from the approved plan across the lesson (a character, problem, investigation or story); never replace the approved content with an unrelated story.
 For sequences and algorithms, visual.type=steps with the exact ordered actions; for comparisons, visual.type=compare with two complete labelled examples in visual.items; for related ideas, visual.type=concept with 3–5 short concrete labels. Use real tables for records and data. Use vocabulary examples and annotated sentences for language. Diagrams must show the actual question data, including intentional errors pupils investigate.
-Use visual.type=illustration for at most TWO teaching slides where a specific scene helps pupils observe or predict. visual.items must contain one detailed literal art brief: subject, setting, actions and useful details. No writing or labels in the art. Other slides should use editable diagrams, worked examples, questions or short explanations. A picture is not required on every slide; a long run of plain text slides is also unacceptable.
-Give the titleSlide.imageQuery a vivid, concrete illustration brief that introduces this same lesson context, not generic keywords or a picture of children in a classroom.
+Choose picturePurpose for each slide including the cover. Use "photo" to observe a real place, species, artefact, device or natural phenomenon. Start imageQuery with the exact subject or proper name, followed by optional details, such as Mount Everest summit. Use "scene" for a fictional situation, historical reconstruction or prediction requiring a particular action. Keep the same character traits, clothes and setting across recurring scenes. For scenes use visual.type=illustration and one detailed literal brief in visual.items, without writing or labels. For photos use visual.type=none. Use "none" for content that is clearer with editable visuals or text. Never rely on a photo for precise counts, labels, calculations, historical evidence or the answer to a task.
+Use at most three distinct custom scenes across the lesson, prioritising demonstration and observation. Give the cover its own relevant photo query or scene brief in imageQuery. Prefer a concrete teaching example over decorative artwork. Avoid generic classroom photos.
 For a question with a definite answer, put that short answer and explanation in reveal (1–2 short strings). These appear ONLY on later teacher clicks. Keep the question and its unsolved data in learnerTask. For open-ended creation, assessments or private marking guidance, reveal=[]. Never reveal a solution inside the question, stimulus, image or initial diagram.
 For explanatory slides, put each teaching point in its own short bullet; the presentation reveals them separately. Keep all supplied objectives and success criteria. Keep curriculum wording in these required slides, and use concrete pupil-friendly wording elsewhere.
 Use specific observations and challenges: 'Which action repeats?' with a real faulty sequence, not 'Think about learning'. Include what pupils need to solve it. Use safe, plausible actions for the age group; never ask young children to lift heavy furniture or handle dangerous equipment.
 Do not repeat closure: practice happens before the final check, reflection and next-lesson preview. Do not put a new activity after an exit task.
 Choose worked.steps for modelling, not for pupil answers. Avoid repeating identical text in bullets, examples and diagrams. The learnerTask.question asks what to do; the full sequence belongs only in stimulus, not repeated in the question. Keep diagram introductions under 180 characters, step labels under 80 characters and concept labels under 55 characters. For tables with later answer reveals, use at most four rows; preserve larger required tables and keep their answers in teacher notes instead.`;
 
+function withPicturePurpose(base) {
+  return {
+    ...base,
+    properties: {
+      ...base.properties,
+      picturePurpose: {type: "string", enum: ["photo", "scene", "none"]},
+    },
+    required: [...new Set([...base.required, "picturePurpose"])],
+  };
+}
+
 function schema(base) {
+  base = withPicturePurpose(base);
   return {
     ...base,
     properties: {
@@ -269,3 +281,5 @@ async function completeReveals({ callModel, slides, grade }) {
   );
 }
 module.exports.completeReveals = completeReveals;
+
+module.exports.withPicturePurpose = withPicturePurpose;

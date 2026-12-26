@@ -5,7 +5,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 
-async function fetchUnsplashImage({ query, subject, topic, publicDir }) {
+async function fetchUnsplashImage({ query, subject, topic, publicDir, choose }) {
   const key = process.env.UNSPLASH_ACCESS_KEY;
   if (!key) return null; // no key → caller falls back to a library image
 
@@ -16,7 +16,8 @@ async function fetchUnsplashImage({ query, subject, topic, publicDir }) {
       headers: { Authorization: `Client-ID ${key}` },
       timeout: 15000,
     });
-    photo = res.data.results && res.data.results[0];
+    const results = res.data.results || [];
+    photo = choose ? choose(results, query) : results[0];
   } catch (err) {
     console.log(`Unsplash search failed for "${query}": ${err.message}`);
     return null;
@@ -52,6 +53,7 @@ async function fetchUnsplashImage({ query, subject, topic, publicDir }) {
     caption: photo.description || photo.alt_description || query,
     keywords: query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),
     source: 'unsplash-ondemand',
+    unsplashId: photo.id,
     credit: photo.user ? { name: photo.user.name, link: photo.user.links && photo.user.links.html } : undefined,
     addedAt: new Date().toISOString(),
   };

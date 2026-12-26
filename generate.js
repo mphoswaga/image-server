@@ -259,29 +259,18 @@ async function selectImages(slides, subject, topic, sourceImages = [], preset = 
 
   const used = new Set();
   const chosen = [];
-  // Purposeful art is part of primary generation. Exact prompt/style caching
-  // avoids buying the same illustration when a connection has to reconnect.
-  const artwork=new Map();
-  if(primary && process.env.OPENAI_API_KEY){
-    const targets=slides.map((slide,index)=>({slide,index})).filter(({slide})=>primaryDesign.wantsPicture(slide,preset)&&(slide.type==='title'||slide.visual?.type==='illustration')).slice(0,3);
-    const make=async ({slide,index})=>{
-      const concept=slide.visual?.type==='illustration'?(slide.visual.items||[]).join(' '):slide.imageQuery;
-      if(!concept)return;
-      const supplied=bestLibraryMatch(uploadedImages,tokenize(concept),new Set());
-      if(supplied.bestScore>=MATCH_THRESHOLD&&resolveMedia(supplied.best.relpath)){artwork.set(index,supplied.best);return;}
-      const key=require('crypto').createHash('sha256').update(JSON.stringify([preset.id,grade,concept])).digest('hex');
-      const existing=LIBRARY.images.find(img=>img.illustrationKey===key&&resolveMedia(img.relpath));
-      if(existing){artwork.set(index,existing);return;}
-      try{
-        const entry=await require('./ai-image').generateImage({subject,topic,concept,grade,presetId:preset.id});
-        entry.illustrationKey=key;addLibraryImages([entry]);artwork.set(index,entry);
-      }catch(error){throw new Error('A lesson illustration could not be created. Your plan is saved; please try again. '+error.message);}
-    };
-    for(let i=0;i<targets.length;i+=2)await Promise.all(targets.slice(i,i+2).map(make));
-  }
+  const { artworkForDeck, photoMatch, choosePhoto } = require('./lesson-artwork');
+  const usedPhotos = new Set();
+  const artwork = primary
+    ? await artworkForDeck({ slides, subject, topic, preset, grade, uploads: uploadedImages, library: LIBRARY.images, save: addLibraryImages })
+    : new Map();
+  for (const image of artwork.values()) used.add(image.relpath);
 
   for (const [slideIndex,slide] of slides.entries()) {
-    if(artwork.has(slideIndex)){const art=artwork.get(slideIndex);used.add(art.relpath);chosen.push(art);continue;}
+    if (artwork.has(slideIndex)) {
+      chosen.push(artwork.get(slideIndex));
+      continue;
+    }
     if (slide.table?.rows?.length) { chosen.push({ relpath: '', source: 'native-table' }); continue; }
     // LLM asked for a labelled diagram, and it's not one of the curated ones →
     // generate (or reuse) an SVG diagram for any subject.
@@ -301,10 +290,26 @@ async function selectImages(slides, subject, topic, sourceImages = [], preset = 
     }
 
     if (!primaryDesign.wantsPicture(slide, preset)) { chosen.push({relpath:'',source:'text-only'}); continue; }
+    if (primary && slide.picturePurpose === 'scene') {
+      // A generic photograph could change the facts of a prediction task.
+      if (slide.learnerTask?.required) throw new Error('This task needs a specific illustration. Review the task or retry the deck.');
+      chosen.push({relpath:'',source:'text-only'});
+      continue;
+    }
+    const photo = primary && slide.picturePurpose === 'photo';
+    if (photo) {
+      const match = photoMatch(uploadedImages, slide.imageQuery, used) || photoMatch(pool, slide.imageQuery, used);
+      if (match) {
+        if (match.unsplashId) usedPhotos.add(match.unsplashId);
+        used.add(match.relpath);
+        chosen.push(match);
+        continue;
+      }
+    }
     const queryTokens = tokenize(slide.imageQuery);
-    const { best, bestScore } = bestLibraryMatch(pool, queryTokens, used);
+    const { best, bestScore } = photo ? {} : bestLibraryMatch(pool, queryTokens, used);
 
-    if (best && bestScore >= (primary && best.source !== 'teacher-upload' ? 3 : MATCH_THRESHOLD)) {
+    if (!photo && best && bestScore >= (primary && best.source !== 'teacher-upload' ? 3 : MATCH_THRESHOLD)) {
       used.add(best.relpath);
       chosen.push(best);
       continue;
@@ -313,11 +318,12 @@ async function selectImages(slides, subject, topic, sourceImages = [], preset = 
     // Weak/no match → fetch a gap-filler from Unsplash.
     let fetched = null;
     if (slide.imageQuery) {
-      const rewrittenQ = await rewriteImageQuery(slide.imageQuery);
+      const rewrittenQ = photo ? slide.imageQuery : await rewriteImageQuery(slide.imageQuery);
       console.log(`No strong match for "${slide.imageQuery}" → rewritten to "${rewrittenQ}" — fetching from Unsplash…`);
-      fetched = await fetchUnsplashImage({ query: rewrittenQ, subject, topic, publicDir: MEDIA_DIR });
+      fetched = await fetchUnsplashImage({ query: rewrittenQ, subject, topic, publicDir: MEDIA_DIR, choose: photo ? results => choosePhoto(results.filter(item => !usedPhotos.has(item.id)), rewrittenQ) : undefined });
     }
     if (fetched) {
+      if (fetched.unsplashId) usedPhotos.add(fetched.unsplashId);
       pool.push(fetched);
       LIBRARY.images.push(fetched); // self-heal: available to future slides/sessions in this process
       persistNewImage(fetched);

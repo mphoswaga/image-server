@@ -102,3 +102,72 @@ test("image cost uses reported text and image tokens", () => {
     0.0609,
   );
 });
+
+test("The photo search favours the named place and rejects unrelated scenery", () => {
+  const { choosePhoto } = require("../lesson-artwork");
+  const photos = [
+    { description: "A mountain in Canada" },
+    { alt_description: "Mount Everest summit at sunrise" },
+  ];
+  assert.equal(choosePhoto(photos, "Mount Everest summit"), photos[1]);
+  assert.equal(choosePhoto(photos, "volcanic eruption"), undefined);
+  assert.equal(choosePhoto([{description:"Mount Fuji summit"}], "Mount Everest summit"), undefined);
+});
+
+test("The primary generator reuses briefs, prioritises tasks over covers, and keeps real photos separate", async () => {
+  const { selectImages } = require("../generate");
+  const { mediaWriteDir } = require("../media");
+  const preset = require("../slide-presets").getPreset("primary-discovery");
+  const art = (title) => ({
+    type: "content",
+    title,
+    picturePurpose: "scene",
+    imageQuery: title,
+    visual: { type: "illustration", items: [title] },
+  });
+  const cover = {
+    type: "title",
+    title: "A journey",
+    imageQuery: "A journey",
+    picturePurpose: "scene",
+  };
+  const photo = {
+    type: "content",
+    title: "Observe",
+    imageQuery: "Mount Everest",
+    picturePurpose: "photo",
+  };
+  const slides = [
+    cover,
+    art("A fox with a suitcase"),
+    art("A fox with a suitcase"),
+    art("A fox in a canoe"),
+    { ...art("A fox beside a train"), learnerTask: { required: true } },
+    photo,
+    { type: "content", picturePurpose: "none", imageQuery: "a photo" },
+    { ...art("A diagram"), table: { rows: [[1]] } },
+  ];
+  response = { data: [{ b64_json: PNG }] };
+  fs.writeFileSync(
+    path.join(mediaWriteDir("test-art"), "mount.png"),
+    Buffer.from(PNG, "base64"),
+  );
+  const uploads = [{ relpath: "test-art/mount.png", caption: "Mount Everest" }];
+  const before = requests.length;
+  const make = () =>
+    selectImages(slides, "English", "Journey", uploads, preset, {
+      grade: "Grade 3",
+    });
+  const result = await make();
+  assert.equal(requests.length - before, 3);
+  assert.equal(result[0].source, "text-only");
+  assert.equal(result[1].relpath, result[2].relpath);
+  assert.equal(result[4].source, "ai-generated");
+  assert.equal(result[5].source, "teacher-upload");
+  assert.equal(result[6].source, "text-only");
+  assert.equal(result[7].source, "native-table");
+  const second = await make();
+  assert.equal(second[0].source, "ai-generated");
+  assert.equal(requests.length - before, 4);
+  assert.equal(second[4].relpath, result[4].relpath);
+});

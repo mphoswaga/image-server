@@ -250,7 +250,7 @@ Return titleSlide, objectives, exactly ${slideCount} slides, check, activity, re
 ${scheduleLine}
 Make the cover title at most eight words and subtitle one short, inviting sentence. Preserve supplied objectives verbatim. The app inserts the exact lesson outcome and success criteria separately; do not duplicate them in content slides.
 Choose ONE useful main resource per slide. A sequence uses visual.steps with real actions, not labels such as Step 1/Step 2. A comparison shows two actual examples. A concept map connects meaningful ideas. A worked example shows task and actual steps; leave visual=none and bullets=[] on worked slides. A vocabulary slide defines the word and uses an actual example, with visual=none. A scene for observation uses visual=illustration. Ordinary explanations use 1–3 short bullets. Never combine worked steps with another diagram or vocabulary. Avoid filler examples and redundant text: example="" when unnecessary. On diagram slides, keep the optional introductory bullets and example to 180 characters combined; put the detail into the diagram itself. Do not turn a definition into an arbitrary numbered list.
-At least one teaching illustration should provide a useful situation to observe, using a literal detailed art brief in visual.items. A closing preview is not a substitute for an illustration that helps today's learning. Use at most two teaching illustrations plus the cover. Never depend on an illustration for exact arithmetic, chart values or readable labels: use native editable shapes/text for those.
+Choose a purposeful visual when students need to observe a situation. Never depend on an illustration for exact arithmetic, chart values or readable labels: use native editable shapes/text for those.
 ${activityTasks.guidance}
 ${classroom.prompt}
 For learner tasks, the question and ALL required data must be in learnerTask.question and learnerTask.stimulus (or a real table). visual.items alone does not supply task data. When comparing two algorithms, give BOTH complete algorithms as two stimulus strings. An observational illustration may accompany the question without showing its solution.
@@ -871,7 +871,7 @@ function flattenDeck(data, teachingModelId = 'standard', lessonPurpose = 'lesson
   const deckLabel = purpose === 'project' ? 'Project session' : purpose === 'test' ? 'Test session' : teachingModel.label;
   const slides = [];
   const projectFlowSlides = [];
-  slides.push({ type: 'title', layout: 'title', title: data.titleSlide.title, subtitle: data.titleSlide.subtitle, imageQuery: data.titleSlide.imageQuery, modelLabel: deckLabel, assessmentProtected: purpose === 'test' });
+  slides.push({ type: 'title', layout: 'title', title: data.titleSlide.title, subtitle: data.titleSlide.subtitle, picturePurpose: data.titleSlide.picturePurpose, imageQuery: data.titleSlide.imageQuery, modelLabel: deckLabel, assessmentProtected: purpose === 'test' });
   slides.push({ type: 'objectives', title: purpose === 'test' ? 'Test information' : purpose === 'project' ? 'Project goals' : 'Learning Objectives', bullets: data.objectives.items, imageQuery: data.objectives.imageQuery, modelLabel: deckLabel, assessmentProtected: purpose === 'test' });
   data.slides.forEach((s, i) => {
     const vocab = purpose === 'lesson' ? (Array.isArray(s.vocab) ? s.vocab.filter(v => v && v.term) : []) : [];
@@ -887,7 +887,7 @@ function flattenDeck(data, teachingModelId = 'standard', lessonPurpose = 'lesson
       : purpose === 'project' ? 'Project stage' : purpose === 'test' ? 'Test instructions' : stageLabel(teachingModel, modelStage);
     slides.push({
       type: 'content', title: s.title, bullets, learnerTask:purpose==='lesson'?s.learnerTask:undefined, example: purpose === 'lesson' ? s.example : '',
-      speakerNotes: s.speakerNotes, imageQuery: s.imageQuery, visual: s.visual, reveal: purpose === 'lesson' ? s.reveal : undefined, vocab, shortcuts, worked,
+      speakerNotes: s.speakerNotes, picturePurpose: s.picturePurpose, imageQuery: s.imageQuery, visual: s.visual, reveal: purpose === 'lesson' ? s.reveal : undefined, vocab, shortcuts, worked,
       modelLabel: deckLabel,
       modelStage,
       modelStageLabel,
@@ -922,7 +922,7 @@ function flattenDeck(data, teachingModelId = 'standard', lessonPurpose = 'lesson
     const activitySlide = {
       type: 'activity', title: purpose === 'project' ? 'Project work' : (act.title || 'Your Turn'), bullets: safeActivityBullets, learnerTask:purpose==='lesson'?act.learnerTask:undefined,
       speakerNotes: purpose === 'project' ? 'Display the current stage while students work. Circulate, observe and record evidence.' : actNotes,
-      imageQuery: act.imageQuery, reveal: purpose === 'lesson' ? act.reveal : undefined, visual: purpose === 'lesson' ? act.visual : undefined, differentiation: purpose === 'lesson' ? diff : null,
+      picturePurpose: act.picturePurpose, imageQuery: act.imageQuery, reveal: purpose === 'lesson' ? act.reveal : undefined, visual: purpose === 'lesson' ? act.visual : undefined, differentiation: purpose === 'lesson' ? diff : null,
       modelStage: purpose === 'project' ? 'project_work' : activityStage.id,
       modelStageLabel: purpose === 'project' ? 'Project stage' : stageLabel(teachingModel, activityStage.id), modelLabel: deckLabel,
     };
@@ -1038,6 +1038,7 @@ async function generateContent(subject, topic, slideCount, grade = 'middle schoo
     for (let attempt = 1; attempt <= 3; attempt++) {
       const design=extras.presentationStyle==='primary'&&lessonPurpose==='lesson';
       const schema=lessonPurpose==='lesson'?{...DECK_SCHEMA,properties:{...DECK_SCHEMA.properties,slides:{...DECK_SCHEMA.properties.slides,items:activityTasks.withTaskSchema(design?classroom.schema(DECK_SCHEMA.properties.slides.items):DECK_SCHEMA.properties.slides.items)},activity:activityTasks.withTaskSchema(design?classroom.schema(DECK_SCHEMA.properties.activity):DECK_SCHEMA.properties.activity)}}:DECK_SCHEMA;
+      if (design) schema.properties.titleSlide = classroom.withPicturePurpose(DECK_SCHEMA.properties.titleSlide);
       let data = await callModel(schema, design ? 'classroom_lesson_deck' : 'lesson_deck', [{ role: 'user', content: prompt + correction }], 16000);
       if(lessonPurpose==='lesson')data={...data,...await activityTasks.repairTasks({callModel,slides:data.slides,activity:data.activity,plan:extras.lessonPlanText,grade})};
       if(design){const ready=await classroom.completeReveals({callModel,slides:[...data.slides,data.activity],grade});data={...data,slides:ready.slice(0,-1),activity:ready.at(-1)};}

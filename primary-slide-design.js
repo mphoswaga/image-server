@@ -25,7 +25,8 @@ function wantsPicture(s, preset) {
   if (s._taskText || s.pictureMode === "hide") return false;
   if (s.pictureMode === "show") return !s.table?.rows?.length;
   if (!isPrimary(preset)) return true;
-  if (hasNativeVisual(s)) return false;
+  if (hasNativeVisual(s) || s.assessmentProtected || s.assessmentPhaseType) return false;
+  if (s.picturePurpose === "none") return false;
   if (s.visual?.type === "illustration") return !s.assessmentProtected;
   if (
     ["objectives", "check", "activity", "recap", "video"].includes(s.type) ||
@@ -33,6 +34,7 @@ function wantsPicture(s, preset) {
     /outcome|criteria|game|reflect|plenary|check/i.test(s.modelStage || "")
   )
     return false;
+  if (["photo","scene"].includes(s.picturePurpose)) return !!s.imageQuery;
   return (
     s.type === "title" || (s.layoutHint !== "TEXT_HEAVY" && !!s.imageQuery)
   );
