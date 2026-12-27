@@ -7,7 +7,7 @@ import {
   milestones, roomName, settlement, cupScore,
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
-import { createHive, hiveRoom, hiveMap, restoration, meadowResponse } from './class-cup-hive.mjs?v=a0aa3060';
+import { createHive, hiveRoom, hiveMap, restoration, meadowResponse } from './class-cup-hive.mjs?v=b596684f';
 import { createNest } from './class-cup-nest.mjs';
 import { Round, result } from './class-cup-round.mjs';
 

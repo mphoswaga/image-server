@@ -113,7 +113,7 @@ export function meadowResponse() {
 
 // Animate a copy at the animal's last on-screen position. The real sprite
 // can immediately take its new state, even if the round ends during flight.
-function depart(stage, rank, flights) {
+function depart(stage, rank, flights, reduced) {
   const selectors = [
     '',
     '',
@@ -126,6 +126,7 @@ function depart(stage, rank, flights) {
     '.queen',
   ];
   if (rank === 7) {
+    if (reduced) return;
     for (const flower of stage.querySelectorAll('.orchard i:not([hidden])')) {
       if (flower.dataset.flower) exitSprite(stage, flower, 7);
     }
@@ -135,56 +136,187 @@ function depart(stage, rank, flights) {
     rank >= 9
       ? flights[rank - 9]
       : selectors[rank] && stage.querySelector(selectors[rank]);
-  if (el && !el.hidden) exitSprite(stage, el, rank);
+  if (el && !el.hidden) exitSprite(stage, el, rank, reduced);
 }
-function exitSprite(stage, el, rank) {
-  const box = el.getBoundingClientRect(),
-    parent = stage.getBoundingClientRect();
-  if (!box.width) return;
-  const sprite = document.createElement('div'),
-    style = getComputedStyle(el);
-  const fly = rank >= 9;
+function exitSprite(stage, el, rank, reduced) {
+  const box = el.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const parent = stage.getBoundingClientRect();
+  const x = box.left - parent.left + box.width / 2;
+  const y = box.top - parent.top + box.height / 2;
+  const sprite = document.createElement('div');
+  sprite.className = 'departing';
+  sprite.dataset.rank = rank;
+  sprite.setAttribute('aria-hidden', 'true');
+  // Use scene-relative coordinates so the escape survives a phone rotation.
   Object.assign(sprite.style, {
     position: 'absolute',
     pointerEvents: 'none',
-    zIndex: 3,
-    left: box.left - parent.left + 'px',
-    top: box.top - parent.top + 'px',
-    width: box.width + 'px',
-    height: box.height + 'px',
-    background: fly ? 'none' : style.background,
-    transformOrigin: 'bottom center',
+    zIndex: 4,
+    left: (100 * x) / parent.width + '%',
+    top: (100 * y) / parent.height + '%',
+    width: (100 * el.offsetWidth) / parent.width + '%',
+    height: (100 * el.offsetHeight) / parent.height + '%',
+    translate: '-50% -50%',
   });
-  if (fly)
-    sprite.innerHTML =
-      '<i class="wings" style="background-position-y:100%"></i>';
-  sprite.className = 'departing';
   stage.append(sprite);
-  const travel =
-    rank === 7
-      ? [
+  const worker = rank >= 9;
+  const source = worker ? el.firstElementChild : el;
+  const style = getComputedStyle(source);
+  const still = document.createElement('i');
+  Object.assign(still.style, {
+    position: 'absolute',
+    inset: source.matches('.workerPose') ? '-13% 8%' : '0',
+    backgroundImage: style.backgroundImage,
+    backgroundSize: style.backgroundSize,
+    backgroundPosition: style.backgroundPosition,
+    transform: style.transform,
+    scale: style.scale,
+    opacity: style.opacity,
+  });
+  sprite.append(still);
+  function removeAfter(animation) {
+    animation.onfinish = () => sprite.remove();
+  }
+  if (rank === 7) {
+    removeAfter(
+      sprite.animate(
+        [
+          { opacity: 1 },
           {
             transform: 'scaleY(.12) rotate(25deg)',
             filter: 'sepia(1)',
             opacity: 0,
           },
-        ]
-      : rank <= 3
-        ? [{ transform: 'translate(80%,35%) scale(.25)', opacity: 0 }]
-        : rank === 4
-          ? [
-              { transform: 'translate(65%,-110%)' },
-              { transform: 'translate(155%,50%) scale(.3)', opacity: 0 },
-            ]
-          : [
-              { transform: 'translate(60%,-90%) rotate(-12deg)' },
-              { transform: 'translate(31cqw,-40cqh)', opacity: 0 },
-            ];
-  const animation = sprite.animate(
-    [{ opacity: 1, transform: 'none' }, ...travel],
-    { duration: 1100, easing: 'ease-in-out', fill: 'forwards' },
+        ],
+        { duration: 1100, fill: 'forwards' },
+      ),
+    );
+    return;
+  }
+
+  const alert = document.createElement('b');
+  alert.textContent = '!';
+  alert.className = 'startled';
+  const size = Math.max(18, Math.min(38, parent.width * 0.032));
+  const below = y - box.height / 2 < size + 4;
+  Object.assign(alert.style, {
+    position: 'absolute',
+    left: '50%',
+    [below ? 'top' : 'bottom']: '105%',
+    translate: '-50% 0',
+    width: size + 'px',
+    height: size + 'px',
+    display: 'grid',
+    placeItems: 'center',
+    borderRadius: '50%',
+    background: '#ffdf42',
+    color: '#481805',
+    outline: '2px solid #fff8df',
+    font: '1000 ' + Math.round(size * 0.91) + 'px/1 system-ui',
+    boxShadow: '0 2px 5px #35150096',
+  });
+  sprite.append(alert);
+  const pause = 1000;
+  alert.animate(
+    reduced
+      ? [{ opacity: 1 }, { opacity: 1 }]
+      : [
+          { scale: 0.65 },
+          { scale: 1.16, offset: 0.12 },
+          { scale: 1, offset: 0.23 },
+          { scale: 1 },
+        ],
+    { duration: pause },
+  ).onfinish = () => alert.remove();
+  if (reduced) {
+    removeAfter(
+      sprite.animate([{ opacity: 1 }, { opacity: 0 }], {
+        delay: pause,
+        duration: 250,
+        fill: 'forwards',
+      }),
+    );
+    return;
+  }
+
+  // Swap the frozen pose for a moving one only at takeoff.
+  const moving = still.cloneNode();
+  const left = worker ? x > parent.width * 0.5 : rank !== 8;
+  moving.style.scale = 'none';
+  moving.style.transform = left ? 'scaleX(-1)' : 'none';
+  if (worker) {
+    moving.className = 'wings';
+    moving.style.cssText =
+      'background-position-y:100%;transform:' + (left ? 'scaleX(-1)' : 'none');
+  } else if (rank <= 3) moving.style.animation = 'tail .27s steps(1) infinite';
+  else if (rank === 6)
+    moving.style.animation = 'flutter .16s steps(1) infinite';
+  sprite.append(moving);
+  still.animate([{ visibility: 'visible' }, { visibility: 'hidden' }], {
+    duration: pause,
+    easing: 'steps(1,end)',
+    fill: 'forwards',
+  });
+  moving.animate([{ visibility: 'hidden' }, { visibility: 'visible' }], {
+    duration: pause,
+    easing: 'steps(1,end)',
+    fill: 'forwards',
+  });
+
+  // Travel past the clipped edge at full opacity. Fish dart through the pond,
+  // the frog bounds twice, and airborne animals bank onto different paths.
+  const dx =
+    (left ? (-100 * x) / parent.width : 100 - (100 * x) / parent.width) +
+    (left ? -1 : 1) * (2 + (50 * box.width) / parent.width);
+  const frame = (fraction, lift, angle, offset, stretch = 1) => ({
+    transform:
+      'translate(' +
+      dx * fraction +
+      'cqw,' +
+      lift +
+      'cqh) rotate(' +
+      angle +
+      'deg) scaleY(' +
+      stretch +
+      ')',
+    offset,
+  });
+  let path, duration;
+  if (rank <= 3) {
+    duration = 1550;
+    path = [
+      frame(0, 0, 0, 0),
+      frame(-0.12, 1, -9, 0.16),
+      frame(0.28, -1, 8, 0.44),
+      frame(0.63, 2, -6, 0.72),
+      frame(1, 0, 0, 1),
+    ];
+  } else if (rank === 4) {
+    duration = 1450;
+    path = [
+      frame(0, 0, 0, 0),
+      frame(0, 0.6, 0, 0.09, 0.72),
+      frame(0.21, -10, 16, 0.29),
+      frame(0.45, 1, -8, 0.49, 0.76),
+      frame(0.72, -8, 10, 0.71),
+      frame(1, 2, 0, 1),
+    ];
+  } else {
+    duration = 1750 + (rank % 4) * 120;
+    const rise = Math.min(16 + (rank % 5) * 3, (y / parent.height) * 75);
+    const tilt = left ? 1 : -1;
+    path = [
+      frame(0, 0, 0, 0),
+      frame(0.09, -rise * 0.5, tilt * 18, 0.22),
+      frame(0.35, -rise * 0.25, -tilt * 8, 0.48),
+      frame(0.72, -rise, tilt * 12, 0.79),
+      frame(1, -rise * 0.8, 0, 1),
+    ];
+  }
+  removeAfter(
+    sprite.animate(path, { delay: pause, duration, fill: 'forwards' }),
   );
-  animation.onfinish = () => sprite.remove();
 }
 
 function landscape(stage) {
@@ -722,8 +854,9 @@ export function createHive(el) {
       to = ms;
       mode = state;
       const rank = response?.rank ?? visibleRank(ms, helpers);
-      if (response?.missing && !media.matches && mode !== 'preview') {
-        for (let i = lastRank; i > rank; i--) depart(stage, i, flights);
+      if (response?.missing && mode !== 'preview') {
+        for (let i = lastRank; i > rank; i--)
+          depart(stage, i, flights, media.matches);
         stage.querySelector('.birth').classList.remove('hatching');
       }
       lastRank = rank;
