@@ -1,6 +1,13 @@
 import { growth } from './class-cup-growth.mjs';
 
-const rooms = ['Pollen pantry', 'Nursery', 'Honey store', 'Spring pool', 'Guard balcony', 'Wax workshop'];
+const rooms = [
+  'Pollen pantry',
+  'Nursery',
+  'Honey store',
+  'Spring pool',
+  'Guard balcony',
+  'Wax workshop',
+];
 export function hiveRoom(i) {
   return rooms[i % rooms.length] + (i < 6 ? '' : ' ' + (1 + Math.floor(i / 6)));
 }
@@ -16,107 +23,358 @@ const shapes = [
   '326,103 396,66 453,96 453,153 408,194 326,158',
 ];
 function clip(points) {
-  return 'polygon(' + points.split(' ').map(pair => {
-    const [x,y] = pair.split(',');
-    return (x/4.8) + '% ' + (y/2.7) + '%';
-  }).join(',') + ')';
+  return (
+    'polygon(' +
+    points
+      .split(' ')
+      .map((pair) => {
+        const [x, y] = pair.split(',');
+        return x / 4.8 + '% ' + y / 2.7 + '%';
+      })
+      .join(',') +
+    ')'
+  );
 }
-// The tree occupies the middle 68% of the meadow. All paths use scene
+// The palace sits within the comb. All paths use scene
 // percentages so the flower, worker and wax edge stay aligned on resize.
 const sites = [
   // centre X, top and bottom in palace pixels, number of deliveries
-  [137,156,270,12], [146,0,105,18], [334,0,105,30],
-  [344,155,270,30], [90,67,198,30], [390,66,194,60],
+  [137, 156, 270, 12],
+  [146, 0, 105, 18],
+  [334, 0, 105, 30],
+  [344, 155, 270, 30],
+  [90, 67, 198, 30],
+  [390, 66, 194, 60],
 ];
-const flowers = [[11,56],[88,36],[7,38],[95,45],[5,74],[12,85]];
+// x, y, width and height of the palace painting in scene percentages.
+const palace = [55, 21, 41, 52];
+const toWorld = (x, y) => [
+  palace[0] + (palace[2] * x) / 480,
+  palace[1] + (palace[3] * y) / 270,
+];
+// x, root y, width and sprite index. The first six plants are landing sites.
+const plants = [
+  [34, 82, 12, 0],
+  [45, 86, 10, 1],
+  [21, 67, 7, 2],
+  [51, 75, 7, 4],
+  [39, 74, 7, 5],
+  [29, 69, 6, 3],
+  [3, 74, 9, 7],
+  [24, 74, 5, 6],
+  [10, 89, 6, 8],
+  [17, 83, 4, 8],
+  [27, 88, 6, 7],
+  [5, 68, 5, 6],
+  [14, 66, 4, 3],
+  [18, 68, 5, 5],
+  [26, 68, 4, 4],
+  [31, 73, 5, 1],
+  [37, 81, 6, 3],
+  [41, 85, 7, 2],
+  [48, 83, 6, 3],
+  [54, 79, 6, 5],
+  [46, 72, 4, 2],
+  [29, 91, 6, 6],
+  [32, 94, 6, 5],
+  [36, 92, 7, 4],
+  [40, 94, 5, 1],
+  [49, 91, 7, 0],
+  [54, 90, 6, 2],
+  [58, 93, 5, 3],
+  [68, 98, 5, 6],
+  [81, 94, 6, 2],
+  [86, 93, 8, 3],
+  [94, 99, 12, 6],
+  [2, 103, 10, 3],
+  [8, 103, 7, 2],
+  [15, 104, 7, 6],
+  [23, 102, 7, 1],
+  [26, 105, 8, 2],
+  [44, 102, 9, 3],
+  [53, 103, 8, 5],
+  [60, 104, 10, 6],
+  [76, 102, 8, 4],
+  [84, 102, 7, 5],
+  [92, 102, 8, 1],
+  [98, 103, 10, 2],
+];
+const flowers = plants.slice(0, 6).map(([x, y, w]) => [x, y - w * 1.26 - 2]);
 const roles = [
-  ['honey',[64,22],[88,36]], ['nurse',[35,18],[49,60]],
-  ['water',[65,79],[91,83]], ['guard',[26,50],[74,48]],
-  ['pollen',[34,78],[6,74]], ['wax',[72,51],[94,44]],
-  ['honey',[68,18],[11,85]], ['water',[62,81],[84,89]],
+  ['pollen', [63, 65], flowers[1]],
+  ['water', [87, 63], [17, 78]],
+  ['nurse', [64, 30], [69, 46]],
+  ['guard', [60, 46], [53, 49]],
+  ['honey', [84, 32], flowers[2]],
+  ['wax', [90, 46], flowers[3]],
+  ['pollen', [69, 61], flowers[4]],
+  ['water', [83, 62], [10, 84]],
 ];
-const clamp = n => Math.min(1,Math.max(0,n));
+const clamp = (n) => Math.min(1, Math.max(0, n));
+const ease = (t) => t * t * (3 - 2 * t);
 export function workSite(ms) {
-  const {level,fraction,crowns} = growth(ms);
+  const { level, fraction, crowns } = growth(ms);
   const room = level % 6;
-  const [x,top,bottom,count] = sites[room];
-  const trip = Math.floor(ms/10000);
-  const phase = ms%10000/10000;
-  // Hold the last stroke until the room milestone. No separate animation
-  // clock can advance construction during a pause or on a saved preview.
-  const delivered = Math.floor(fraction*count+1e-8)+(phase>=.86?1:0);
-  const edge = bottom-(bottom-top)*delivered/count;
-  const y = bottom-(bottom-top)*(trip%count+.5)/count;
-  return {level,crowns,room,phase,edge,delivered,
-    target:[16+68*x/480,5+90*y/270],flower:flowers[trip%flowers.length]};
+  const [x, top, bottom, count] = sites[room];
+  const trip = Math.floor(ms / 10000);
+  const phase = (ms % 10000) / 10000;
+  const delivered = Math.min(
+    count,
+    Math.floor(fraction * count + 1e-8) + (phase >= 0.86 ? 1 : 0),
+  );
+  const edge = bottom - ((bottom - top) * delivered) / count;
+  const y =
+    bottom -
+    ((bottom - top) * (Math.floor(fraction * count + 1e-8) + 0.5)) / count;
+  return {
+    level,
+    crowns,
+    room,
+    phase,
+    edge,
+    delivered,
+    target: toWorld(x, y),
+    flower: flowers[trip % flowers.length],
+  };
 }
 
-export function workerFrame(site,i,ms,asleep=false) {
-  const [job,home,away] = i ? roles[i-1] : ['builder',site.target,site.flower];
-  if (asleep) return {x:28+i*5.5,y:85+i%2*4,pose:'sleep',dir:1};
-  const t = i ? (ms/(11500+i*750)+i*.371)%1 : site.phase;
-  const out = t<.42;
-  const p = clamp(out?t/.31:1-(t-.42)/.34);
-  const k = p*p*(3-2*p);
-  const dir = (away[0]>home[0]?1:-1)*(out?1:-1);
-  const arc = Math.sin(Math.PI*k)*(out?-14:10);
-  let x = home[0]+(away[0]-home[0])*k;
-  let y = home[1]+(away[1]-home[1])*k+arc;
-  let pose = job==='guard'?'guard':out?'empty':job;
-  if (!i && !out) {
-    pose = t<.67?'pollen':t<.76?'wax':t<.86 || (t>=.91 && t<.96)?'lift':'strike';
-    // Place the hammer head on the new layer, not the worker's centre.
-    if (t>=.67) {
-      const approach = clamp((t-.67)/.09);
-      x -= dir*4*approach;
-      y -= 6*approach;
+export function workerFrame(site, i, ms, asleep = false) {
+  const [job, home, away] = i
+    ? roles[i - 1]
+    : ['builder', site.target, site.flower];
+  if (asleep)
+    return {
+      x: 60 + i * 3.9,
+      y: 68 + Math.sin((i * Math.PI) / 8) * 7,
+      pose: 'sleep',
+      dir: 1,
+    };
+  const t = i ? (ms / (11500 + i * 750) + i * 0.371) % 1 : site.phase;
+  const out = t < 0.42;
+  const p = clamp(out ? t / 0.31 : 1 - (t - 0.42) / 0.34);
+  const k = ease(p);
+  const dir = (away[0] > home[0] ? 1 : -1) * (out ? 1 : -1);
+  const arc =
+    Math.sin(Math.PI * k) *
+    (out ? -1 : -0.48) *
+    Math.min(23, Math.abs(home[0] - away[0]) * 0.51);
+  const bob = (1 - k) * Math.sin(ms * 0.005 + i) * (0.45 + Math.sin(Math.PI * k) * 0.7);
+  let x = k === 1 ? away[0] : home[0] + (away[0] - home[0]) * k;
+  let y = k === 1 ? away[1] : home[1] + (away[1] - home[1]) * k + arc + bob;
+  let pose = job === 'guard' ? 'guard' : out ? 'empty' : job;
+  if (!i) {
+    if (!out)
+      pose =
+        t < 0.67
+          ? 'pollen'
+          : t < 0.76
+            ? 'wax'
+            : t < 0.86 || (t >= 0.91 && t < 0.96)
+              ? 'lift'
+              : 'strike';
+    // Start each trip at the previous wax edge, including room changes.
+    if (!site.preview && out && ms >= 10000 && t < 0.31) {
+      const prior = workSite(Math.floor(ms / 10000) * 10000 - 1).target;
+      x += (prior[0] - home[0]) * (1 - k);
+      y += (prior[1] - home[1]) * (1 - k);
     }
+    const dock = out ? 1 - clamp(t / 0.09) : clamp((t - 0.67) / 0.09);
+    x -= 2.9 * dock;
+    y -= 4.8 * dock;
   }
-  return {x,y:Math.max(10,Math.min(90,y)),pose,dir};
+  const collecting = ['builder', 'honey', 'pollen', 'wax'].includes(job);
+  const load = collecting
+    ? clamp((t - 0.31) / 0.11) * (1 - clamp((t - 0.68) / 0.075))
+    : 0;
+  return {
+    x,
+    y: Math.max(10, Math.min(91, y)),
+    pose,
+    dir,
+    load,
+    phase: t,
+    away,
+    pitch: Math.sin(2 * Math.PI * k) * (out ? -10 : 7),
+  };
 }
-const poses = ['wax','lift','strike','guard','nurse','honey','water','sleep'];
-function paintWorker(f,frame) {
-  const {x,y,pose,dir} = frame;
-  f.style.transform = 'translate('+x+'cqw,'+y+'cqh) translate(-50%,-50%)';
+const poses = [
+  'wax',
+  'lift',
+  'strike',
+  'guard',
+  'nurse',
+  'honey',
+  'water',
+  'sleep',
+];
+function paintWorker(f, frame) {
+  const { x, y, pose, dir, load = 0, pitch = 0 } = frame;
+  f.style.transform =
+    'translate(' + x + 'cqw,' + y + 'cqh) translate(-50%,-50%)';
   const sprite = f.firstElementChild;
-  sprite.style.transform = 'scaleX('+dir+')';
-  if (f.dataset.pose===pose) return;
-  f.dataset.pose=pose;
-  const n=poses.indexOf(pose);
-  sprite.className=n<0?'wings':'workerPose';
-  sprite.style.backgroundPosition = n<0 ? '0 '+(pose==='empty'?100:0)+'%' :
-    (n%4*100/3)+'% '+(n<4?0:100)+'%';
+  if (f.dataset.dir !== String(dir)) {
+    f.dataset.dir = dir;
+    f.querySelector('.cargo').style.transform = 'translateX(' + dir * 17 + '%)';
+  }
+  sprite.style.transform = 'scaleX(' + dir + ') rotate(' + pitch + 'deg)';
+  f.lastElementChild.style.transform =
+    'translateX(' + -dir * 13 + '%) scale(' + load + ')';
+  if (f.dataset.pose === pose) return;
+  f.dataset.pose = pose;
+  const n = ['water', 'wax', 'honey', 'nurse'].includes(pose)
+    ? -1
+    : poses.indexOf(pose);
+  sprite.className = n < 0 ? 'wings' : 'workerPose';
+  sprite.style.backgroundPosition =
+    n < 0
+      ? '0 ' + (pose === 'pollen' ? 0 : 100) + '%'
+      : ((n % 4) * 100) / 3 + '% ' + (n < 4 ? 0 : 100) + '%';
 }
+
 function build(el) {
-  el.innerHTML = `<div class="comb" role="img"><div class="tree">
-    <div class="wax throne"></div>
-    ${shapes.map((points,i)=>`<div class="layer"><div class="wax cell"></div></div>`).join('')}
-    <div class="wax complete"></div>
-    <div class="ripples"></div>
-    <div class="jarLight"></div><div class="crownLight"></div>
-    <div class="forgeSpark"></div>
-    <div class="sunflecks">${Array.from({length:16},(_,i)=>`<i></i>`).join('')}</div>
-    </div><div class="waxFlash"></div>
-    ${'<div class="flight"><i></i></div>'.repeat(9)}
-    <div class="birth"><div class="shell"></div><i class="wings"></i></div>
+  el.innerHTML = `<div class="comb" role="img">
+    <div class="fish pond"></div><div class="fish small pond"></div>
+    <div class="raft pond"><div class="frog pond"></div></div>
+    <div class="orchard"></div><div class="dragon treasure"></div><div class="butterfly treasure"></div>
+    <div class="drift pond"></div><div class="drift petal pond"></div><div class="drift seed pond"></div>
+    <div class="honeyShell"></div><div class="tree">
+    <div class="wax throne"></div><div class="queen"></div>
+    ${shapes.map(() => '<div class="layer"><div class="wax cell"></div></div>').join('')}
+    <div class="ripples"></div><div class="jarLight"></div><div class="crownLight"></div>
+    <div class="forgeSpark"></div></div>
+    <div class="reserves"><i class="treasure"></i><i class="treasure"></i><i class="treasure"></i><i class="treasure"></i><i class="treasure"></i><i class="treasure"></i><i class="treasure"></i></div>
+    <div class="basket goods"></div><div class="bottle goods"></div>
+    <div class="waxFlash"></div>
+    ${'<div class="flight"><i></i><b class="cargo"></b><b class="load"></b></div>'.repeat(9)}
+    <canvas class="air" aria-hidden="true"></canvas>
+    <div class="birth"><div class="shell goods"></div><i class="wings"></i></div>
     <div class="trophies"></div></div>`;
-  el.querySelector('.throne').style.clipPath = clip('149,101 241,46 330,101 330,164 281,202 200,202 149,163');
-  el.querySelectorAll('.cell').forEach((cell,i) => {
-    cell.style.clipPath = clip(shapes[i]);
+  const stage = el.firstElementChild;
+  const tree = stage.querySelector('.tree');
+  const [left, top, width, height] = palace;
+  Object.assign(tree.style, {
+    left: left + '%',
+    top: top + '%',
+    width: width + '%',
+    height: height + '%',
   });
-  el.querySelectorAll('.sunflecks i').forEach((m,i) => {
-    m.style.left = (8+i*23%84)+'%';
-    m.style.top = (24+i*37%73)+'%';
-    m.style.animationDelay = -i*.71+'s';
+  stage.querySelector('.throne').style.clipPath = clip(
+    '149,101 241,46 330,101 330,164 281,202 200,202 149,163',
+  );
+  stage
+    .querySelectorAll('.cell')
+    .forEach((cell, i) => (cell.style.clipPath = clip(shapes[i])));
+  const meadow = stage.querySelector('.orchard');
+  plants.forEach(([x, y, w, n], idx) => {
+    const plant = document.createElement('i');
+    plant.className = n === 8 ? 'lily' : 'plant';
+    Object.assign(plant.style, {
+      left: x - w / 2 + '%',
+      bottom: 100 - y + '%',
+      width: w + '%',
+      zIndex: Math.floor(y),
+      backgroundPosition: (n % 3) * 50 + '% ' + Math.floor(n / 3) * 50 + '%',
+      animationDelay: -(idx * 0.23 + x * 0.04) + 's',
+    });
+    meadow.append(plant);
   });
-  el.querySelectorAll('.flight').forEach((f,i) => {
-    f.style.setProperty('--size', (i ? 9 : 13)+'%');
-  });
-  return el.firstElementChild;
+  stage
+    .querySelectorAll('.flight')
+    .forEach((f, i) => f.style.setProperty('--size', (i ? 7.9 : 10.7) + '%'));
+  return stage;
 }
+
+// Weather uses wall time. Only the work clock can issue a wax delivery.
+function weather(canvas) {
+  const ctx = canvas.getContext('2d');
+  canvas.width = 1600;
+  canvas.height = 900;
+  const tau = Math.PI * 2;
+  function dust(x, y, r, a) {
+    ctx.globalAlpha = a;
+    ctx.beginPath();
+    ctx.arc(x * 16, y * 9, r, 0, tau);
+    ctx.fillStyle = '#ffb511';
+    ctx.fill();
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = '#fff6ae';
+    ctx.stroke();
+  }
+  return (s, frames) => {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 1600, 900);
+    for (let j = 0; j < 6; j++) {
+      const u = (s * 0.43 + j * 0.377) % 1;
+      ctx.globalAlpha = 0.65 * Math.sin(u * Math.PI);
+      ctx.beginPath();
+      ctx.ellipse(
+        [156, 316, 193, 247, 88, 351][j],
+        [667, 719, 754, 684, 704, 675][j],
+        u * 51 + 4,
+        u * 11 + 1,
+        0,
+        0,
+        tau,
+      );
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#eafffc';
+      ctx.stroke();
+    }
+    for (let j = 0; j < 34; j++) {
+      const u = (s * 0.38 + j * 0.531) % 1;
+      const x = 38 + ((j * 173) % 307),
+        y = 639 + ((j * 47) % 115);
+      ctx.globalAlpha = 0.84 * Math.pow(Math.sin(u * Math.PI), 8);
+      ctx.fillStyle = '#ffffef';
+      ctx.fillRect(x, y, 6 + 9 * u, 2);
+    }
+    // Gusts lift loose grains from the six blooms in staggered bursts.
+    for (let j = 0; j < 88; j++) {
+      const age = (s + 11 - ((j * 0.317) % 2.3)) % 11;
+      if (age > 5) continue;
+      const k = age / 5,
+        [x, y] = flowers[j % 6];
+      dust(
+        x + (10 + (j % 21)) * k + Math.sin(4 * k + j) * 1.5,
+        y + 2 - (10 + (j % 17)) * Math.sin(k * 2.3) + 2 * Math.sin(j + k * 9),
+        1.6 + (j % 4) * 0.55,
+        Math.sin(Math.PI * k) * 0.91,
+      );
+    }
+    for (const f of frames) {
+      if (!f.load) continue;
+      for (let j = 0; j < 13; j++) {
+        const a = j * 2.4 + s * 2;
+        const u = clamp((f.phase - 0.31) * 11 - j * 0.03);
+        const x = f.away[0] + Math.sin(a) * 2.7,
+          y = f.away[1] + 2 + Math.cos(a) * 3;
+        dust(
+          x + (f.x - f.dir * 0.9 - x) * u,
+          y + (f.y + 2 - y) * u,
+          2 + (j % 3),
+          f.load * 0.95,
+        );
+      }
+    }
+    ctx.globalAlpha = 1;
+  };
+}
+
 export function createHive(el) {
-  let stage, previous, last, flights, cells;
-  let releaseEgg, previewTimer;
+  let stage, previous, last, flights, cells, paintAir;
+  let releaseEgg,
+    raf,
+    from = 0,
+    to = 0,
+    start = 0,
+    changed = 0,
+    mode,
+    count = 0;
+  let airTime = -Infinity,
+    saved,
+    breezeTime = 0;
+  const main = el.id === 'hive';
+  const media = matchMedia('(prefers-reduced-motion: reduce)');
   function replay() {
     if (!stage) return;
     const birth = stage.querySelector('.birth');
@@ -124,87 +382,164 @@ export function createHive(el) {
     void birth.offsetWidth;
     birth.classList.add('hatching');
     clearTimeout(releaseEgg);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches)
-      releaseEgg = setTimeout(() => birth.classList.remove('hatching'),1800);
+    releaseEgg = setTimeout(
+      () => birth.classList.remove('hatching'),
+      media.matches ? 1800 : 4700,
+    );
+  }
+  function draw(now) {
+    const preview = mode === 'preview';
+    const asleep = ['out', 'rest', 'waiting'].includes(mode);
+    const still = media.matches || !main;
+    const ms = still
+      ? to
+      : preview
+        ? Math.max(0, now - start)
+        : from + (to - from) * clamp((now - changed) / 80);
+    const site =
+      preview && !still
+        ? {
+            ...saved,
+            preview: true,
+            phase: (ms % 10000) / 10000,
+            flower: flowers[Math.floor(ms / 10000) % flowers.length],
+          }
+        : workSite(ms);
+    const frames = [];
+    for (let i = 0; i <= count; i++) {
+      let f = workerFrame(site, i, ms, asleep);
+      if (still && !asleep) {
+        const [x, y] = i ? roles[i - 1][1] : site.target;
+        f = { x, y, pose: i ? roles[i - 1][0] : 'wax', dir: 1 };
+      }
+      if (!asleep || flights[i].dataset.pose !== 'sleep')
+        paintWorker(flights[i], f);
+      frames.push(f);
+    }
+    const flash = stage.querySelector('.waxFlash');
+    flash.hidden = asleep || still || frames[0].pose !== 'strike';
+    if (!flash.hidden) {
+      flash.style.left = site.target[0] + '%';
+      flash.style.top = site.target[1] + '%';
+    }
+    if (!still && now - airTime >= 32) {
+      paintAir(Math.max(0, now - breezeTime) / 1000, frames);
+      airTime = now;
+    }
+  }
+  function animate(now) {
+    raf = null;
+    if (el.hidden || !el.isConnected || media.matches) return;
+    draw(now);
+    raf = requestAnimationFrame(animate);
+  }
+  function motion() {
+    if (!stage || el.hidden) return;
+    draw(performance.now());
+    if (!media.matches && !raf) raf = requestAnimationFrame(animate);
   }
   return {
     replay,
     stop() {
-      clearInterval(previewTimer);
+      cancelAnimationFrame(raf);
+      raf = null;
+      media.removeEventListener('change', motion);
       el.hidden = true;
       clearTimeout(releaseEgg);
       stage?.querySelector('.birth').classList.remove('hatching');
-      previous = last = null;
+      previous = last = mode = null;
     },
-    show(ms,state,ratio,helpers=0,quiet=0) {
+    show(ms, state, ratio, helpers = 0, quiet = 0) {
       el.hidden = false;
       if (!stage) {
         stage = build(el);
         flights = stage.querySelectorAll('.flight');
         cells = stage.querySelectorAll('.cell');
+        if (main) paintAir = weather(stage.querySelector('.air'));
+        else stage.classList.add('snapshot');
       }
-      const site = workSite(ms);
-      const {level,crowns,room,edge,delivered} = site;
-      const asleep = ['out','rest','waiting'].includes(state);
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      clearInterval(previewTimer);
-      // The setup screen demonstrates the trip without changing saved work.
-      // Static map snapshots and live rounds never need their own timer.
-      if (state==='preview' && el.id==='hive' && !reduced) {
-        const start = performance.now();
-        previewTimer = setInterval(()=>{
-          if (document.hidden || !el.isConnected) return;
-          const time = performance.now()-start;
-          const preview = {...site,phase:time%10000/10000};
-          flights.forEach((f,i)=>{
-            if (!f.hidden) paintWorker(f,workerFrame(preview,i,time));
-          });
-        },80);
+      const now = performance.now();
+      const reset = mode !== state || ms < to || ms - to > 400;
+      if (!mode && main) media.addEventListener('change', motion);
+      if (!mode) {
+        start = breezeTime = now;
+        airTime = -Infinity;
       }
-      flights.forEach((f,i)=>{
-        f.hidden = i>helpers;
-        if (f.hidden) return;
-        const frame = workerFrame(site,i,ms,asleep);
-        if (reduced && !asleep) {
-          const [x,y] = i ? roles[i-1][1] : site.target;
-          Object.assign(frame,{x,y,pose:i?roles[i-1][0]:'wax'});
-        }
-        paintWorker(f,frame);
-      });
-      const flash = stage.querySelector('.waxFlash');
-      flash.hidden = asleep || reduced || flights[0].dataset.pose!=='strike';
-      if (!flash.hidden) {
-        flash.style.left = site.target[0]+'%';
-        flash.style.top = site.target[1]+'%';
+      if (mode !== state && state === 'preview') start = now;
+      changed = now;
+      from = reset ? ms : to;
+      to = ms;
+      mode = state;
+      saved = workSite(ms);
+      count = Math.min(flights.length - 1, helpers);
+      const { level, crowns, room, edge, delivered } = saved;
+      const asleep = ['out', 'rest', 'waiting'].includes(state);
+      const complete = crowns > 0 && ms % 1800000 === 0;
+      const signature = [
+        state,
+        level,
+        delivered,
+        complete,
+        helpers,
+        Math.floor(quiet / 10000),
+        Math.floor(ms / 120000),
+      ].join('/');
+      if (last !== signature) {
+        last = signature;
+        flights.forEach((f, i) => (f.hidden = i > count));
+        stage.classList.toggle('sleeping', asleep);
+        stage.classList.toggle('slow', state === 'dim');
+        stage.classList.toggle('busy', helpers >= 4);
+        stage.setAttribute(
+          'aria-label',
+          'Honey Kingdom · Queen and ' +
+            (1 + helpers) +
+            ' workers · ' +
+            level +
+            ' rooms',
+        );
+        cells.forEach((cell, i) => {
+          const built = complete || i < room;
+          cell.style.opacity = built || (i === room && delivered > 0) ? 1 : 0;
+          cell.parentElement.style.clipPath =
+            'inset(' + (built ? 0 : i === room ? edge / 2.7 : 100) + '% 0 0)';
+        });
+        stage.querySelector('.ripples').hidden = !complete && room < 4;
+        stage.querySelector('.jarLight').hidden = !complete && room < 3;
+        stage.querySelector('.forgeSpark').hidden = complete || room !== 5;
+        // Two deposits per cell. Saved map snapshots use the same thresholds.
+        const deposits = complete ? 14 : Math.floor((ms % 1800000) / 120000);
+        stage.querySelectorAll('.reserves i').forEach((item, j) => {
+          item.style.backgroundPosition =
+            Math.min(2, Math.max(0, deposits - j * 2)) * 50 + '% 0%';
+        });
+        const basket = stage.querySelector('.basket');
+        const bottle = stage.querySelector('.bottle');
+        basket.hidden = !complete && room < 1;
+        bottle.hidden = !complete && room < 3;
+        basket.style.backgroundPosition =
+          (complete ? 100 : Math.floor((quiet % 60000) / 20000) * 50) +
+          '% 100%';
+        bottle.style.backgroundPosition =
+          (complete ? 100 : Math.floor((quiet % 90000) / 30000) * 50) + '% 0%';
+        const awards = stage.querySelector('.trophies');
+        awards.textContent = crowns
+          ? '⬢ '.repeat(Math.min(8, crowns)) +
+            '· ' +
+            crowns +
+            ' ' +
+            (crowns === 1 ? 'hive' : 'hives')
+          : '';
+        if (previous != null && helpers > previous && state !== 'preview')
+          replay();
+        previous = helpers;
+        draw(now);
       }
-      const complete = crowns>0 && ms%1800000===0;
-      const signature = [state, level, delivered,complete,helpers,Math.floor(quiet/10000)].join('/');
-      if (last === signature) return;
-      last = signature;
-      stage.classList.toggle('sleeping', asleep);
-      stage.classList.toggle('slow',state==='dim');
-      stage.classList.toggle('bloom',quiet >= 90000 && quiet%90000<10000);
-      stage.classList.toggle('full',complete || (room===5 && delivered===60));
-      stage.classList.toggle('busy',helpers>=4);
-      stage.setAttribute('aria-label', 'Honey Kingdom · Queen and '+(1+helpers)+' workers · '+level+' rooms');
-      stage.querySelector('.throne').style.opacity = level >= 1 ? 1 : 0;
-      cells.forEach((cell,i)=>{
-        const built = complete || i<room;
-        cell.style.opacity = built || (i===room && delivered>0) ? 1 : 0;
-        cell.parentElement.style.clipPath = 'inset('+(built?0:i===room?edge/2.7:100)+'% 0 0)';
-      });
-      stage.querySelector('.ripples').hidden = !complete && room<4;
-      stage.querySelector('.jarLight').hidden = !complete && room<3;
-      stage.querySelector('.crownLight').hidden = level<1;
-      stage.querySelector('.forgeSpark').hidden = !complete && room!==5;
-      const awards = stage.querySelector('.trophies');
-      awards.textContent = crowns ? '⬢ '.repeat(Math.min(8,crowns)) + '· '+crowns+' '+(crowns===1?'hive':'hives') : '';
-      if (previous != null && helpers>previous && state!=='preview') replay();
-      previous = helpers;
-    }
+      if (main && !raf && !media.matches) raf = requestAnimationFrame(animate);
+    },
   };
 }
-export function hiveMap(el,ms) {
+export function hiveMap(el, ms) {
   const hive = createHive(el);
-  hive.show(ms,'preview',1,Math.min(6,growth(ms).level));
+  hive.show(ms, 'preview', 1, Math.min(6, growth(ms).level));
 }
