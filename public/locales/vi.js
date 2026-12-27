@@ -32,6 +32,8 @@ window.LessonScopeVietnamese = {
   "Build a plan, worksheets or games from your slides.": "Tạo giáo án, phiếu bài tập hoặc trò chơi từ bài trình chiếu.",
   "Teach and assess": "Giảng dạy và đánh giá",
   "Play a game": "Chơi trò chơi",
+  "Class Cup": "Cúp lớp học",
+  "Grow an ant colony with quiet classroom time.": "Phát triển đàn kiến khi lớp học giữ yên lặng.",
   "To mark": "Cần chấm",
   "Find a class": "Tìm lớp",
   "Class name or grade": "Tên lớp hoặc khối",
