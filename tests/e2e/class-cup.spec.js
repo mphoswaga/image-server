@@ -48,7 +48,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   page.on('request', (req) => {
     if (
       req.method() !== 'GET' ||
-      !/^\/(class-cup(-round|-nest|-art|-growth)?\.(html|css|mjs)|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
+      !/^\/(class-cup(-hive|-round|-nest|-art|-growth)?\.(html|css|mjs)|assets\/honey-kingdom\/founders\.webp|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
         new URL(req.url()).pathname + new URL(req.url()).search,
       )
     )
@@ -88,6 +88,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   );
   expect(await page.evaluate(() => window.calls)).toBe(0);
   await snap('setup');
+  await click('confirmHabitat');
   await click('start');
   await expect(page.locator('#notice')).toContainText('unavailable');
   expect(await page.evaluate(() => window.calls)).toBe(1);
@@ -163,6 +164,7 @@ test('cancel permission, lose signal, switch applications and recover without ba
   await page.goto('/class-cup.html');
   await page.fill('#nickname', 'Cloud Mint');
   await page.press('#nickname', 'Enter');
+  await page.click('#confirmHabitat');
   await page.evaluate(() => {
     window.calls = 1;
     window.pending = true;
@@ -258,6 +260,7 @@ test('live low-level Web Audio signal earns time without hardware', async ({
   await page.goto('/class-cup.html');
   await page.fill('#nickname', 'Blue Pebble');
   await page.press('#nickname', 'Enter');
+  await page.click('#confirmHabitat');
   await page.click('#start');
   await expect(page.locator('#earned')).toHaveText('1s');
   await page.evaluate(() => (window.track.enabled = false));
@@ -341,6 +344,7 @@ test('workers carry soil, sleep when noisy and wake on a real animation frame', 
   await page.goto('/class-cup.html');
   await page.fill('#nickname', 'Oak');
   await page.press('#nickname', 'Enter');
+  await page.click('#confirmHabitat');
   await page.evaluate(() => {
     window.calls = 1;
   });
@@ -454,6 +458,9 @@ test('teacher saves a completed round and resumes a private roster without brows
   await expect(page).toHaveURL(/\/class-cup\.html$/);
   await page.click('#accountClasses');
   await expect(page.locator('#classes option')).toHaveText('Oak Grove');
+  await page.click('#pickBee');
+  await page.click('#confirmHabitat');
+  await expect(page.locator('#choiceNote')).toContainText('Choose again');
   await page.evaluate(() => (window.calls = 1));
   await page.click('#start');
   await expect(page.locator('#live')).toBeVisible();
@@ -469,6 +476,14 @@ test('teacher saves a completed round and resumes a private roster without brows
   const url = '/api/rosters/class-cup';
   const saved = await (await page.request.get(url)).json();
   expect(saved.classes[0].total).toBe(120000);
+  await expect(page.locator('#hive')).toBeVisible();
+  await expect(page.locator('#habitats')).toBeHidden();
+  const [month] = Object.keys(saved.classes[0].habitats);
+  expect(saved.classes[0].habitats[month]).toBe('bees');
+  const conflict = await page.request.post(url+'/habitat', {data:{
+    id, month, offset:await page.evaluate(()=>new Date().getTimezoneOffset()), habitat:'ants'
+  }});
+  expect(conflict.status()).toBe(409);
   expect(JSON.stringify(saved)).not.toContain('Private pupil');
   const other = await browser.newPage();
   try {
@@ -551,6 +566,7 @@ test('saved districts, guards and live weekly target survive a reload', async ({
   await page.selectOption('#districtList','0');
   await expect(page.locator('#road')).toContainText('Scout tunnel');
   await page.keyboard.press('Escape');
+  await page.click('#confirmHabitat');
   await page.evaluate(()=>window.calls=1);
   await page.click('#start');
   await expect(page.locator('#leader')).toContainText('Red · 750');
@@ -582,4 +598,43 @@ test('teachers can view last month’s winner and switch back to the Weekly Cup'
   await expect(page.locator('#ranking tbody tr')).toHaveCount(1);
   await page.click('#weekly');
   await expect(page.locator('#champion')).toContainText('Leading this week · Pine');
+});
+
+test('Honey Kingdom previews, locks by class, responds to sound and reopens next month', async ({page}) => {
+  test.setTimeout(90000);
+  await page.clock.install({time:new Date(2027,0,31,12)});
+  await page.addInitScript(mockDevice);
+  await page.goto('/class-cup.html');
+  await page.fill('#nickname','Hive');
+  await page.press('#nickname','Enter');
+  await page.click('#pickBee');
+  await expect(page.locator('#hive .flight:visible')).toHaveCount(1);
+  await expect(page.locator('#start')).toBeDisabled();
+  expect(await page.locator('#hive .cell').first().evaluate(e=>e.style.clipPath)).toContain('polygon');
+  await page.click('#confirmHabitat');
+  await page.reload();
+  await expect(page.locator('#habitats')).toBeHidden();
+  await page.evaluate(()=>window.calls=1);
+  await page.click('#start');
+  await page.clock.runFor(61000);
+  await expect(page.locator('#hive .flight:visible')).toHaveCount(2);
+  await page.evaluate(()=>window.input=.15);
+  await page.clock.runFor(1500);
+  await expect(page.locator('#hive .comb')).toHaveClass(/sleeping/);
+  await page.evaluate(()=>window.input=.005);
+  await page.clock.runFor(10000);
+  await expect(page.locator('#hive .comb')).toHaveClass(/sleeping/);
+  await page.clock.runFor(7000);
+  await expect(page.locator('#hive .comb')).not.toHaveClass(/sleeping/);
+  await page.click('#void');
+  await page.click('#add');
+  await page.fill('#nickname','Forest');
+  await page.press('#nickname','Enter');
+  await expect(page.locator('#habitats')).toBeVisible();
+  await page.click('#confirmHabitat');
+  await expect(page.locator('#garden')).toBeVisible();
+  await page.selectOption('#classes','0');
+  await expect(page.locator('#hive')).toBeVisible();
+  await page.clock.fastForward(86400000);
+  await expect(page.locator('#habitats')).toBeVisible();
 });

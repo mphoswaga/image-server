@@ -7,6 +7,7 @@ import {
   milestones, roomName, settlement, cupScore,
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
+import { createHive, hiveRoom, hiveMap } from './class-cup-hive.mjs';
 import { createNest } from './class-cup-nest.mjs';
 import { Round, result } from './class-cup-round.mjs';
 
@@ -71,7 +72,36 @@ window.addEventListener('storage', (e) => {
       'Saved classes changed in another tab. Reload before continuing. This tab is now temporary.';
   }
 });
-function mapLabel() {
+let choosing = false, bees = false, shownMonth;
+const habitatName = () => bees ? 'Honey Kingdom' : 'Ant Colony';
+const roomTitle = i => bees ? hiveRoom(i) : roomName(i);
+const drawHome = (...args) => bees ? hiveMap(...args) : drawColony(...args);
+function showChoice(preview) {
+  const c = selected();
+  const today = new Date();
+  shownMonth = monthKey(today);
+  const locked = c?.habitats?.[shownMonth];
+  bees = (locked || preview) === 'bees';
+  const until = new Date(today.getFullYear(),today.getMonth()+1,1)
+    .toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+  $('pickAnt').setAttribute('aria-pressed',String(!bees));
+  $('pickBee').setAttribute('aria-pressed',String(bees));
+  $('habitats').hidden = !!locked;
+  $('confirmHabitat').hidden = !!locked;
+  $('confirmHabitat').textContent = 'Confirm ' + habitatName() + ' for ' +
+    today.toLocaleDateString('en-GB',{month:'long'});
+  $('choiceNote').textContent = locked
+    ? habitatName() + ' · Choose again on ' + until + '.'
+    : 'Preview either home. Confirming locks this class until ' + until + '. Progress carries over.';
+  $('themeTitle').textContent = (bees ? 'Honey Kingdom' : 'Living colony') + ' · Class Cup';
+  $('start').disabled = !locked;
+  caption.textContent = bees ? 'Quiet time grows your hive' : 'Quiet time grows your colony';
+  if (bees) ants.stop(); else hive.stop();
+  garden.hidden = bees;
+  nest = bees ? hive : ants;
+}
+function mapLabel(preview) {
+  showChoice(preview);
   const crew = construction(selected());
   nest.show(crew.work, 'preview', 1, crew.helpers, selected()?.total || 0);
   if (cloud()) {
@@ -84,7 +114,7 @@ function mapLabel() {
   }
   if (selected())
     $('map').textContent =
-      'View colony · Level ' + crew.level + ' · ' + population(crew.helpers);
+      (bees ? 'View hive · Level ' : 'View colony · Level ') + crew.level + ' · ' + population(crew.helpers);
 }
 $('minutes').onchange = () => {
   session.minutes = Number($('minutes').value);
@@ -328,10 +358,10 @@ $('map').onclick = () => {
     picker.value = String(index);
     $('road').replaceChildren(...milestones.map((_,i) => {
       const li = document.createElement('li');
-      li.textContent = (index*6+i < g.level ? '✓ ' : '') + roomName(index*6+i);
+      li.textContent = (index*6+i < g.level ? '✓ ' : '') + roomTitle(index*6+i);
       return li;
     }));
-    drawColony($('habitat'), previous ? (index+1) * 1800000 : total);
+    drawHome($('habitat'), previous ? (index+1) * 1800000 : total);
     toggle.textContent = previous
       ? 'Return to current district'
       : 'Show completed district';
@@ -349,13 +379,60 @@ $('map').onclick = () => {
     '× speed · ' +
     time(g.left) +
     ' until ' +
-    g.next +
+    roomTitle(g.level) +
     '. Your workers stay with the colony.';
   $('atlas').showModal();
 };
 const scene = $('scene');
 const garden = $('garden');
-const nest = createNest(garden);
+const hiveElement = $('hive');
+const ants = createNest(garden), hive = createHive(hiveElement);
+let nest = ants;
+$('pickAnt').onclick = () => { release(); mapLabel('ants'); };
+$('pickBee').onclick = () => { release(); mapLabel('bees'); };
+$('confirmHabitat').onclick = async () => {
+  const c = selected(), month = monthKey();
+  if (choosing || !c) return;
+  if (month !== shownMonth) return refresh();
+  release();
+  choosing = true;
+  const buttons = [...$('setup').querySelectorAll('button,select')];
+  buttons.forEach(b => b.disabled = true);
+  const habitat = bees ? 'bees' : 'ants';
+  notice('');
+  try {
+    if (cloud()) {
+      const response = await fetch(endpoint + '/habitat', {
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:c.id,month,habitat,offset:new Date().getTimezoneOffset()}),
+        signal:AbortSignal.timeout(12000)
+      });
+      if (!response.ok && response.status !== 409) throw Error();
+      const saved = await response.json();
+      if (saved.id !== c.id || !saved.habitats?.[month]) throw Error();
+      Object.assign(c,saved);
+      if (response.status === 409) notice('This class already chose its home on another device.');
+    } else {
+      c.habitats ??= {};
+      c.habitats[month] ??= habitat;
+      persist();
+    }
+  } catch {
+    notice('Choice unconfirmed. Check your connection and try again.');
+  } finally {
+    choosing = false;
+    buttons.forEach(b => b.disabled = false);
+    mapLabel(habitat);
+  }
+};
+function checkMonth() {
+  if (!round && !choosing && shownMonth !== monthKey()) {
+    release();
+    mapLabel();
+  }
+}
+window.addEventListener('focus',checkMonth);
+setInterval(checkMonth,60000);
 const watch = $('watch');
 watch.onclick = () => nest.replay();
 const caption = $('caption');
@@ -378,7 +455,7 @@ function release() {
   notice('');
   $('calibrate').textContent = 'Check mic';
   $('check').hidden = true;
-  $('start').disabled = false;
+  $('start').disabled = !selected()?.habitats?.[monthKey()];
 }
 
 function reset() {
@@ -386,7 +463,7 @@ function reset() {
   round = null;
   scene.classList.remove('finished');
   document.body.classList.remove('focus');
-  scene.replaceChildren(garden, watch, caption);
+  scene.replaceChildren(garden, hiveElement, watch, caption);
   caption.textContent = 'Quiet time grows your colony';
   $('hud').hidden = $('live').hidden = $('result').hidden = true;
   $('summary').hidden = $('setup').hidden = false;
@@ -435,7 +512,7 @@ async function openMic(check) {
     device.context.createMediaStreamSource(stream).connect(device.analyser);
     if (!check) return prepareMic();
     $('check').hidden = false;
-    $('start').disabled = false;
+    $('start').disabled = !selected()?.habitats?.[monthKey()];
     $('calibrate').textContent = 'End check';
     checkTimeout = setTimeout(release, 30000);
     tick();
@@ -487,6 +564,8 @@ function volume() {
 }
 
 function supplies(v) {
+  if (bees) return ['Wax','Amber','Golden','Royal','Crystal'][v.tier] +
+    ' comb · ' + v.seeds + ' pollen · ' + v.leaves + ' nectar · ' + v.sticks + ' honey · ' + v.water + ' water · ' + v.guards + ' guards';
   return v.wall + ' walls · ' + v.seeds + ' seeds · ' + v.leaves + ' leaves · ' +
     v.sticks + ' sticks · ' + v.water + ' water · ' + v.guards + (v.guards === 1 ? ' guard' : ' guards');
 }
@@ -496,7 +575,7 @@ function write(id, text) {
 function dashboard(g) {
   const quiet = (selected().total || 0) + round.earned;
   const v = settlement(g.work, quiet);
-  write('stores', 'District ' + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? v.event + ' · ' : '') + supplies(v));
+  write('stores', (bees ? 'Hive ' : 'District ') + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? (bees ? v.event.replace('Golden seed shower','Pollen shower') : v.event) + ' · ' : '') + supplies(v));
   if (round.manual) return;
   const n = round.level;
   write('reading', (n == null ? 'No signal' : 'Noise ' + Math.floor(n)) + ' / target ' + round.target);
@@ -545,12 +624,12 @@ function tick(initial) {
       if ($('crew').textContent !== status) $('crew').textContent = status;
       document.body.dataset.sound = round.state;
 
-      const label = g.next + ' in ' + time(g.left);
+      const label = roomTitle(g.level) + ' in ' + time(g.left);
       if ($('milestone').textContent !== label)
         $('milestone').textContent = label;
       $('fill').style.transform = 'scaleX(' + g.fraction + ')';
       caption.textContent =
-        round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : labels[round.state];
+        round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : bees && round.state === 'out' ? 'Bees resting' : labels[round.state];
       if (!round.remaining) return finish();
     }
     frame = setTimeout(tick, 80);
@@ -560,6 +639,11 @@ function tick(initial) {
 }
 
 function begin(manual, input = 0) {
+  if (!manual && (!selected()?.habitats?.[monthKey()] || shownMonth !== monthKey())) {
+    release();
+    mapLabel();
+    return notice('Confirm this month’s home before starting.');
+  }
   paused = false;
 
   $('mode').textContent = manual ? 'MANUAL PRACTICE · UNRANKED' : 'MIC ROUND';
@@ -638,6 +722,7 @@ function finish() {
       length: round.length,
       week: round.week,
       month: round.month,
+      habitat: bees ? 'bees' : 'ants',
     });
   const week = round.week;
   const goal = time(round.length * 0.75);
@@ -655,7 +740,7 @@ function finish() {
 
   const unlocked = Array.from(
     { length: g.level - growth(before).level },
-    (_, i) => roomName(growth(before).level + i),
+    (_, i) => roomTitle(growth(before).level + i),
   );
   $('unlocks').textContent =
     (score.manual ? 'Preview only · ' : '') +
@@ -665,7 +750,7 @@ function finish() {
     (unlocked.length ? 'Unlocked ' + unlocked.join(', ') + '. ' : '') +
     time(g.left) +
     ' until ' +
-    g.next +
+    roomTitle(g.level) +
     '.';
   const names = winners(standings(session.classes, week));
   $('reward').textContent = score.manual
@@ -689,7 +774,7 @@ function finish() {
     g.level +
     ' · ' +
     population(g.helpers);
-  $('replay').onclick = () => drawColony(map, total, before);
+  $('replay').onclick = () => drawHome(map, total, before);
   $('replay').onclick();
   $('again').focus({ preventScroll: true });
   window.scrollTo(0, 0);

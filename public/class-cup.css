@@ -922,3 +922,54 @@ body.focus {
 #cup #past,#cup #now {flex:1; padding:9px 4px}
 #champion {margin:6px 0 12px; color:#105746; font-size:20px; font-weight:750}
 #partial {font-size:14px; color:#784310; margin-bottom:12px}
+
+/* Honey Kingdom — composited artwork, no animation loop or remote assets. */
+#habitats {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 6px}
+#habitats button {padding:4px 4px 8px;overflow:hidden;border:2px solid #d2c7ae;background:#fffdf6;color:#432c19;font-weight:750;line-height:1.2}
+#habitats button[aria-pressed=true] {border-color:#14634e;box-shadow:0 0 0 2px #14634e;background:#e1f3e9}
+#habitats img {width:100%;aspect-ratio:2.3;object-fit:cover;display:block;margin-bottom:7px;background:#3e2310}
+#habitats #pickAnt img {object-fit:contain;background:radial-gradient(#ffe1a0,#bb7139)}
+#choiceNote {font-size:15px;margin:6px 0 12px;color:#51412c}
+#confirmHabitat {margin:0 0 10px}
+#hive {width:100%;position:relative;container-type:size;aspect-ratio:16/9;background:#251409;overflow:hidden}
+#scene:has(#hive:not([hidden])) {background:radial-gradient(#624021,#1e1008)}
+.focus #hive {height:100%}
+.comb {position:relative;width:100%;aspect-ratio:1672/941;overflow:hidden;background:center/cover url('/assets/honey-kingdom/hollow.webp');isolation:isolate}
+#hive .comb {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100cqw,177.68cqh)}
+.wax,.sunflecks {position:absolute;inset:0}
+.wax {background:center/cover url('/assets/honey-kingdom/palace.webp');opacity:0;transition:transform .6s,opacity .7s}
+.full .complete {opacity:1}
+.flight,.birth {position:absolute;left:0;top:0;width:var(--size);aspect-ratio:1.5;animation:forage var(--duration) var(--delay) ease-in-out infinite;will-change:transform}
+.lane0 {--a:6%;--b:24%;--c:18%;--d:44%}
+.lane1 {--a:78%;--b:57%;--c:57%;--d:70%}
+.lane2 {--a:14%;--b:74%;--c:32%;--d:62%}
+.lane3 {--a:85%;--b:22%;--c:63%;--d:5%}
+@keyframes forage {
+  0%,100% {left:var(--a);top:var(--b);transform:scaleX(1)}
+  25% {transform:translateY(-16%) rotate(-7deg)}
+  47% {left:var(--c);top:var(--d);transform:scaleX(1)}
+  52% {left:var(--c);top:var(--d);transform:scaleX(-1)}
+  80% {transform:translateY(13%) scaleX(-1)}
+  97% {left:var(--a);top:var(--b);transform:scaleX(-1)}
+}
+.lane1,.lane3 {animation-direction:reverse}
+.wings {position:absolute;inset:0;background:url('/assets/honey-kingdom/flight.webp') 0 0/200% 200%;animation:wingbeat .14s steps(1) infinite}
+.flight:nth-child(even) .wings,.birth .wings {background-position-y:100%}
+@keyframes wingbeat {50% {background-position-x:100%}}
+.sunflecks i {position:absolute;width:.48%;aspect-ratio:1;border-radius:50%;background:#ffe89b;box-shadow:0 0 9px #ffd57d;animation:floatPollen 6s ease-in-out infinite}
+@keyframes floatPollen {0%,100%{opacity:0}50%{opacity:.95;transform:translate(200%,-720%)}}
+.bloom .sunflecks i {width:1%;background:#fff3b0;box-shadow:0 0 16px #ffb923}
+.ripples {position:absolute;left:70%;top:84%;width:6%;height:3%;border-radius:50%;border:2px solid white;animation:poolRipple 1.8s ease-out infinite}
+@keyframes poolRipple {from{transform:scale(.25);opacity:1}to{transform:scale(2);opacity:0}}
+.birth {display:none;left:35%;top:32%;width:30%;animation:none}
+.hatching {display:block;animation:newFlight 4.6s both}
+.shell {position:absolute;inset:10% 30%;border-radius:60% 60% 48% 48%;background:radial-gradient(circle at 30% 20%,white,#ffebb5 46%,#ca7740);box-shadow:0 0 40px #fff3a1;animation:shellOpen 4.6s both}
+.hatching .wings {animation:wingbeat .14s steps(1) infinite, emerge 4.6s both}
+@keyframes newFlight {0%,100%{opacity:0}10%,80%{opacity:1}100%{transform:translate(100%,-90%) scale(.4)}}
+@keyframes shellOpen {15%,27%{transform:rotate(-12deg)}21%,35%{transform:rotate(12deg)}38%,100%{transform:scale(0)}}
+@keyframes emerge {0%,32%{transform:scale(0)}48%{transform:scale(1.09)}68%{transform:scale(.9) translateY(-16%)}}
+.trophies:not(:empty){position:absolute;bottom:2%;right:2%;color:#ffdf78;background:#361e0ce0;padding:4px 10px;border-radius:16px;font-weight:bold}
+.comb.slow .flight {animation-duration:26s}
+.comb.sleeping * {animation-play-state:paused!important}
+.comb.sleeping {filter:brightness(.74)}
+@media(prefers-reduced-motion:reduce){.comb .flight {left:var(--a);top:var(--b);animation:none}.comb .flight .wings,.comb .sunflecks i,.comb .ripples {animation:none}.comb .wax{transition:none}}
