@@ -162,12 +162,62 @@ function plate(ctx,name,n=0,zoom=1,cx=.5,cy=.5,alpha=1){
  const sx=clamp(x+sw*cx-cw/2,x,x+sw-cw), sy=clamp(y+sh*cy-ch/2,y,y+sh-ch);
  ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(im,sx,sy,cw,ch,0,0,W,H);ctx.restore();return true;
 }
-function sprite(ctx,name,n,x,y,w,dir=1,angle=0,alpha=1){
+// Natural cutaway lighting for the main colony inhabitants. Raise the dark
+// chitin midtones while retaining its black/brown colour, texture and legs.
+// A soft, narrow reflected-light edge separates transparent sprites from
+// similarly coloured soil. Process the existing artwork once per pose.
+export function enhanceAntPixels(source,width,height){
+ const output=new Uint8ClampedArray(source.length);
+ const near=Math.max(1,Math.round(width/143)),far=near*2;
+ const offsets=r=>[[r,0],[-r,0],[0,r],[0,-r],[r,r],[r,-r],[-r,r],[-r,-r]];
+ const n1=offsets(near),n2=offsets(far);
+ function nearby(x,y,points){
+  let a=0;
+  for(const [dx,dy] of points){
+   const nx=x+dx,ny=y+dy;
+   if(nx>=0&&nx<width&&ny>=0&&ny<height)a=Math.max(a,source[(ny*width+nx)*4+3]);
+  }
+  return a/255;
+ }
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4,a=source[i+3]/255;
+  const rim=a===1?0:(1-a)*Math.max(nearby(x,y,n1)*.38,nearby(x,y,n2)*.12);
+  const opacity=a+rim;
+  if(!opacity)continue;
+  const luma=.2126*source[i]+.7152*source[i+1]+.0722*source[i+2];
+  const lift=(255*Math.pow(luma/255,.63)-luma)*1.03+8*(1-luma/255);
+  // Very slightly neutralise colour noise; keep the species' dark chitin.
+  const lit=[clamp(source[i]*.85+luma*.15+lift+9,0,255),clamp(source[i+1]*.85+luma*.15+lift+3,0,255),clamp(source[i+2]*.85+luma*.15+lift-5,0,255)];
+  const light=[190,155,118];
+  for(let c=0;c<3;c++)output[i+c]=(lit[c]*a+light[c]*rim)/opacity;
+  output[i+3]=opacity*255;
+ }
+ return output;
+}
+const enhancedAntFrames=new Map();
+function enhancedAntFrame(name,n,im,sx,sy,sw,sh){
+ const key=name+':'+n;
+ if(!enhancedAntFrames.has(key)){
+  const tile=document.createElement('canvas');
+  tile.width=Math.ceil(sw);tile.height=Math.ceil(sh);
+  const c=tile.getContext('2d',{willReadFrequently:true});
+  c.drawImage(im,sx,sy,sw,sh,0,0,tile.width,tile.height);
+  const data=c.getImageData(0,0,tile.width,tile.height);
+  data.data.set(enhanceAntPixels(data.data,tile.width,tile.height));c.putImageData(data,0,0);
+  enhancedAntFrames.set(key,tile);
+ }
+ return enhancedAntFrames.get(key);
+}
+function sprite(ctx,name,n,x,y,w,dir=1,angle=0,alpha=1,antLight=false){
  const im=loaded.get(name);if(!im||!w)return;
  const [sx,sy,sw,sh]=section(im,name,n);
  const h=w*sh/sw;
  ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(angle);ctx.scale(dir,1);
- ctx.drawImage(im,sx,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore();
+ if(antLight){
+  const tile=enhancedAntFrame(name,n,im,sx,sy,sw,sh);
+  ctx.drawImage(tile,-w/2,-h/2,w,h);
+ }else ctx.drawImage(im,sx,sy,sw,sh,-w/2,-h/2,w,h);
+ ctx.restore();
 }
 const props=['vegetation-and-fungi','weather-and-particles'];
 const blooms=[[445,315],[488,334],[520,306],[548,345],[586,320],[410,300]];
@@ -305,7 +355,7 @@ function renderActor(ctx,a,t,s,pos,opts={}){
  if(opts.sheet)useSheet=opts.sheet;
  if(a.id==='glowworm'||a.id==='beequeen')flip=-1;
  if(a.id==='beeworker'&&frame===8&&useSheet===sheet)flip=-1;
- sprite(ctx,useSheet,frame,x,y,w*(opts.scale||1),flip*dir,opts.angle??angle,opts.alpha??1);
+ sprite(ctx,useSheet,frame,x,y,w*(opts.scale||1),flip*dir,opts.angle??angle,opts.alpha??1,a.id==='antworker'||a.id==='antqueen');
 }
 function circle(ctx,x,y,r,color,alpha=1){ctx.save();ctx.globalAlpha=alpha;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=color;ctx.fill();ctx.restore();}
 let soilTexture=null;

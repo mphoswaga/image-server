@@ -114,3 +114,30 @@ test('unseen ant queen and worker stay hidden through founding even after a nois
  expect(await h.getAttribute('data-species')).toContain('antqueen,antworker');
  expect(Number(await h.getAttribute('data-rooms'))).toBeGreaterThan(0);
 });
+test('ant visibility lighting is cached per pose and does not change Honey Kingdom artwork',async({page})=>{
+ test.setTimeout(60000);
+ await page.addInitScript(()=>{
+  sessionStorage.setItem('lessonscope.class-cup.v1',JSON.stringify({classes:[{name:'Visible colony',total:600000,work:600000,weeks:{}}],selected:0,target:25}));
+  const original=CanvasRenderingContext2D.prototype.putImageData;
+  window.antLightingPaints=0;
+  CanvasRenderingContext2D.prototype.putImageData=function(...args){
+   window.antLightingPaints++;
+   return original.apply(this,args);
+  };
+ });
+ await page.goto('/class-cup.html');
+ await expect(page.locator(selector)).toHaveAttribute('data-theme','ants');
+ await page.selectOption('#cameraMode','fixed');
+ await page.clock.install();await page.click('#manual');await page.clock.runFor(6000);
+ const count=await page.evaluate(()=>window.antLightingPaints);
+ expect(count).toBeGreaterThan(1);expect(count).toBeLessThanOrEqual(9);
+ await expect(page.locator(selector)).toHaveAttribute('data-species',/antqueen,antworker/);
+ await page.setViewportSize({width:844,height:390});await page.clock.runFor(2500);
+ expect(await page.evaluate(()=>window.antLightingPaints)).toBeLessThanOrEqual(9);
+ await page.click('#void');await page.click('#pickBee');
+ await expect(page.locator(selector)).toHaveAttribute('data-theme','bees');
+ const before=await page.evaluate(()=>window.antLightingPaints);
+ await page.click('#manual');await page.clock.runFor(2500);
+ await expect(page.locator(selector)).toHaveAttribute('data-species',/beeworker/);
+ expect(await page.evaluate(()=>window.antLightingPaints)).toBe(before);
+});

@@ -52,3 +52,18 @@ test('frog hops translate on land and settle on a bank, and path distance follow
  // not outside the tunnel or half-way through the short segment.
  assert.deepEqual(pathPoint([[0,0],[100,0],[100,20]],.5),[60,0,0]);
 });
+test('ant cutaway lighting lifts dark chitin and preserves transparent space',async()=>{
+ const {enhanceAntPixels}=await mod;
+ const w=9,h=9,source=new Uint8ClampedArray(w*h*4);
+ const index=(x,y)=>(y*w+x)*4;
+ source.set([48,38,28,255],index(4,4));
+ source.set([205,190,175,255],index(4,5));
+ const before=source.slice(),result=enhanceAntPixels(source,w,h);
+ assert.deepEqual(source,before);
+ assert.equal(result[index(4,4)+3],255);
+ assert.ok(result[index(4,4)]>=95);
+ assert.ok(result[index(4,4)]>result[index(4,4)+1]);
+ assert.ok(result[index(4,5)]>result[index(4,4)]);
+ assert.ok(result[index(3,4)+3]>0&&result[index(3,4)+3]<170);
+ assert.equal(result[index(0,0)+3],0);
+});
