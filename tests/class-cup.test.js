@@ -17,16 +17,19 @@ test('brief bumps, sustained noise and hysteresis at both thresholds', () => {
   feed(r, 12, 1500);
   assert.equal(r.state, 'dim');
   const earned = r.earned;
-  feed(r, 9.5, 1500);
+  feed(r, 10.5, 1500);
   assert.equal(r.state, 'dim');
   feed(r, 22, 1500);
   assert.equal(r.state, 'out');
-  feed(r, 19, 1500);
+  feed(r, 21, 1500);
   assert.equal(r.state, 'out');
   feed(r, 16, 1500);
   assert.equal(r.state, 'dim');
   assert.equal(r.earned, earned);
   feed(r, 8, 1800);
+  assert.equal(r.state,'rest');
+  assert.equal(r.earned,earned);
+  feed(r,8,15000);
   assert.ok(r.earned > earned);
 });
 
@@ -173,4 +176,35 @@ test('split rounds preserve progress and countdown across a district boundary', 
   for (let i = 0; i < 10; i++) record(c, result(120000, false), 120000, 'week');
   assert.equal(c.work, construction({}, 1200000).work);
   assert.equal(construction({}, 1030000).left, 35000);
+});
+
+test('continuous recovery resets on noise and interruption', () => {
+  const r = new Round(0,25);
+  r.sample(0,60);
+  feed(r,3,14000);
+  assert.equal(r.state,'rest');
+  feed(r,50,1000);
+  feed(r,3,14000);
+  assert.equal(r.earned,0);
+  r.sample(r.last+100,null);
+  feed(r,3,15000);
+  assert.equal(r.state,'rest');
+  assert.equal(r.earned,0);
+  feed(r,3,100);
+  assert.equal(r.state,'lit');
+  assert.equal(r.earned,50);
+});
+test('permanent district upgrades, resources, events and weekly projection',()=>{
+  const {settlement,roomName,cupScore}=require('../public/class-cup-growth.mjs');
+  assert.equal(roomName(6),'Worker lodge');
+  assert.equal(settlement(0,0).guards,0);
+  assert.equal(settlement(3000000,90000).guards,1);
+  assert.equal(settlement(3000000,90000).event,'Golden seed shower');
+  assert.equal(settlement(3000000,180000).water,3);
+  assert.equal(settlement(15000000,8000000).wall,'Stone and steel');
+  const c = {};
+  record(c,result(90000,false),120000,'wk');
+  const predicted = cupScore(c,'wk',50000,120000);
+  record(c,result(50000,false),120000,'wk');
+  assert.equal(predicted,standings([c],'wk')[0].points);
 });

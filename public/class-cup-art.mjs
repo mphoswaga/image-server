@@ -1,4 +1,4 @@
-import { growth, milestones } from './class-cup-growth.mjs';
+import { growth, milestones, roomName, settlement } from './class-cup-growth.mjs';
 const asset = '/assets/colonyquest/';
 // Coordinates are in the two original 720 × 480 ColonyQuest illustrations.
 // Keep a single copy of each layer stack per scene and share it across workers.
@@ -96,18 +96,18 @@ export function drawColony(el, ms, before = ms) {
       const route = `M300 ${y - 51} Q300 ${y} ${x} ${y}`;
       return `<g class="${open ? 'built' : 'locked'} ${fresh ? 'newRoom' : ''} stage${i}">
       <path d="${route}" stroke="#351a12" stroke-width="26" fill="none"/>
-      <path class="tunnel" d="${route}" pathLength="100" stroke="#da9445" stroke-width="14" fill="none"/>
+      <path class="tunnel" d="${route}" pathLength="100" stroke="${settlement(ms,0).color}" stroke-width="14" fill="none"/>
       <g transform="translate(${x} ${y})"><g class="interior">
       <image x="-122" y="-65" width="244" height="122" href="${asset}living-chamber.webp"/>
-      ${open ? art[i] : `<text y="8">Level ${base + i + 1}</text>`}
-      </g><rect x="-128" y="40" width="256" height="31" rx="15" fill="#301910" opacity=".94"/><text y="62">${milestones[i][1]}</text></g></g>`;
+      ${open ? (base ? matureArt : art)[i] : `<text y="8">Level ${base + i + 1}</text>`}
+      </g><rect x="-128" y="40" width="256" height="31" rx="15" fill="#301910" opacity=".94"/><text y="62">${roomName(base+i)}</text></g></g>`;
     })
     .join('');
   el.innerHTML = `<svg viewBox="0 0 600 520" aria-hidden="true" class="burrow">${actors.defs}
     <image href="${asset}living-underground.webp" width="600" height="520" preserveAspectRatio="xMidYMid slice"/>
     <path d="M300 28V${rooms[Math.max(0, level - base - 1)][1] - 45}" stroke="#381b11" stroke-width="32" stroke-linecap="round"/>
     ${built}
-    <path d="M300 30V${rooms[Math.max(0, level - base - 1)][1] - 50}" stroke="#da9445" stroke-width="14" stroke-linecap="round"/>
+    <path d="M300 30V${rooms[Math.max(0, level - base - 1)][1] - 50}" stroke="${settlement(ms,0).color}" stroke-width="14" stroke-linecap="round"/>
 
     <g transform="translate(300 42) scale(.8)">${actors.queen}</g>
     <g class="scout"><g transform="translate(300 106) scale(1.12)">${actors.worker}</g></g>
@@ -117,7 +117,17 @@ export function drawColony(el, ms, before = ms) {
     'aria-label',
     `Colony level ${level}, ${crowns} completed districts. ${milestones
       .slice(0, level - base)
-      .map((m) => m[1])
+      .map((m,i) => roomName(base+i))
       .join(', ')}`,
   );
 }
+
+const shelter = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-21" y="-13" width="42" height="34" rx="5" fill="#e19c52"/><path d="M-29-10L0-33L29-10Z" fill="#6abd78" stroke="#284632" stroke-width="3"/><path d="M-6 21V7a6 6 0 0 1 12 0v14" fill="#4e281a"/><path d="M-15-4h7v8h-7zm23 0h7v8H8z" fill="#fff89e"/></g>`;
+export const matureArt = [
+  shelter(-28,5)+shelter(27,0),
+  '<g stroke="#68371d" stroke-width="4"><path d="M-45 30V7H45V30M-51 7H51" stroke="#efa957" stroke-width="9"/><g class="mallet"><path d="M-13 3L5-32" stroke="#d49b51" stroke-width="8"/><path d="M-12-39L22-22" stroke="#d8e8e9" stroke-width="13"/></g><path d="M14-3h28" stroke="#ffcf64" stroke-width="9"/></g>',
+  '<rect x="-50" y="-29" rx="8" width="100" height="56" fill="#542e1b" stroke="#eeb363" stroke-width="6"/>'+art[1]+'<path d="M-48 12H48M-30 12v15M30 12v15" stroke="#e5a04e" stroke-width="6"/>',
+  '<g stroke="#c48b4d" stroke-width="5"><path d="M-48-8L-39 26H39L48-8Z" fill="#3087ad"/><ellipse cy="-8" rx="48" ry="13" fill="#63def2"/></g><path d="M-30-8Q-16-15 7-10" stroke="#ebffff" fill="none" stroke-width="4"/>',
+  '<path fill="#b35435" stroke="#f6be7a" stroke-width="4" d="M-44 25V-30h17v13h18v-13H9v13h18v-13h17v55Z"/><image href="/assets/colonyquest/guardian.webp" x="-49" y="-32" width="98" height="66"/>',
+  '<path d="M-60 23H60M-45 14H45" stroke="#d2923e" stroke-width="9"/>'+art[5]
+];

@@ -48,7 +48,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   page.on('request', (req) => {
     if (
       req.method() !== 'GET' ||
-      !/^\/(class-cup(-round|-nest|-art|-growth)?\.(html|css|mjs)|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen)\.webp|lessonscope-logo\.svg)$/.test(
+      !/^\/(class-cup(-round|-nest|-art|-growth)?\.(html|css|mjs)|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
         new URL(req.url()).pathname + new URL(req.url()).search,
       )
     )
@@ -131,6 +131,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   await expect(page.locator('#ranking tbody td')).toHaveText([
     '1',
     'Mint Orbit',
+    '500',
     '50%',
     '1',
   ]);
@@ -362,7 +363,10 @@ test('workers carry soil, sleep when noisy and wake on a real animation frame', 
   await page.evaluate(() => {
     window.input = 0.005;
   });
-  await expect(field).toHaveAttribute('data-state', 'lit');
+  await expect(field).toHaveAttribute('data-state', 'rest');
+  await expect(page.locator('#caption')).toContainText('Stay quiet');
+  await expect(page.locator('#reading')).toContainText('target');
+  await expect(field).toHaveAttribute('data-state', 'lit', { timeout: 19000 });
   await expect.poll(position).not.toEqual(paused);
   await page.click('#void');
 });
@@ -526,4 +530,32 @@ test('ColonyQuest artwork is visible in the rendered nest', async ({
     }, png.toString('base64'));
   };
   await expect.poll(colours).toBe(true);
+});
+
+test('saved districts, guards and live weekly target survive a reload', async ({page}) => {
+  await page.addInitScript(mockDevice);
+  await page.goto('/class-cup.html');
+  await page.evaluate(async () => {
+    const { weekKey } = await import('/class-cup-growth.mjs');
+    sessionStorage.setItem('lessonscope.class-cup.v1',JSON.stringify({
+      selected:0, target:25, classes:[
+        {name:'Blue',total:1800000,work:3100000},
+        {name:'Red',weeks:{[weekKey()]:{length:120000,earned:90000}}}
+      ]
+    }));
+  });
+  await page.reload();
+  await expect(page.locator('.guard').first()).toBeVisible();
+  await page.click('#map');
+  await expect(page.locator('#road')).toContainText('Barracks');
+  await page.selectOption('#districtList','0');
+  await expect(page.locator('#road')).toContainText('Scout tunnel');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>window.calls=1);
+  await page.click('#start');
+  await expect(page.locator('#leader')).toContainText('Red · 750');
+  await expect(page.locator('#gap')).toContainText('to lead');
+  await expect(page.locator('#pace')).toContainText('Blue');
+  await page.click('#void');
+  await expect(page.locator('#hud')).toBeHidden();
 });

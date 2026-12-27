@@ -1,5 +1,5 @@
-import { cast, art } from './class-cup-art.mjs';
-import { growth, helperLimit } from './class-cup-growth.mjs';
+import { cast, art, matureArt } from './class-cup-art.mjs';
+import { growth, helperLimit, settlement } from './class-cup-growth.mjs';
 const clamp = (x) => Math.max(0, Math.min(1, x));
 // Only instantiate the layered puppet for the digger and close-up hatch.
 // Distant workers use the same original artwork with a single image draw.
@@ -30,11 +30,11 @@ const dirt =
   '<path fill="#c58242" stroke="#5d3019" stroke-width="2" d="M-18-10L-22-16L-13-24L-4-23L-2-15L-10-10Z"/>';
 
 // Only constant artwork and numeric coordinates are inserted into the SVG.
-function landscape(width) {
+function landscape(width, mature) {
   const mid = width / 2,
     span = width * 0.31,
     size = Math.min(1.18, width / 730);
-  const sites = art
+  const sites = (mature ? matureArt : art)
     .map((contents, i) => {
       const sign = i % 2 ? 1 : -1;
       const y = 119 + Math.floor(i / 2) * 148 + (i % 2) * 36;
@@ -74,6 +74,9 @@ function landscape(width) {
  <path class="shaft" d="M${mid} 30V470" stroke="#2d150e" stroke-width="48" stroke-linecap="round" pathLength="440"/>
  <ellipse id="glow" rx="204" ry="145" fill="url(#pool)"/>
  ${sites}
+ <g class="skyline"></g>
+ <g class="patrol">${[-1,1].map(sign=>`<g transform="translate(${mid} 505) scale(${sign} 1)"><image class="guard" href="${asset}guardian.webp" x="0" y="-36" width="94" height="62"/></g>`).join('')}</g>
+ <g class="weather"></g>
  <g transform="translate(${mid} 58)">
  <ellipse rx="165" ry="98" fill="url(#pool)"/>
  <image href="${asset}living-chamber.webp" x="-126" y="-67" width="252" height="126"/>
@@ -123,7 +126,8 @@ export function createNest(el) {
     );
     if (w === width) return;
     width = w;
-    el.innerHTML = landscape(w);
+    el.innerHTML = landscape(w, data.mature);
+    decor = null;
     // All six mirrored tunnels follow the same curve. Sample it once per
     // resize so movement does not trigger SVG layout after each DOM write.
     const curve = el.querySelector('.bore path');
@@ -164,14 +168,47 @@ export function createNest(el) {
       top: node.querySelector('.top'),
       bottom: node.querySelector('.bottom'),
     }));
+    helpers.forEach(({load},i) => {
+      load.innerHTML = ['<ellipse cy="-17" rx="12" ry="8" fill="#ffc34b" stroke="#9a5226" stroke-width="2"/>',
+        '<path d="M-20-9Q-25-35 15-27Q12-5-20-9" fill="#91ca51" stroke="#325421" stroke-width="2"/>',
+        '<path d="M-22-11L15-24M-8-16L-1-28" stroke="#e0a363" stroke-width="6"/>'][i%3];
+    });
     glow = el.querySelector('#glow');
     royal = el.querySelector('.royal');
     shaft = el.querySelectorAll('.shaft');
     construct();
     move();
   }
+  let decor;
+  function decorate() {
+    const v = data.village;
+    const key = [v.tier, v.guards, v.event, data.crowns].join('/');
+    if (decor === key) return;
+    decor = key;
+    const count = Math.min(data.crowns, Math.floor(width/44));
+    el.querySelector('.skyline').innerHTML = Array.from({length:count}, (_,i) => {
+      const h = 20 + (i*13)%25 + Math.min(30, data.crowns);
+      return `<g transform="translate(${width/2 + (i%2 ? -1 : 1)*(Math.floor(i/2)*42+23)} 536)">
+        <rect x="-17" y="-${h}" width="34" height="${h}" fill="${v.color}" stroke="#553021" stroke-width="3"/>
+        <path d="M-21 -${h}l21 -15 21 15Z" fill="#53936a" stroke="#2c4839" stroke-width="2"/>
+        <path d="M-10 -${h-8}h7m6 0h7" stroke="#fff2a6" stroke-width="8"/></g>`;
+    }).join('');
+    el.querySelector('.patrol').style.display = v.guards ? '' : 'none';
+    el.querySelectorAll('.guard')[1].style.display = v.guards > 1 ? '' : 'none';
+    el.querySelectorAll('.bore path:first-child,.shaft:first-of-type').forEach(w => {
+      w.setAttribute('stroke',v.color);
+      w.setAttribute('stroke-width', (w.classList.contains('shaft') ? 56 : 46)+v.tier*3);
+    });
+    el.querySelectorAll('.room image:first-child').forEach(w => {
+      w.style.filter = v.tier ? 'drop-shadow(0 2px 2px '+v.color+')' : '';
+    });
+    const kind = v.event.startsWith('Rain') ? 'rain' : v.event.startsWith('Golden') ? 'gold' : 'flies';
+    el.querySelector('.weather').innerHTML = !v.event ? '' : Array.from({length:20},(_,i) =>
+      `<g transform="translate(${(i*137+30)%width} ${(i*71)%490})"><ellipse class="${kind}" style="animation-delay:-${i*.37}s" rx="${kind==='rain'?1.5:4}" ry="${kind==='rain'?12:6}" fill="${kind==='rain'?'#b0ebff':kind==='gold'?'#ffbf39':'#edff8b'}"/></g>`).join('');
+  }
   function construct() {
     if (!width) return;
+    decorate();
     const { room, fraction, crowns } = data;
     helpers.forEach(({ node }, i) => {
       if (i < data.helpers) node.removeAttribute('display');
@@ -352,8 +389,11 @@ export function createNest(el) {
       move();
       schedule();
     },
-    show(ms, state, ratio, count = 0) {
+    show(ms, state, ratio, count = 0, quiet = 0) {
       const next = buildState(ms, state, ratio);
+      next.village = settlement(ms, quiet);
+      next.mature = next.level - next.room >= 6;
+      if (next.mature !== data?.mature) width = 0;
       next.population = count;
       next.helpers = Math.min(count, helperLimit);
       next.preview = state === 'preview';

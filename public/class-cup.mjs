@@ -4,7 +4,7 @@ import {
   record,
   standings,
   weekKey,
-  milestones,
+  milestones, roomName, settlement, cupScore,
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
 import { createNest } from './class-cup-nest.mjs';
@@ -73,7 +73,7 @@ window.addEventListener('storage', (e) => {
 });
 function mapLabel() {
   const crew = construction(selected());
-  nest.show(crew.work, 'preview', 1, crew.helpers);
+  nest.show(crew.work, 'preview', 1, crew.helpers, selected()?.total || 0);
   if (cloud()) {
     const date = selected().updated;
     $('accountNotice').textContent =
@@ -253,7 +253,7 @@ function board(offset) {
   body.replaceChildren();
   for (const r of rows) {
     const tr = body.insertRow();
-    for (const v of [r.rank, r.name, r.points / 10 + '%', r.level])
+    for (const v of [r.rank, r.name, r.points, r.points / 10 + '%', r.level])
       tr.insertCell().textContent = v;
   }
   const names = winners(rows);
@@ -297,16 +297,30 @@ $('map').onclick = () => {
   let previous = false;
   const toggle = $('previousDistrict');
   toggle.hidden = !g.crowns || total === g.crowns * 1800000;
-  function district() {
-    drawColony($('habitat'), previous ? g.crowns * 1800000 : total);
+  const currentDistrict = Math.max(0, Math.ceil(total / 1800000) - 1);
+  const picker = $('districtList');
+  $('districtPicker').hidden = !currentDistrict;
+  picker.replaceChildren(...Array.from({length: currentDistrict+1}, (_,i) =>
+    new Option('District ' + (i+1), String(i))));
+  picker.value = String(currentDistrict);
+  $('inventory').textContent = supplies(settlement(total, selected().total || 0));
+  picker.onchange = () => district(Number(picker.value));
+  function district(index = currentDistrict) {
+    previous = index !== currentDistrict;
+    picker.value = String(index);
+    $('road').replaceChildren(...milestones.map((_,i) => {
+      const li = document.createElement('li');
+      li.textContent = (index*6+i < g.level ? '✓ ' : '') + roomName(index*6+i);
+      return li;
+    }));
+    drawColony($('habitat'), previous ? (index+1) * 1800000 : total);
     toggle.textContent = previous
       ? 'Return to current district'
       : 'Show completed district';
   }
   district();
   toggle.onclick = () => {
-    previous = !previous;
-    district();
+    district(previous ? currentDistrict : currentDistrict-1);
   };
   $('nextRoom').textContent =
     time(selected().total || 0) +
@@ -319,16 +333,6 @@ $('map').onclick = () => {
     ' until ' +
     g.next +
     '. Your workers stay with the colony.';
-  $('road').replaceChildren(
-    ...milestones.map(([minute, title], i) => {
-      const li = document.createElement('li');
-      li.textContent =
-        (i < (total && total === g.crowns * 1800000 ? 6 : g.level % 6)
-          ? '✓ '
-          : '') + title;
-      return li;
-    }),
-  );
   $('atlas').showModal();
 };
 const scene = $('scene');
@@ -366,7 +370,7 @@ function reset() {
   document.body.classList.remove('focus');
   scene.replaceChildren(garden, watch, caption);
   caption.textContent = 'Quiet time grows your colony';
-  $('live').hidden = $('result').hidden = true;
+  $('hud').hidden = $('live').hidden = $('result').hidden = true;
   $('summary').hidden = $('setup').hidden = false;
   refresh();
   if (selected()) $('start').focus();
@@ -464,6 +468,32 @@ function volume() {
   return sum ? Math.sqrt(sum / samples.length) * 1000 : null;
 }
 
+function supplies(v) {
+  return v.wall + ' walls · ' + v.seeds + ' seeds · ' + v.leaves + ' leaves · ' +
+    v.sticks + ' sticks · ' + v.water + ' water · ' + v.guards + (v.guards === 1 ? ' guard' : ' guards');
+}
+function write(id, text) {
+  if ($(id).textContent !== text) $(id).textContent = text;
+}
+function dashboard(g) {
+  const quiet = (selected().total || 0) + round.earned;
+  const v = settlement(g.work, quiet);
+  write('stores', (v.event ? v.event + ' · ' : '') + supplies(v));
+  if (round.manual) return;
+  const n = round.level;
+  write('reading', (n == null ? 'No signal' : 'Noise ' + Math.floor(n)) + ' / target ' + round.target);
+  $('scale').style.setProperty('--volume', Math.min(1,n/(2*round.target)));
+  $('scale').style.setProperty('--tone', n >= round.target ? '#ff997b' : '#85e7ba');
+  const points = cupScore(selected(), round.week, round.earned, round.length);
+  const leader = round.leaders;
+  write('leader', leader ? 'Weekly lead · ' + leader : 'First class this week');
+  write('pace', selected().name + ' · ' + points + ' / 1,000');
+  const rival = round.rival;
+  const best = cupScore(selected(), round.week, round.earned + round.remaining, round.length);
+  write('gap', !rival ? 'Setting the pace' : points > rival.points ? 'Ahead of ' + rival.name + ' by ' + (points-rival.points) :
+    points === 1000 ? 'Joint first' : rival.points === 1000 ? (1000-points)+' to tie' :
+    (rival.points-points+1) + ' to lead' + (best <= rival.points ? ' · next round' : ''));
+}
 function tick(initial) {
   try {
     const input =
@@ -483,7 +513,8 @@ function tick(initial) {
       document.querySelector('progress').value = round.earned;
       const ratio = round.level / round.target;
       const g = construction(selected(), round.earned);
-      nest.show(g.work, round.state, ratio, g.helpers);
+      nest.show(g.work, round.state, ratio, g.helpers, (selected().total || 0) + round.earned);
+      dashboard(g);
       const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
       const status =
         population(g.helpers) +
@@ -499,7 +530,7 @@ function tick(initial) {
         $('milestone').textContent = label;
       $('fill').style.transform = 'scaleX(' + g.fraction + ')';
       caption.textContent =
-        round.manual && paused ? 'Credit paused' : labels[round.state];
+        round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : labels[round.state];
       if (!round.remaining) return finish();
     }
     frame = setTimeout(tick, 80);
@@ -527,6 +558,11 @@ function begin(manual, input = 0) {
   $('goal').textContent = time(length * 0.75);
   round = new Round(performance.now(), session.target, manual, length);
   round.week = weekKey();
+  round.rival = standings(session.classes.filter(c => c !== selected()), round.week)[0];
+  $('hud').hidden = false;
+  $('noise').hidden = $('race').hidden = manual;
+  const rows = standings(session.classes, round.week);
+  round.leaders = rows.length ? rows.filter(r => r.rank === 1).map(r => r.name).join(' & ') + ' · ' + rows[0].points : '';
   tick(input);
 }
 
@@ -594,11 +630,11 @@ function finish() {
   $('score').textContent =
     (score.ms > 120000 ? time(score.ms) : seconds(score.ms)) + ' within target';
   $('outcome').textContent =
-    goal + (score.reached ? ' goal reached!' : ' goal not reached');
+    (score.manual ? '' : cupScore(selected(), week, 0, 0) + ' weekly points · ') + goal + (score.reached ? ' goal reached!' : ' goal not reached');
 
   const unlocked = Array.from(
     { length: g.level - growth(before).level },
-    (_, i) => milestones[(growth(before).level + i) % 6][1],
+    (_, i) => roomName(growth(before).level + i),
   );
   $('unlocks').textContent =
     (score.manual ? 'Preview only · ' : '') +
@@ -617,7 +653,7 @@ function finish() {
       ? names +
         ' currently lead. The weekly winners choose a teacher-approved game next week.'
       : 'Bank quiet time to enter the Cup.';
-  $('live').hidden = true;
+  $('hud').hidden = $('live').hidden = true;
   $('summary').hidden = $('result').hidden = false;
   $('result').querySelector('details').open = false;
   scene.classList.add('finished');
