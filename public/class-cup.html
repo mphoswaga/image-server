@@ -21,13 +21,13 @@
     </header>
     <main>
       <section id="scene">
-        <div id="garden"></div>
+        <div id="garden"></div><div id="hive" hidden></div>
         <button id="watch" type="button">▶ Watch an egg hatch</button>
         <h1 id="caption">Quiet time grows your colony</h1>
       </section>
       <section id="panel">
         <div id="setup">
-          <strong>Living colony · Class Cup</strong>
+          <strong id="themeTitle">Living colony · Class Cup</strong>
           <h2>Choose a class</h2>
           <button id="accountClasses" class="wide">Resume a saved LessonScope class</button>
           <p id="accountNotice" role="status"></p>
@@ -52,6 +52,12 @@
             <button id="cancel" type="button" hidden>Cancel</button>
           </form>
           <div id="controls" hidden>
+            <div id="habitats" role="group" aria-label="Choose this class’s home">
+              <button id="pickAnt" aria-pressed="true"><img alt="" src="/assets/colonyquest/pip-worker.webp">Ant Colony</button>
+              <button id="pickBee" aria-pressed="false"><img alt="" src="/assets/honey-kingdom/founders.webp">Honey Kingdom</button>
+            </div>
+            <p id="choiceNote" role="status"></p>
+            <button id="confirmHabitat" class="primary wide">Confirm choice</button>
             <button id="map" class="wide">View colony</button>
             <label for="minutes">Focus time · 75% quiet goal</label>
             <select id="minutes">

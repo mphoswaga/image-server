@@ -27,8 +27,8 @@ function load(uid, roster) {
   return { ...state, createdAt: roster.createdAt };
 }
 function view(r, state) {
-  const { total = 0, work = 0, mic, weeks = {}, updated } = state;
-  return { id: r.id, name: r.name, total, work, mic, weeks, updated };
+  const { total = 0, work = 0, mic, weeks = {}, habitats = {}, updated } = state;
+  return { id: r.id, name: r.name, total, work, mic, weeks, habitats, updated };
 }
 function register(app, auth, roster, limit) {
   app.get(endpoint, auth, (req, res) => {
@@ -38,6 +38,27 @@ function register(app, auth, roster, limit) {
         .listRosters(req.userId)
         .map((r) => view(r, load(req.userId, r))),
     });
+  });
+  // One choice per local calendar month per owned roster. Read and write in
+  // the same synchronous section so a stale tab cannot overwrite the choice.
+  app.post(endpoint + '/habitat', auth, limit, (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const {id, month, habitat, offset} = req.body || {};
+    if (!req.is('application/json') || !['ants','bees'].includes(habitat) ||
+        !Number.isInteger(offset) || offset < -840 || offset > 720 ||
+        month !== new Date(Date.now()-offset*60000).toISOString().slice(0,7))
+      return res.status(400).json({error:'Check the current month and try again.'});
+    const r = roster.listRosters(req.userId).find(c => c.id === id);
+    if (!r) return res.status(404).json({error:'Saved class unavailable'});
+    const state = load(req.userId,r);
+    state.habitats ??= {};
+    if (state.habitats[month] && state.habitats[month] !== habitat)
+      return res.status(409).json(view(r,state));
+    if (!state.habitats[month]) {
+      state.habitats[month] = habitat;
+      writeJsonAtomic(file(req.userId,r.id),state);
+    }
+    res.json(view(r,state));
   });
   app.post(endpoint, auth, limit, (req, res) => {
     res.set('Cache-Control', 'private, no-store');
@@ -59,6 +80,9 @@ function register(app, auth, roster, limit) {
     const r = roster.listRosters(req.userId).find((c) => c.id === id);
     if (!r) return res.status(404).json({ error: 'Saved class unavailable' });
     const state = load(req.userId, r);
+    if (req.body.habitat !== undefined && (!month || !['ants','bees'].includes(req.body.habitat) ||
+        state.habitats?.[month] !== req.body.habitat))
+      return res.status(409).json({error:'Reload your saved class to check its monthly choice.'});
     state.recent ??= [];
     if (!state.recent.includes(token)) {
       record(state, result(ms, false, length), length, week, month);
