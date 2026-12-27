@@ -10,12 +10,12 @@ export function growth(ms) {
   const crowns = Math.floor(ms / 1800000);
   const local = ms % 1800000;
   const next = milestones.findIndex(([min]) => local < min * 60000);
-  const [min, name] = milestones[next];
+  const [min] = milestones[next];
   const start = next ? milestones[next - 1][0] * 60000 : 0;
   return {
     crowns,
     level: crowns * 6 + next,
-    next: name,
+    next: roomName(crowns * 6 + next),
     left: min * 60000 - local,
     fraction: (local - start) / (min * 60000 - start),
   };
@@ -94,4 +94,28 @@ export function construction(c = {}, quiet = 0) {
     nextHatch: interval - (clock % interval),
     left: quietNeeded(production(clock) + g.left) - clock,
   };
+}
+
+// Saved work determines permanent buildings. Quiet time alone earns resources
+// and Cup points, so older classes have no advantage in the weekly standings.
+export const buildings = ['Worker lodge', 'Workshop', 'Seed vault', 'Water store', 'Barracks', 'Royal terrace'];
+export function roomName(index) {
+  return index < 6 ? milestones[index][1] : buildings[index % 6] + (index >= 12 ? ' ' + Math.floor(index / 6) : '');
+}
+const walls = [['Earth','#ba7843'],['Timber','#da994e'],['Brick','#cb6341'],['Stone','#a4b2b8'],['Stone and steel','#a2e4ef']];
+export function settlement(work, quiet) {
+  const level = growth(work).level;
+  const tier = [4, 10, 20, 40].filter(n => level >= n).length;
+  const trips = Math.floor(quiet / 15000);
+  const guards = Math.max(0, Math.floor((level - 5) / 6));
+  const event = quiet >= 90000 && quiet % 90000 < 10000
+    ? ['Golden seed shower','Rain fills the pools','Fireflies visit'][Math.floor(quiet / 90000 - 1) % 3] : '';
+  return { tier, wall: walls[tier][0], color: walls[tier][1], guards,
+    seeds: Math.ceil(trips/3) + 5 * Math.floor((quiet + 180000)/270000),
+    leaves: Math.floor((trips+1)/3), sticks: Math.floor(trips/3),
+    water: Math.floor((quiet+90000)/270000)*3, event };
+}
+export function cupScore(c, week, earned, length) {
+  const prior = c.weeks?.[week];
+  return Math.round(1000 * ((prior?.earned || 0) + earned) / ((prior?.length || 0) + length));
 }

@@ -30,6 +30,7 @@ export class Round {
   }
 
   disconnect() {
+    this.quietSince = null;
     this.level = null;
     this.state = 'waiting';
     this.candidate = null;
@@ -53,6 +54,14 @@ export class Round {
     if (this.level === null) {
       this.level = input;
       this.state = this.classify();
+      if (!this.manual) {
+        if (this.state === 'out') this.sleeping = true;
+        if (this.state !== 'lit') this.recovering = true;
+        else if (this.recovering) {
+          this.state = 'rest';
+          this.quietSince = now;
+        }
+      }
       return;
     }
 
@@ -64,6 +73,26 @@ export class Round {
     }
 
     this.level += (input - this.level) * (1 - Math.exp(-dtUs / 180000));
+    if (this.recovering) {
+      // Require a continuous spell below the displayed target. Missing samples
+      // invalidate the spell, but never clear a confirmed noise interruption.
+      if (this.level < this.target) {
+        this.sleeping = true;
+        this.quietSince ??= now;
+        if (now - this.quietSince >= 15000) {
+          this.candidate = null;
+          this.sleeping = false;
+          this.recovering = false;
+          this.quietSince = null;
+          this.state = 'lit';
+        } else this.state = 'rest';
+      } else {
+        this.quietSince = null;
+        this.state = this.classify();
+        if (this.state === 'out') this.sleeping = true;
+      }
+      return;
+    }
     const next = this.classify();
     if (next !== this.candidate) {
       this.candidate = next;
@@ -71,12 +100,20 @@ export class Round {
     }
     // Account up to the transition, including the grace period.
     if (this.state === 'lit') this.earnedUs += dtUs;
-    if (now - this.since >= 600) this.state = next;
+    if (now - this.since >= 600) {
+      this.state = next;
+      if (next === 'out') this.sleeping = true;
+      this.recovering = next !== 'lit';
+    }
+  }
+
+  get wakeIn() {
+    return this.quietSince == null ? 0 : Math.ceil((15000 - this.last + this.quietSince) / 1000);
   }
 
   classify() {
     const ratio = this.level / this.target;
     if (ratio >= (this.state === 'out' ? 1.8 : 2)) return 'out';
-    return ratio >= (this.state === 'lit' ? 1 : 0.9) ? 'dim' : 'lit';
+    return ratio >= 1 ? 'dim' : 'lit';
   }
 }
