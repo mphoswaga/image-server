@@ -50,6 +50,10 @@
       "Prepare updates for families.",
       "newsletter parent family ban tin",
     ],
+    classCupLink: [
+      "Grow an ant colony with quiet classroom time.",
+      "class cup classroom quiet noise sound meter rewards ants living colony behaviour behavior competition binh tinh yen lang quan ly lop",
+    ],
     installLessonScope: [
       "Open LessonScope in its own window.",
       "chrome install desktop app shortcut offline download cai dat ung dung",

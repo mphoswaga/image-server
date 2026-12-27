@@ -1287,7 +1287,7 @@
     .mode-select { max-width:880px; margin:0 auto 18px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
     .mode-card { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; padding:16px; border:1.5px solid var(--border); border-radius:14px; background:var(--card); cursor:pointer; font-family:inherit; transition:border-color .15s, box-shadow .15s, transform .06s; }
     .lesson-desk-actions {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.6rem;border-bottom:1px solid var(--border);padding-bottom:1rem}
-    .lesson-desk-actions button {display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.55rem .95rem;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}
+    .lesson-desk-actions :is(button,a) {text-decoration:none;display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.55rem .95rem;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}
     .lesson-desk-actions button:first-child {color:white;background:#15604c}
     .mode-card:hover { border-color:var(--accent); transform:translateY(-1px); box-shadow:var(--sh); }
     .mode-card:active { transform:translateY(0); box-shadow:var(--sh-sm); }
@@ -2912,6 +2912,7 @@
     <a id="reportingLink" class="nav-link" target="_blank" rel="noopener" href="https://teacher.educscope.com/" title="Open TeacherScope in a new tab"><svg class="ic" aria-hidden="true"><use href="#i-teacher"></use></svg><span class="app-menu-label" data-ui-i18n>TeacherScope ↗</span></a>
     <a class="nav-link" href="/newsletters.html"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mail"></use></svg><span class="app-menu-label" data-ui-i18n>Newsletters</span></a>
     <div class="nav-group-label" data-ui-i18n>Tools & support</div>
+    <a id="classCupLink" class="nav-link" href="/class-cup.html" title="Quiet time grows your colony" data-ui-title><svg class="ic" aria-hidden="true"><use href="#i-award"/></svg><span class="app-menu-label" data-ui-i18n>Class Cup</span></a>
     <button id="creditsBtn" class="nav-link" type="button" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-meter"/></svg><span id="creditsNavLabel" class="app-menu-label">Usage</span><span id="creditsNavBadge" class="credits-badge" style="display:none"></span></button>
     <button id="adminBtn" class="nav-link" type="button" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span class="app-menu-label">Admin</span></button>
     <button id="assistantBtn" class="nav-link" type="button" title="LessonScope Assistant" aria-controls="assistantPanel" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="app-menu-label" data-ui-i18n>Assistant</span></button>
@@ -3042,6 +3043,7 @@
       <nav class="lesson-desk-actions" aria-label="Your teaching desk">
         <button type="button" id="deskClass"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span data-ui-i18n>Classes &amp; students</span></button>
         <button type="button" id="deskGames"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span data-ui-i18n>Play a game</span></button>
+        <a id="deskClassCup" href="/class-cup.html" title="Quiet time grows your colony" data-ui-title><svg class="ic" aria-hidden="true"><use href="#i-award"/></svg><span data-ui-i18n>Class Cup</span></a>
         <button type="button" id="deskAssess"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg><span data-ui-i18n>Tests &amp; projects</span></button>
         <button type="button" id="deskMark"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg><span data-ui-i18n>To mark</span><span id="todayCount"></span></button>
         <button type="button" id="deskResults"><svg class="ic" aria-hidden="true"><use href="#i-results"/></svg><span data-ui-i18n>Marks</span></button>
