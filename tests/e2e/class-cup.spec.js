@@ -623,13 +623,24 @@ test('Honey Kingdom previews, locks by class, responds to sound and reopens next
     expect(rect.height).toBeGreaterThan(140);
     expect(rect.width).toBeLessThanOrEqual(width+1);
   }
-  await page.clock.runFor(61000);
+  const builder = page.locator('#hive .flight').first();
+  const pantry = page.locator('#hive .cell').first();
+  await page.clock.runFor(5600);
+  await expect(builder).toHaveAttribute('data-pose','pollen');
+  await expect(pantry).toHaveCSS('opacity','0');
+  await page.clock.runFor(4400);
+  expect(await pantry.evaluate(e=>e.style.opacity)).toBe('1');
+  await page.clock.runFor(51000);
   await expect(page.locator('#hive .flight:visible')).toHaveCount(2);
   await page.evaluate(()=>window.input=.15);
   await page.clock.runFor(1500);
   await expect(page.locator('#hive .comb')).toHaveClass(/sleeping/);
   await page.evaluate(()=>window.input=.005);
+  await expect(builder).toHaveAttribute('data-pose','sleep');
+  const savedEdge = await pantry.evaluate(e=>e.parentElement.style.clipPath);
   await page.clock.runFor(10000);
+  expect(await pantry.evaluate(e=>e.parentElement.style.clipPath)).toBe(savedEdge);
+
   await expect(page.locator('#hive .comb')).toHaveClass(/sleeping/);
   await page.clock.runFor(7000);
   await expect(page.locator('#hive .comb')).not.toHaveClass(/sleeping/);

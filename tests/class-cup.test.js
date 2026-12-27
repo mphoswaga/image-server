@@ -239,3 +239,21 @@ test('older weeks spanning months are flagged without counting them twice', () =
   assert.equal(monthlyStandings([c],'2027-01').rows[0].points,500);
   assert.equal(standings([c],'2026-12-28')[0].points,375);
 });
+
+test('bee leaves, lands, gathers, carries wax and strikes before each layer appears', () => {
+  const {workSite,workerFrame} = require('../public/class-cup-hive.mjs');
+  for (let start=0;start<3600000;start+=10000) {
+    const site = workSite(start);
+    const at = dt=>workerFrame(workSite(start+dt),0,start+dt);
+    assert.equal(at(0).pose,'empty');
+    const landing = at(3500);
+    assert.deepEqual([landing.x,landing.y],site.flower);
+    assert.equal(at(5000).pose,'pollen');
+    assert.equal(at(7200).pose,'wax');
+    assert.equal(at(8000).pose,'lift');
+    assert.equal(at(8600).pose,'strike');
+    assert.equal(workSite(start+8599).edge,site.edge);
+    assert.ok(workSite(start+8600).edge<site.edge);
+    assert.equal(workerFrame(site,0,start,true).pose,'sleep');
+  }
+});
