@@ -48,7 +48,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   page.on('request', (req) => {
     if (
       req.method() !== 'GET' ||
-      !/^\/(class-cup(-hive|-round|-nest|-art|-growth)?\.(html|css|mjs)|assets\/honey-kingdom\/founders\.webp|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
+      !/^\/(class-cup\.html|class-cup(-hive)?\.mjs\?v=[a-f0-9]{8}|class-cup\.css\?v=[a-f0-9]{8}|class-cup-(round|nest|art|growth)\.mjs|assets\/honey-kingdom\/founders\.webp|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
         new URL(req.url()).pathname + new URL(req.url()).search,
       )
     )
@@ -655,4 +655,19 @@ test('Honey Kingdom previews, locks by class, responds to sound and reopens next
   await expect(page.locator('#hive')).toBeVisible();
   await page.clock.fastForward(86400000);
   await expect(page.locator('#habitats')).toBeVisible();
+});
+
+test('returning phone loads the meadow even with stale unversioned assets', async ({page}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(/\/class-cup(?:\.css|(?:-hive)?\.mjs)$/, route => route.abort());
+  await page.goto('/class-cup.html');
+  await page.fill('#nickname', 'Meadow');
+  await page.press('#nickname', 'Enter');
+  await page.click('#pickBee');
+  await page.click('#manual');
+  await expect(page.locator('#hive .comb')).toHaveCSS('background-image', /valley\.webp/);
+  await expect(page.locator('#hive .honeyShell')).toBeVisible();
+  await expect(page.locator('#hive .queen')).toBeVisible();
+  await expect(page.locator('#hive .fish').first()).toBeVisible();
+  await page.click('#void');
 });
