@@ -478,19 +478,21 @@ function write(id, text) {
 function dashboard(g) {
   const quiet = (selected().total || 0) + round.earned;
   const v = settlement(g.work, quiet);
-  write('stores', (v.event ? v.event + ' · ' : '') + supplies(v));
+  write('stores', 'District ' + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? v.event + ' · ' : '') + supplies(v));
   if (round.manual) return;
   const n = round.level;
   write('reading', (n == null ? 'No signal' : 'Noise ' + Math.floor(n)) + ' / target ' + round.target);
   $('scale').style.setProperty('--volume', Math.min(1,n/(2*round.target)));
   $('scale').style.setProperty('--tone', n >= round.target ? '#ff997b' : '#85e7ba');
   const points = cupScore(selected(), round.week, round.earned, round.length);
-  const leader = round.leaders;
-  write('leader', leader ? 'Weekly lead · ' + leader : 'First class this week');
-  write('pace', selected().name + ' · ' + points + ' / 1,000');
   const rival = round.rival;
-  const best = cupScore(selected(), round.week, round.earned + round.remaining, round.length);
-  write('gap', !rival ? 'Setting the pace' : points > rival.points ? 'Ahead of ' + rival.name + ' by ' + (points-rival.points) :
+  const leading = !rival || points > rival.points;
+  write('leader', !rival ? 'Only class this week' :
+    leading ? 'Next best · ' + rival.name + ' · ' + rival.points :
+    (points === rival.points ? 'Tied with ' : 'To beat · ') + rival.name + ' · ' + rival.points);
+  write('pace', selected().name + ' · ' + points + ' / 1,000');
+  const best = cupScore(selected(), round.week, round.earned + Math.max(0, round.remaining - (round.recovering ? round.wakeIn || 15 : 0)*1000), round.length);
+  write('gap', !rival ? 'Setting the pace' : leading ? 'Leading by ' + (points-rival.points) :
     points === 1000 ? 'Joint first' : rival.points === 1000 ? (1000-points)+' to tie' :
     (rival.points-points+1) + ' to lead' + (best <= rival.points ? ' · next round' : ''));
 }
@@ -513,7 +515,7 @@ function tick(initial) {
       document.querySelector('progress').value = round.earned;
       const ratio = round.level / round.target;
       const g = construction(selected(), round.earned);
-      nest.show(g.work, round.state, ratio, g.helpers, (selected().total || 0) + round.earned);
+      nest.show(g.work, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, g.helpers, (selected().total || 0) + round.earned);
       dashboard(g);
       const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
       const status =
@@ -561,8 +563,6 @@ function begin(manual, input = 0) {
   round.rival = standings(session.classes.filter(c => c !== selected()), round.week)[0];
   $('hud').hidden = false;
   $('noise').hidden = $('race').hidden = manual;
-  const rows = standings(session.classes, round.week);
-  round.leaders = rows.length ? rows.filter(r => r.rank === 1).map(r => r.name).join(' & ') + ' · ' + rows[0].points : '';
   tick(input);
 }
 

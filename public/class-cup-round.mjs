@@ -55,6 +55,7 @@ export class Round {
       this.level = input;
       this.state = this.classify();
       if (!this.manual) {
+        if (this.state === 'out') this.sleeping = true;
         if (this.state !== 'lit') this.recovering = true;
         else if (this.recovering) {
           this.state = 'rest';
@@ -76,9 +77,11 @@ export class Round {
       // Require a continuous spell below the displayed target. Missing samples
       // invalidate the spell, but never clear a confirmed noise interruption.
       if (this.level < this.target) {
+        this.sleeping = true;
         this.quietSince ??= now;
         if (now - this.quietSince >= 15000) {
           this.candidate = null;
+          this.sleeping = false;
           this.recovering = false;
           this.quietSince = null;
           this.state = 'lit';
@@ -86,6 +89,7 @@ export class Round {
       } else {
         this.quietSince = null;
         this.state = this.classify();
+        if (this.state === 'out') this.sleeping = true;
       }
       return;
     }
@@ -98,6 +102,7 @@ export class Round {
     if (this.state === 'lit') this.earnedUs += dtUs;
     if (now - this.since >= 600) {
       this.state = next;
+      if (next === 'out') this.sleeping = true;
       this.recovering = next !== 'lit';
     }
   }
