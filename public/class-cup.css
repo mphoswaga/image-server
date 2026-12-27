@@ -491,10 +491,9 @@ th {
   width: 100%;
   aspect-ratio: 1.15;
   overflow: hidden;
-  background: #2b170e url('/assets/colonyquest/living-underground.webp')
-    center/cover;
+  background: #28130b;
 }
-#garden svg {
+#garden > svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1079,3 +1078,10 @@ body.focus {
 
 .comb .flight[data-pose="guard"] i {animation:patrol 2.8s ease-in-out infinite alternate}
 @keyframes patrol {from{rotate:-2deg}to{rotate:2deg}}
+
+/* Keep the entire underground cross-section in frame at every viewport size. */
+#garden .eco-escape, #garden .eco-creature { pointer-events:none; }
+#garden .ant-world { transition:opacity .35s ease; }
+#garden .eco-startled text { user-select:none; paint-order:stroke fill; stroke:#fff3b5; stroke-width:.7px; }
+#garden .eco-halo { pointer-events:none; }
+@media(prefers-reduced-motion:reduce) { #garden .ant-world { transition:none; } }

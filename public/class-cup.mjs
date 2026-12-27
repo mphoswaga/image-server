@@ -8,7 +8,8 @@ import {
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
 import { createHive, hiveRoom, hiveMap, restoration, meadowResponse } from './class-cup-hive.mjs?v=b596684f';
-import { createNest } from './class-cup-nest.mjs';
+import { createNest } from './class-cup-nest.mjs?v=d51f1217';
+import { colonyRestoration, colonyResponse } from './class-cup-ecosystem.mjs?v=96145322';
 import { Round, result } from './class-cup-round.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,8 @@ const cloud = () => session !== guest;
 const endpoint = '/api/rosters/class-cup';
 const accountButton = $('accountClasses');
 function population(n,work) {
-  if(bees && restoration(work)) return restoration(work).current;
+  const intro=bees?restoration(work):colonyRestoration(work);
+  if(intro)return intro.current;
   return n + 1 + (n ? ' workers' : ' worker');
 }
 function persist() {
@@ -106,6 +108,7 @@ function mapLabel(preview) {
   const crew = construction(selected());
   $('watch').hidden=bees && !!restoration(crew.work);
   if($('watch').hidden) caption.textContent='Quiet time brings the meadow to life';
+  else if(!bees&&colonyRestoration(crew.work)) caption.textContent='Quiet time brings the underground world to life';
   nest.show(crew.work, 'preview', 1, crew.helpers, selected()?.total || 0);
   if (cloud()) {
     const date = selected().updated;
@@ -578,7 +581,8 @@ function write(id, text) {
 function dashboard(g) {
   const quiet = (selected().total || 0) + round.earned;
   const v = settlement(g.work, quiet);
-  write('stores', bees && restoration(g.work) ? 'Honey Kingdom · '+restoration(g.work).current : (bees ? 'Hive ' : 'District ') + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? (bees ? v.event.replace('Golden seed shower','Pollen shower') : v.event) + ' · ' : '') + supplies(v));
+  const intro=bees?restoration(g.work):colonyRestoration(g.work);
+  write('stores', intro ? habitatName()+' · '+intro.current : (bees ? 'Hive ' : 'District ') + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? (bees ? v.event.replace('Golden seed shower','Pollen shower') : v.event) + ' · ' : '') + supplies(v));
   if (round.manual) return;
   const n = round.level;
   write('reading', (n == null ? 'No signal' : 'Noise ' + Math.floor(n)) + ' / target ' + round.target);
@@ -619,7 +623,7 @@ function tick(initial) {
       nest.show(g.work, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, g.helpers, (selected().total || 0) + round.earned,response);
       dashboard(g);
       const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
-      const intro=bees && restoration(g.work);
+      const intro=bees?restoration(g.work):colonyRestoration(g.work);
       const status = response?.message || (intro ? intro.name+' in '+intro.remaining+'s' :
         population(g.helpers,g.work) +
         ' · ' +
@@ -629,7 +633,7 @@ function tick(initial) {
       if ($('crew').textContent !== status) $('crew').textContent = status;
       document.body.dataset.sound = round.state;
 
-      const label = response?.missing ? 'Saved progress' : intro ? 'Meadow recovery' : roomTitle(g.level) + ' in ' + time(g.left);
+      const label = response?.missing ? 'Saved progress' : intro ? (bees?'Meadow recovery':'Underground recovery') : roomTitle(g.level) + ' in ' + time(g.left);
       if ($('milestone').textContent !== label)
         $('milestone').textContent = label;
       $('fill').style.transform = 'scaleX(' + (intro ? intro.fraction : g.fraction) + ')';
@@ -666,7 +670,7 @@ function begin(manual, input = 0) {
   document.querySelector('progress').max = length;
   $('goal').textContent = time(length * 0.75);
   round = new Round(performance.now(), session.target, manual, length);
-  if(bees && !manual) round.meadow=meadowResponse();
+  if(!manual) round.meadow=bees?meadowResponse():colonyResponse();
   const started = new Date();
   round.week = weekKey(started);
   round.month = monthKey(started);

@@ -48,7 +48,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   page.on('request', (req) => {
     if (
       req.method() !== 'GET' ||
-      !/^\/(class-cup\.html|class-cup(-hive)?\.mjs\?v=[a-f0-9]{8}|class-cup\.css\?v=[a-f0-9]{8}|class-cup-(round|nest|art|growth)\.mjs|assets\/honey-kingdom\/founders\.webp|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
+      !/^\/(class-cup\.html|class-cup(-hive|-nest|-ecosystem)?\.mjs\?v=[a-f0-9]{8}|class-cup\.css\?v=[a-f0-9]{8}|class-cup-(round|nest|art|growth)\.mjs|assets\/honey-kingdom\/founders\.webp|assets\/colonyquest\/ecosystem\/[a-z-]+\.webp|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
         new URL(req.url()).pathname + new URL(req.url()).search,
       )
     )
@@ -341,16 +341,24 @@ test('workers carry soil, sleep when noisy and wake on a real animation frame', 
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(mockDevice);
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      'lessonscope.class-cup.v1',
+      JSON.stringify({
+        classes: [{ name: 'Oak', total: 130000, work: 130000, weeks: {} }],
+        selected: 0,
+        target: 25,
+      }),
+    ),
+  );
   await page.goto('/class-cup.html');
-  await page.fill('#nickname', 'Oak');
-  await page.press('#nickname', 'Enter');
   await page.click('#confirmHabitat');
   await page.evaluate(() => {
     window.calls = 1;
   });
   await page.click('#start');
   const field = page.locator('#garden');
-  const worker = field.locator('.runner').first();
+  const worker = field.locator('.runner:visible');
   const position = () => worker.getAttribute('transform');
   const first = await position();
   await expect.poll(position).not.toEqual(first);
@@ -358,7 +366,7 @@ test('workers carry soil, sleep when noisy and wake on a real animation frame', 
     window.input = 0.15;
   });
   await expect(field).toHaveAttribute('data-state', 'out');
-  await expect(field.locator('.zzz').first()).toBeVisible();
+  await expect(worker.locator('.zzz')).toBeVisible();
   const paused = await position();
   await expect(page.locator('#clock')).not.toHaveText(
     await page.locator('#clock').textContent(),
@@ -387,8 +395,10 @@ test('an egg opens, a helper joins the dig and paused practice cannot hatch more
   await page.press('#nickname', 'Enter');
   await page.click('#manual');
   await expect(page.locator('#garden .queen')).toHaveCount(1);
+  await expect(page.locator('#garden .runner:visible')).toHaveCount(0);
+  await page.clock.runFor(51000);
   await expect(page.locator('#garden .runner:visible')).toHaveCount(1);
-  await page.clock.runFor(59000);
+  await page.clock.runFor(8000);
   await expect(page.locator('#crew')).toContainText('1 worker · 1.0×');
   await page.clock.runFor(1100);
   await expect(page.locator('#crew')).toContainText('2 workers · 1.1×');
@@ -401,7 +411,7 @@ test('an egg opens, a helper joins the dig and paused practice cannot hatch more
   await page.clock.runFor(21000);
   await expect(page.locator('#crew')).toContainText('2 workers · 1.1×');
   await page.click('#void');
-  await expect(page.locator('#map')).toContainText('1 worker');
+  await expect(page.locator('#map')).toContainText('Dry earth');
 });
 
 test('large hatch preview works without a class or mic and replays with reduced motion', async ({
@@ -448,7 +458,10 @@ test('teacher saves a completed round and resumes a private roster without brows
   await page.clock.install();
   await page.addInitScript(mockDevice);
   await expect(page.locator('#deskClassCup')).toBeVisible();
-  await expect(page.locator('#deskClassCup')).toHaveAttribute('href', '/class-cup.html');
+  await expect(page.locator('#deskClassCup')).toHaveAttribute(
+    'href',
+    '/class-cup.html',
+  );
   await expect(page.locator('#classCupLink')).toBeVisible();
   await page.locator('#findTask').click();
   await page.locator('#taskQuery').fill('quiet');
@@ -480,9 +493,14 @@ test('teacher saves a completed round and resumes a private roster without brows
   await expect(page.locator('#habitats')).toBeHidden();
   const [month] = Object.keys(saved.classes[0].habitats);
   expect(saved.classes[0].habitats[month]).toBe('bees');
-  const conflict = await page.request.post(url+'/habitat', {data:{
-    id, month, offset:await page.evaluate(()=>new Date().getTimezoneOffset()), habitat:'ants'
-  }});
+  const conflict = await page.request.post(url + '/habitat', {
+    data: {
+      id,
+      month,
+      offset: await page.evaluate(() => new Date().getTimezoneOffset()),
+      habitat: 'ants',
+    },
+  });
   expect(conflict.status()).toBe(409);
   expect(JSON.stringify(saved)).not.toContain('Private pupil');
   const other = await browser.newPage();
@@ -514,6 +532,16 @@ test('ColonyQuest artwork is visible in the rendered nest', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      'lessonscope.class-cup.v1',
+      JSON.stringify({
+        classes: [{ name: 'Oak', total: 130000, work: 130000, weeks: {} }],
+        selected: 0,
+        target: 25,
+      }),
+    ),
+  );
   await page.goto('/class-cup.html');
   const scene = page.locator('#garden');
   await expect(scene.locator('image[href$="pip-worker.webp"]')).toHaveCount(1);
@@ -547,27 +575,37 @@ test('ColonyQuest artwork is visible in the rendered nest', async ({
   await expect.poll(colours).toBe(true);
 });
 
-test('saved districts, guards and live weekly target survive a reload', async ({page}) => {
+test('saved districts, guards and live weekly target survive a reload', async ({
+  page,
+}) => {
   await page.addInitScript(mockDevice);
   await page.goto('/class-cup.html');
   await page.evaluate(async () => {
     const { weekKey } = await import('/class-cup-growth.mjs');
-    sessionStorage.setItem('lessonscope.class-cup.v1',JSON.stringify({
-      selected:0, target:25, classes:[
-        {name:'Blue',total:1800000,work:3100000},
-        {name:'Red',weeks:{[weekKey()]:{length:120000,earned:90000}}}
-      ]
-    }));
+    sessionStorage.setItem(
+      'lessonscope.class-cup.v1',
+      JSON.stringify({
+        selected: 0,
+        target: 25,
+        classes: [
+          { name: 'Blue', total: 1800000, work: 3100000 },
+          {
+            name: 'Red',
+            weeks: { [weekKey()]: { length: 120000, earned: 90000 } },
+          },
+        ],
+      }),
+    );
   });
   await page.reload();
   await expect(page.locator('.guard').first()).toBeVisible();
   await page.click('#map');
   await expect(page.locator('#road')).toContainText('Barracks');
-  await page.selectOption('#districtList','0');
+  await page.selectOption('#districtList', '0');
   await expect(page.locator('#road')).toContainText('Scout tunnel');
   await page.keyboard.press('Escape');
   await page.click('#confirmHabitat');
-  await page.evaluate(()=>window.calls=1);
+  await page.evaluate(() => (window.calls = 1));
   await page.click('#start');
   await expect(page.locator('#leader')).toContainText('Red · 750');
   await expect(page.locator('#gap')).toContainText('to lead');
@@ -576,97 +614,131 @@ test('saved districts, guards and live weekly target survive a reload', async ({
   await expect(page.locator('#hud')).toBeHidden();
 });
 
-test('teachers can view last month’s winner and switch back to the Weekly Cup', async ({page}) => {
+test('teachers can view last month’s winner and switch back to the Weekly Cup', async ({
+  page,
+}) => {
   await page.goto('/class-cup.html');
   await page.evaluate(async () => {
-    const {weekKey,monthKey,record} = await import('/class-cup-growth.mjs');
+    const { weekKey, monthKey, record } = await import('/class-cup-growth.mjs');
     const today = new Date();
-    const last = new Date(today.getFullYear(),today.getMonth()-1,15);
-    const oak = {name:'Oak'}, pine = {name:'Pine'};
-    record(oak,{ms:90000},120000,weekKey(last),monthKey(last));
-    record(pine,{ms:120000},120000,weekKey(today),monthKey(today));
-    sessionStorage.setItem('lessonscope.class-cup.v1',JSON.stringify({
-      classes:[oak,pine],selected:0,target:25
-    }));
+    const last = new Date(today.getFullYear(), today.getMonth() - 1, 15);
+    const oak = { name: 'Oak' },
+      pine = { name: 'Pine' };
+    record(oak, { ms: 90000 }, 120000, weekKey(last), monthKey(last));
+    record(pine, { ms: 120000 }, 120000, weekKey(today), monthKey(today));
+    sessionStorage.setItem(
+      'lessonscope.class-cup.v1',
+      JSON.stringify({
+        classes: [oak, pine],
+        selected: 0,
+        target: 25,
+      }),
+    );
   });
   await page.reload();
   await page.click('#summary');
   await page.click('#monthly');
   await expect(page.locator('#champion')).toContainText('Pine · 1000 points');
   await page.click('#past');
-  await expect(page.locator('#champion')).toHaveText('Winner · Oak · 750 points');
+  await expect(page.locator('#champion')).toHaveText(
+    'Winner · Oak · 750 points',
+  );
   await expect(page.locator('#ranking tbody tr')).toHaveCount(1);
   await page.click('#weekly');
-  await expect(page.locator('#champion')).toContainText('Leading this week · Pine');
+  await expect(page.locator('#champion')).toContainText(
+    'Leading this week · Pine',
+  );
 });
 
-test('Honey Kingdom previews, locks by class, responds to sound and reopens next month', async ({page}) => {
+test('Honey Kingdom previews, locks by class, responds to sound and reopens next month', async ({
+  page,
+}) => {
   test.setTimeout(90000);
-  await page.clock.install({time:new Date(2027,0,31,12)});
+  await page.clock.install({ time: new Date(2027, 0, 31, 12) });
   await page.addInitScript(mockDevice);
   await page.goto('/class-cup.html');
-  await page.fill('#nickname','Hive');
-  await page.press('#nickname','Enter');
+  await page.fill('#nickname', 'Hive');
+  await page.press('#nickname', 'Enter');
   await page.click('#pickBee');
   await expect(page.locator('#hive .flight:visible')).toHaveCount(0);
   await expect(page.locator('#start')).toBeDisabled();
-  expect(await page.locator('#hive .cell').first().evaluate(e=>e.style.clipPath)).toContain('polygon');
+  expect(
+    await page
+      .locator('#hive .cell')
+      .first()
+      .evaluate((e) => e.style.clipPath),
+  ).toContain('polygon');
   await page.click('#confirmHabitat');
   await page.reload();
   await expect(page.locator('#habitats')).toBeHidden();
-  await page.evaluate(()=>window.calls=1);
+  await page.evaluate(() => (window.calls = 1));
   await page.click('#start');
-  for (const [width,height] of [[390,844],[844,390],[1366,768]]) {
-    await page.setViewportSize({width,height});
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1366, 768],
+  ]) {
+    await page.setViewportSize({ width, height });
     const rect = await page.locator('#hive .comb').boundingBox();
-    expect(rect.width).toBeGreaterThan(width*.4);
+    expect(rect.width).toBeGreaterThan(width * 0.4);
     expect(rect.height).toBeGreaterThan(140);
-    expect(rect.width).toBeLessThanOrEqual(width+1);
+    expect(rect.width).toBeLessThanOrEqual(width + 1);
   }
   const builder = page.locator('#hive .flight').first();
   const pantry = page.locator('#hive .cell').first();
   await page.clock.runFor(50000);
   await page.clock.runFor(5600);
-  await expect(builder).toHaveAttribute('data-pose','pollen');
-  await expect(pantry).toHaveCSS('opacity','0');
+  await expect(builder).toHaveAttribute('data-pose', 'pollen');
+  await expect(pantry).toHaveCSS('opacity', '0');
   await page.clock.runFor(4400);
-  expect(await pantry.evaluate(e=>e.style.opacity)).toBe('1');
+  expect(await pantry.evaluate((e) => e.style.opacity)).toBe('1');
   await page.clock.runFor(1000);
   await expect(page.locator('#hive .flight:visible')).toHaveCount(2);
-  await page.evaluate(()=>window.input=.15);
+  await page.evaluate(() => (window.input = 0.15));
   await page.clock.runFor(1500);
   await expect(page.locator('#hive .comb')).toHaveClass(/sleeping/);
-  await page.evaluate(()=>window.input=.005);
-  await expect(builder).toHaveAttribute('data-pose','sleep');
-  const savedEdge = await pantry.evaluate(e=>e.parentElement.style.clipPath);
+  await page.evaluate(() => (window.input = 0.005));
+  await expect(builder).toHaveAttribute('data-pose', 'sleep');
+  const savedEdge = await pantry.evaluate(
+    (e) => e.parentElement.style.clipPath,
+  );
   await page.clock.runFor(10000);
-  expect(await pantry.evaluate(e=>e.parentElement.style.clipPath)).toBe(savedEdge);
+  expect(await pantry.evaluate((e) => e.parentElement.style.clipPath)).toBe(
+    savedEdge,
+  );
 
   await expect(page.locator('#hive .comb')).toHaveClass(/sleeping/);
   await page.clock.runFor(7000);
   await expect(page.locator('#hive .comb')).not.toHaveClass(/sleeping/);
   await page.click('#void');
   await page.click('#add');
-  await page.fill('#nickname','Forest');
-  await page.press('#nickname','Enter');
+  await page.fill('#nickname', 'Forest');
+  await page.press('#nickname', 'Enter');
   await expect(page.locator('#habitats')).toBeVisible();
   await page.click('#confirmHabitat');
   await expect(page.locator('#garden')).toBeVisible();
-  await page.selectOption('#classes','0');
+  await page.selectOption('#classes', '0');
   await expect(page.locator('#hive')).toBeVisible();
   await page.clock.fastForward(86400000);
   await expect(page.locator('#habitats')).toBeVisible();
 });
 
-test('returning phone loads the meadow even with stale unversioned assets', async ({page}) => {
+test('returning phone loads the meadow even with stale unversioned assets', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(/\/class-cup(?:\.css|(?:-hive)?\.mjs)$/, route => route.abort());
+  await page.route(/\/class-cup(?:\.css|(?:-hive)?\.mjs)$/, (route) =>
+    route.abort(),
+  );
   await page.goto('/class-cup.html');
   await page.fill('#nickname', 'Meadow');
   await page.press('#nickname', 'Enter');
   await page.click('#pickBee');
   await page.click('#manual');
-  await expect(page.locator('#hive .comb')).toHaveCSS('background-image', /dry-valley\.webp/);
+  await expect(page.locator('#hive .comb')).toHaveCSS(
+    'background-image',
+    /dry-valley\.webp/,
+  );
   await expect(page.locator('#hive .honeyShell')).toBeHidden();
   await expect(page.locator('#hive .queen')).toBeHidden();
   await expect(page.locator('#hive .fish').first()).toBeHidden();
