@@ -27,6 +27,166 @@ export function restoration(ms) {
   };
 }
 
+// A round-local visibility limit. Scores, construction and saved rosters never
+// read it. Ranks 1..7 are pond through flowers, 8 is queen, 9..17 workers.
+export function visibleRank(work, helpers) {
+  if (work >= beeTime) return 9 + Math.min(8, helpers);
+  return arrivals.findIndex(([at]) => at > work) - 1;
+}
+
+export function meadowResponse() {
+  let ceiling = Infinity,
+    last,
+    loud = false,
+    elapsed = 0,
+    quiet = 0,
+    step = 0;
+  let initial = 0,
+    drain = 0;
+  return (now, input, target, work, helpers) => {
+    const earned = visibleRank(work, helpers);
+    let dt = now - last;
+    last = now;
+    if (!Number.isFinite(input) || !Number.isFinite(dt) || dt < 0 || dt > 300) {
+      quiet = 0;
+      dt = 0;
+    }
+    const noisy = Number.isFinite(input) && input >= target;
+    if (noisy) {
+      if (!loud) {
+        initial = Math.min(earned, ceiling);
+        elapsed = step = 0;
+        loud = true;
+        // Don't take water away on an isolated sound.
+        if (initial >= 2) ceiling = initial - 1;
+        else if (initial === 1) ceiling = 1;
+      } else if (!quiet) elapsed += dt;
+      quiet = 0;
+      const next = Math.floor(elapsed / 5000);
+      if (next > step) {
+        step = next;
+        // Two individual workers, then the last swarm and queen at 10s.
+        if (initial >= 9 && step === 1) ceiling = Math.max(8, initial - 2);
+        else if (initial >= 9 && step === 2) ceiling = 7;
+        else if (initial > 0) ceiling = Math.max(0, ceiling - 1);
+      }
+      if (ceiling === 0) drain = Math.min(1, drain + dt / 5000);
+    } else if (Number.isFinite(input)) {
+      quiet += dt;
+      if (quiet >= 1000) loud = false;
+      if (ceiling !== Infinity && quiet >= 15000) {
+        drain = 0;
+        ceiling++;
+        if (ceiling >= earned) ceiling = Infinity;
+        quiet = 10000;
+      }
+    }
+    const rank = Math.min(earned, ceiling);
+    const shown =
+      ceiling === Infinity
+        ? work
+        : Math.min(
+            work,
+            rank === 0
+              ? 12000 * (1 - drain)
+              : rank === 1
+                ? 14000
+                : rank < 7
+                  ? arrivals[rank + 1][0] - 1
+                  : rank === 7
+                    ? 49999
+                    : work,
+          );
+    const missing = ceiling !== Infinity;
+    const message = !missing
+      ? ''
+      : !Number.isFinite(input)
+        ? 'Waiting for sound'
+        : noisy
+          ? rank === 0
+            ? 'Pond drying'
+            : 'Wildlife retreating'
+          : 'Return in ' + Math.ceil((15000 - quiet) / 1000) + 's';
+    return { rank, shown, message, missing };
+  };
+}
+
+// Animate a copy at the animal's last on-screen position. The real sprite
+// can immediately take its new state, even if the round ends during flight.
+function depart(stage, rank, flights) {
+  const selectors = [
+    '',
+    '',
+    '.fish:not(.small)',
+    '.fish.small',
+    '.frog',
+    '.dragon',
+    '.butterfly',
+    '',
+    '.queen',
+  ];
+  if (rank === 7) {
+    for (const flower of stage.querySelectorAll('.orchard i:not([hidden])')) {
+      if (flower.dataset.flower) exitSprite(stage, flower, 7);
+    }
+    return;
+  }
+  const el =
+    rank >= 9
+      ? flights[rank - 9]
+      : selectors[rank] && stage.querySelector(selectors[rank]);
+  if (el && !el.hidden) exitSprite(stage, el, rank);
+}
+function exitSprite(stage, el, rank) {
+  const box = el.getBoundingClientRect(),
+    parent = stage.getBoundingClientRect();
+  if (!box.width) return;
+  const sprite = document.createElement('div'),
+    style = getComputedStyle(el);
+  const fly = rank >= 9;
+  Object.assign(sprite.style, {
+    position: 'absolute',
+    pointerEvents: 'none',
+    zIndex: 3,
+    left: box.left - parent.left + 'px',
+    top: box.top - parent.top + 'px',
+    width: box.width + 'px',
+    height: box.height + 'px',
+    background: fly ? 'none' : style.background,
+    transformOrigin: 'bottom center',
+  });
+  if (fly)
+    sprite.innerHTML =
+      '<i class="wings" style="background-position-y:100%"></i>';
+  sprite.className = 'departing';
+  stage.append(sprite);
+  const travel =
+    rank === 7
+      ? [
+          {
+            transform: 'scaleY(.12) rotate(25deg)',
+            filter: 'sepia(1)',
+            opacity: 0,
+          },
+        ]
+      : rank <= 3
+        ? [{ transform: 'translate(80%,35%) scale(.25)', opacity: 0 }]
+        : rank === 4
+          ? [
+              { transform: 'translate(65%,-110%)' },
+              { transform: 'translate(155%,50%) scale(.3)', opacity: 0 },
+            ]
+          : [
+              { transform: 'translate(60%,-90%) rotate(-12deg)' },
+              { transform: 'translate(31cqw,-40cqh)', opacity: 0 },
+            ];
+  const animation = sprite.animate(
+    [{ opacity: 1, transform: 'none' }, ...travel],
+    { duration: 1100, easing: 'ease-in-out', fill: 'forwards' },
+  );
+  animation.onfinish = () => sprite.remove();
+}
+
 function landscape(stage) {
   const layer = stage.querySelector('.spring');
   const items = [];
@@ -355,6 +515,7 @@ function build(el) {
       backgroundPosition: (n % 3) * 50 + '% ' + Math.floor(n / 3) * 50 + '%',
       animationDelay: -(idx * 0.23 + x * 0.04) + 's',
     });
+    if (n !== 6 && n !== 7) plant.dataset.flower = 'yes';
     meadow.append(plant);
   });
   stage
@@ -443,7 +604,9 @@ function weather(canvas) {
 
 export function createHive(el) {
   let stage, previous, last, flights, cells, paintAir;
-  let reveal;
+  let reveal,
+    lastRank,
+    visibleWork = 0;
   let releaseEgg,
     raf,
     from = 0,
@@ -458,7 +621,7 @@ export function createHive(el) {
   const main = el.id === 'hive';
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   function replay() {
-    if (!stage || to < beeTime) return;
+    if (!stage || visibleWork < beeTime) return;
     const birth = stage.querySelector('.birth');
     birth.classList.remove('hatching');
     void birth.offsetWidth;
@@ -502,13 +665,13 @@ export function createHive(el) {
     }
     const flash = stage.querySelector('.waxFlash');
     flash.hidden =
-      to < beeTime || asleep || still || frames[0].pose !== 'strike';
+      visibleWork < beeTime || asleep || still || frames[0]?.pose !== 'strike';
     if (!flash.hidden) {
       flash.style.left = site.target[0] + '%';
       flash.style.top = site.target[1] + '%';
     }
     if (!still && now - airTime >= 32) {
-      paintAir(Math.max(0, now - breezeTime) / 1000, frames, to);
+      paintAir(Math.max(0, now - breezeTime) / 1000, frames, visibleWork);
       airTime = now;
     }
   }
@@ -533,8 +696,10 @@ export function createHive(el) {
       clearTimeout(releaseEgg);
       stage?.querySelector('.birth').classList.remove('hatching');
       previous = last = mode = null;
+      lastRank = undefined;
+      stage?.querySelectorAll('.departing').forEach((e) => e.remove());
     },
-    show(ms, state, ratio, helpers = 0, quiet = 0) {
+    show(ms, state, ratio, helpers = 0, quiet = 0, response = null) {
       el.hidden = false;
       if (!stage) {
         stage = build(el);
@@ -556,7 +721,14 @@ export function createHive(el) {
       from = reset ? ms : to;
       to = ms;
       mode = state;
-      reveal(ms);
+      const rank = response?.rank ?? visibleRank(ms, helpers);
+      if (response?.missing && !media.matches && mode !== 'preview') {
+        for (let i = lastRank; i > rank; i--) depart(stage, i, flights);
+        stage.querySelector('.birth').classList.remove('hatching');
+      }
+      lastRank = rank;
+      visibleWork = response?.shown ?? ms;
+      reveal(visibleWork);
       const intro = restoration(ms);
       if (intro) stage.querySelector('.birth').classList.remove('hatching');
       saved = workSite(ms);
@@ -570,11 +742,12 @@ export function createHive(el) {
           270 - (114 * (Math.max(0, Math.floor(ms / 10000) - 5) + 0.5)) / 7,
         );
       }
-      count = Math.min(flights.length - 1, helpers);
+      count = Math.min(flights.length - 1, helpers, rank - 9);
       const { level, crowns, room, edge, delivered } = saved;
       const asleep = ['out', 'rest', 'waiting'].includes(state);
       const complete = crowns > 0 && ms % 1800000 === 0;
       const signature = [
+        rank,
         intro?.current,
         state,
         level,
@@ -592,10 +765,13 @@ export function createHive(el) {
         stage.classList.toggle('busy', helpers >= 4);
         stage.setAttribute(
           'aria-label',
-          intro
-            ? 'Honey Kingdom · ' + intro.current + ' · Next: ' + intro.name
+          restoration(visibleWork)
+            ? 'Honey Kingdom · ' +
+                restoration(visibleWork).current +
+                ' · Next: ' +
+                restoration(visibleWork).name
             : 'Honey Kingdom · Queen and ' +
-                (1 + helpers) +
+                (1 + count) +
                 ' workers · ' +
                 level +
                 ' rooms',
@@ -633,6 +809,7 @@ export function createHive(el) {
             (crowns === 1 ? 'hive' : 'hives')
           : '';
         if (
+          !response?.missing &&
           !intro &&
           previous != null &&
           helpers > previous &&

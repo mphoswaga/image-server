@@ -7,7 +7,7 @@ import {
   milestones, roomName, settlement, cupScore,
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
-import { createHive, hiveRoom, hiveMap, restoration } from './class-cup-hive.mjs?v=f1b33952';
+import { createHive, hiveRoom, hiveMap, restoration, meadowResponse } from './class-cup-hive.mjs?v=a0aa3060';
 import { createNest } from './class-cup-nest.mjs';
 import { Round, result } from './class-cup-round.mjs';
 
@@ -615,25 +615,26 @@ function tick(initial) {
       document.querySelector('progress').value = round.earned;
       const ratio = round.level / round.target;
       const g = construction(selected(), round.earned);
-      nest.show(g.work, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, g.helpers, (selected().total || 0) + round.earned);
+      const response=round.meadow?.(round.last,input,round.target,g.work,g.helpers);
+      nest.show(g.work, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, g.helpers, (selected().total || 0) + round.earned,response);
       dashboard(g);
       const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
       const intro=bees && restoration(g.work);
-      const status = intro ? intro.name+' in '+intro.remaining+'s' :
+      const status = response?.message || (intro ? intro.name+' in '+intro.remaining+'s' :
         population(g.helpers,g.work) +
         ' · ' +
         g.multiplier.toFixed(1) +
         '× · ' +
-        hatch;
+        hatch);
       if ($('crew').textContent !== status) $('crew').textContent = status;
       document.body.dataset.sound = round.state;
 
-      const label = intro ? 'Meadow recovery' : roomTitle(g.level) + ' in ' + time(g.left);
+      const label = response?.missing ? 'Saved progress' : intro ? 'Meadow recovery' : roomTitle(g.level) + ' in ' + time(g.left);
       if ($('milestone').textContent !== label)
         $('milestone').textContent = label;
       $('fill').style.transform = 'scaleX(' + (intro ? intro.fraction : g.fraction) + ')';
       caption.textContent =
-        round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : intro && round.state==='lit' ? 'Restoring' : bees && round.state === 'out' ? (intro?'Paused':'Bees resting') : labels[round.state];
+        response?.missing && input>=round.target ? 'Quieter, please' : round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : intro && round.state==='lit' ? 'Restoring' : bees && round.state === 'out' ? (intro?'Paused':'Bees resting') : labels[round.state];
       if (!round.remaining) return finish();
     }
     frame = setTimeout(tick, 80);
@@ -665,6 +666,7 @@ function begin(manual, input = 0) {
   document.querySelector('progress').max = length;
   $('goal').textContent = time(length * 0.75);
   round = new Round(performance.now(), session.target, manual, length);
+  if(bees && !manual) round.meadow=meadowResponse();
   const started = new Date();
   round.week = weekKey(started);
   round.month = monthKey(started);
