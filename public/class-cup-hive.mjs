@@ -1,5 +1,83 @@
 import { growth } from './class-cup-growth.mjs';
 
+// Before the first helper, construction work equals accumulated quiet time.
+// This is a one-time opening, independent of the replay and weather clocks.
+const arrivals = [
+  [0, 'Dry meadow'],
+  [10000, 'Pond'],
+  [15000, 'First fish'],
+  [20000, 'Second fish'],
+  [25000, 'Frog'],
+  [30000, 'Dragonfly'],
+  [35000, 'Butterfly'],
+  [40000, 'Flowers'],
+  [50000, 'Bees'],
+];
+const beeTime = arrivals.at(-1)[0];
+export function restoration(ms) {
+  const next = arrivals.findIndex(([at]) => at > ms);
+  if (next < 0) return null;
+  const [at, name] = arrivals[next];
+  const [since, current] = arrivals[next - 1];
+  return {
+    current,
+    name,
+    remaining: Math.ceil((at - ms) / 1000),
+    fraction: (ms - since) / (at - since),
+  };
+}
+
+function landscape(stage) {
+  const layer = stage.querySelector('.spring');
+  const items = [];
+  const gate = (el, at, duration, grow = false) =>
+    items.push({ el, at, duration, grow });
+  for (const [selector, at] of [
+    ['.fish:not(.small)', 15000],
+    ['.fish.small', 20000],
+    ['.raft', 25000],
+    ['.dragon', 30000],
+    ['.butterfly', 35000],
+  ]) {
+    gate(stage.querySelector(selector), at, 1300);
+  }
+  stage.querySelectorAll('.orchard i').forEach((el, i) => {
+    const sprite = plants[i][3];
+    const grass = sprite === 6 || sprite === 7;
+    gate(el, grass ? 12000 + i * 320 : 40000 + ((i * 971) % 7000), 1700, true);
+  });
+  let last;
+  return (ms) => {
+    const t = Math.min(beeTime, ms);
+    if (t === last) return;
+    last = t;
+    const r = clamp((t - 1500) / 36000);
+    // Water spreads from the dry stream bed, then green returns uphill.
+    const edge =
+      r < 0.24 ? 34 * ease(r / 0.24) : 34 + 104 * ease((r - 0.24) / 0.76);
+    layer.style.opacity = String(clamp((t - 1500) / 6000));
+    const mask =
+      'radial-gradient(ellipse 100% 125% at 12% 79%, black ' +
+      Math.max(0, edge - 17) +
+      '%, transparent ' +
+      (edge + 4) +
+      '%)';
+    layer.style.webkitMaskImage = layer.style.maskImage =
+      t >= 38000 ? 'none' : mask;
+    for (const { el, at, duration, grow } of items) {
+      const u = clamp((t - at) / duration);
+      el.hidden = t < at;
+      el.style.opacity = String(
+        (0.05 + 0.95 * ease(u)) *
+          (el.matches('.fish') ? (el.matches('.small') ? 0.72 : 0.92) : 1),
+      );
+      if (grow) el.style.scale = String(0.08 + 0.92 * ease(u));
+    }
+    stage.classList.toggle('restoring', ms < beeTime);
+    stage.classList.toggle('blooming', ms >= 40000);
+  };
+}
+
 const rooms = [
   'Pollen pantry',
   'Nursery',
@@ -158,7 +236,8 @@ export function workerFrame(site, i, ms, asleep = false) {
     Math.sin(Math.PI * k) *
     (out ? -1 : -0.48) *
     Math.min(23, Math.abs(home[0] - away[0]) * 0.51);
-  const bob = (1 - k) * Math.sin(ms * 0.005 + i) * (0.45 + Math.sin(Math.PI * k) * 0.7);
+  const bob =
+    (1 - k) * Math.sin(ms * 0.005 + i) * (0.45 + Math.sin(Math.PI * k) * 0.7);
   let x = k === 1 ? away[0] : home[0] + (away[0] - home[0]) * k;
   let y = k === 1 ? away[1] : home[1] + (away[1] - home[1]) * k + arc + bob;
   let pose = job === 'guard' ? 'guard' : out ? 'empty' : job;
@@ -173,7 +252,7 @@ export function workerFrame(site, i, ms, asleep = false) {
               ? 'lift'
               : 'strike';
     // Start each trip at the previous wax edge, including room changes.
-    if (!site.preview && out && ms >= 10000 && t < 0.31) {
+    if (!site.preview && out && ms >= 120000 && t < 0.31) {
       const prior = workSite(Math.floor(ms / 10000) * 10000 - 1).target;
       x += (prior[0] - home[0]) * (1 - k);
       y += (prior[1] - home[1]) * (1 - k);
@@ -233,7 +312,7 @@ function paintWorker(f, frame) {
 
 function build(el) {
   el.innerHTML = `<div class="comb" role="img">
-    <div class="fish pond"></div><div class="fish small pond"></div>
+    <div class="spring"></div><div class="fish pond"></div><div class="fish small pond"></div>
     <div class="raft pond"><div class="frog pond"></div></div>
     <div class="orchard"></div><div class="dragon treasure"></div><div class="butterfly treasure"></div>
     <div class="drift pond"></div><div class="drift petal pond"></div><div class="drift seed pond"></div>
@@ -300,9 +379,10 @@ function weather(canvas) {
     ctx.strokeStyle = '#fff6ae';
     ctx.stroke();
   }
-  return (s, frames) => {
+  return (s, frames, work) => {
     if (!ctx) return;
     ctx.clearRect(0, 0, 1600, 900);
+    if (work < 10000) return;
     for (let j = 0; j < 6; j++) {
       const u = (s * 0.43 + j * 0.377) % 1;
       ctx.globalAlpha = 0.65 * Math.sin(u * Math.PI);
@@ -328,6 +408,7 @@ function weather(canvas) {
       ctx.fillStyle = '#ffffef';
       ctx.fillRect(x, y, 6 + 9 * u, 2);
     }
+    if (work < 48000) return;
     // Gusts lift loose grains from the six blooms in staggered bursts.
     for (let j = 0; j < 88; j++) {
       const age = (s + 11 - ((j * 0.317) % 2.3)) % 11;
@@ -362,6 +443,7 @@ function weather(canvas) {
 
 export function createHive(el) {
   let stage, previous, last, flights, cells, paintAir;
+  let reveal;
   let releaseEgg,
     raf,
     from = 0,
@@ -376,7 +458,7 @@ export function createHive(el) {
   const main = el.id === 'hive';
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   function replay() {
-    if (!stage) return;
+    if (!stage || to < beeTime) return;
     const birth = stage.querySelector('.birth');
     birth.classList.remove('hatching');
     void birth.offsetWidth;
@@ -404,9 +486,11 @@ export function createHive(el) {
             phase: (ms % 10000) / 10000,
             flower: flowers[Math.floor(ms / 10000) % flowers.length],
           }
-        : workSite(ms);
+        : ms < 120000
+          ? { ...saved, phase: (ms % 10000) / 10000 }
+          : workSite(ms);
     const frames = [];
-    for (let i = 0; i <= count; i++) {
+    for (let i = 0; to >= beeTime && i <= count; i++) {
       let f = workerFrame(site, i, ms, asleep);
       if (still && !asleep) {
         const [x, y] = i ? roles[i - 1][1] : site.target;
@@ -417,13 +501,14 @@ export function createHive(el) {
       frames.push(f);
     }
     const flash = stage.querySelector('.waxFlash');
-    flash.hidden = asleep || still || frames[0].pose !== 'strike';
+    flash.hidden =
+      to < beeTime || asleep || still || frames[0].pose !== 'strike';
     if (!flash.hidden) {
       flash.style.left = site.target[0] + '%';
       flash.style.top = site.target[1] + '%';
     }
     if (!still && now - airTime >= 32) {
-      paintAir(Math.max(0, now - breezeTime) / 1000, frames);
+      paintAir(Math.max(0, now - breezeTime) / 1000, frames, to);
       airTime = now;
     }
   }
@@ -453,6 +538,7 @@ export function createHive(el) {
       el.hidden = false;
       if (!stage) {
         stage = build(el);
+        reveal = landscape(stage);
         flights = stage.querySelectorAll('.flight');
         cells = stage.querySelectorAll('.cell');
         if (main) paintAir = weather(stage.querySelector('.air'));
@@ -470,12 +556,26 @@ export function createHive(el) {
       from = reset ? ms : to;
       to = ms;
       mode = state;
+      reveal(ms);
+      const intro = restoration(ms);
+      if (intro) stage.querySelector('.birth').classList.remove('hatching');
       saved = workSite(ms);
+      if (ms < 120000) {
+        // Reserve the first five trips for meadow recovery.
+        const strokes = Math.max(0, saved.delivered - 5);
+        saved.delivered = strokes;
+        saved.edge = 270 - (114 * strokes) / 7;
+        saved.target = toWorld(
+          137,
+          270 - (114 * (Math.max(0, Math.floor(ms / 10000) - 5) + 0.5)) / 7,
+        );
+      }
       count = Math.min(flights.length - 1, helpers);
       const { level, crowns, room, edge, delivered } = saved;
       const asleep = ['out', 'rest', 'waiting'].includes(state);
       const complete = crowns > 0 && ms % 1800000 === 0;
       const signature = [
+        intro?.current,
         state,
         level,
         delivered,
@@ -486,17 +586,19 @@ export function createHive(el) {
       ].join('/');
       if (last !== signature) {
         last = signature;
-        flights.forEach((f, i) => (f.hidden = i > count));
+        flights.forEach((f, i) => (f.hidden = !!intro || i > count));
         stage.classList.toggle('sleeping', asleep);
         stage.classList.toggle('slow', state === 'dim');
         stage.classList.toggle('busy', helpers >= 4);
         stage.setAttribute(
           'aria-label',
-          'Honey Kingdom · Queen and ' +
-            (1 + helpers) +
-            ' workers · ' +
-            level +
-            ' rooms',
+          intro
+            ? 'Honey Kingdom · ' + intro.current + ' · Next: ' + intro.name
+            : 'Honey Kingdom · Queen and ' +
+                (1 + helpers) +
+                ' workers · ' +
+                level +
+                ' rooms',
         );
         cells.forEach((cell, i) => {
           const built = complete || i < room;
@@ -530,7 +632,12 @@ export function createHive(el) {
             ' ' +
             (crowns === 1 ? 'hive' : 'hives')
           : '';
-        if (previous != null && helpers > previous && state !== 'preview')
+        if (
+          !intro &&
+          previous != null &&
+          helpers > previous &&
+          state !== 'preview'
+        )
           replay();
         previous = helpers;
         draw(now);

@@ -5,7 +5,7 @@ async function enter(page) {
   await page.fill('#nickname', 'Willow');
   await page.press('#nickname', 'Enter');
   await page.click('#pickBee');
-  await expect(page.locator('#hive .queen')).toBeVisible();
+  await expect(page.locator('#hive .queen')).toBeHidden();
 }
 
 test('all flowers have reachable landings and every delivery advances the correct room', async ({
@@ -69,7 +69,7 @@ test('the pond remains active at rest, and a saved map has no running flights', 
   });
 });
 
-test('preview loads all eight new art files and respects reduced motion', async ({
+test('recovered meadow loads its art files and respects reduced motion', async ({
   page,
 }) => {
   const fetched = [];
@@ -78,11 +78,17 @@ test('preview loads all eight new art files and respects reduced motion', async 
       fetched.push(r.url().split('/').pop());
   });
   await enter(page);
-  await page.click('#watch');
+  await page.evaluate(async () => {
+    const { hiveMap } = await import('/class-cup-hive.mjs');
+    const el = document.createElement('div');
+    document.body.append(el);
+    hiveMap(el, 1800000);
+  });
   await page.waitForLoadState('networkidle');
   expect(fetched).toEqual(
     expect.arrayContaining(
       [
+        'dry-valley',
         'court',
         'queen',
         'valley',
@@ -103,4 +109,44 @@ test('preview loads all eight new art files and respects reduced motion', async 
         .evaluate((el) => el.getAnimations({ subtree: true }).length),
     )
     .toBe(0);
+});
+
+test('earned quiet restores one species at a time, with fish first and bees last', async ({
+  page,
+}) => {
+  await enter(page);
+  await expect(page.locator('#watch')).toBeHidden();
+  await page.evaluate(async () => {
+    const { createHive } = await import('/class-cup-hive.mjs');
+    const el = document.createElement('div');
+    el.id = 'timeline';
+    document.body.append(el);
+    window.timeline = createHive(el);
+  });
+  for (const [time, count, flowers, bees] of [
+    [0, 0, false, false],
+    [14500, 0, false, false],
+    [16000, 1, false, false],
+    [20500, 2, false, false],
+    [26000, 3, false, false],
+    [31000, 4, false, false],
+    [36000, 5, false, false],
+    [43000, 5, true, false],
+    [49999, 5, true, false],
+    [51000, 5, true, true],
+    [0, 0, false, false],
+  ]) {
+    await page.evaluate((ms) => timeline.show(ms, 'preview', 0), time);
+    const scene = page.locator('#timeline');
+    await expect(
+      scene.locator(':is(.fish,.frog,.dragon,.butterfly):visible'),
+    ).toHaveCount(count);
+    if (count === 1)
+      await expect(scene.locator('.fish:visible')).toHaveCount(1);
+    await expect(scene.locator('.orchard i').first()).toBeVisible({
+      visible: flowers,
+    });
+    await expect(scene.locator('.queen')).toBeVisible({ visible: bees });
+    await expect(scene.locator('.flight:visible')).toHaveCount(bees ? 1 : 0);
+  }
 });

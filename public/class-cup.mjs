@@ -7,7 +7,7 @@ import {
   milestones, roomName, settlement, cupScore,
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
-import { createHive, hiveRoom, hiveMap } from './class-cup-hive.mjs?v=094181c3';
+import { createHive, hiveRoom, hiveMap, restoration } from './class-cup-hive.mjs?v=f1b33952';
 import { createNest } from './class-cup-nest.mjs';
 import { Round, result } from './class-cup-round.mjs';
 
@@ -33,7 +33,8 @@ const guest = session;
 const cloud = () => session !== guest;
 const endpoint = '/api/rosters/class-cup';
 const accountButton = $('accountClasses');
-function population(n) {
+function population(n,work) {
+  if(bees && restoration(work)) return restoration(work).current;
   return n + 1 + (n ? ' workers' : ' worker');
 }
 function persist() {
@@ -103,6 +104,8 @@ function showChoice(preview) {
 function mapLabel(preview) {
   showChoice(preview);
   const crew = construction(selected());
+  $('watch').hidden=bees && !!restoration(crew.work);
+  if($('watch').hidden) caption.textContent='Quiet time brings the meadow to life';
   nest.show(crew.work, 'preview', 1, crew.helpers, selected()?.total || 0);
   if (cloud()) {
     const date = selected().updated;
@@ -114,7 +117,7 @@ function mapLabel(preview) {
   }
   if (selected())
     $('map').textContent =
-      (bees ? 'View hive · Level ' : 'View colony · Level ') + crew.level + ' · ' + population(crew.helpers);
+      (bees ? 'View hive · Level ' : 'View colony · Level ') + crew.level + ' · ' + population(crew.helpers,crew.work);
 }
 $('minutes').onchange = () => {
   session.minutes = Number($('minutes').value);
@@ -351,7 +354,7 @@ $('map').onclick = () => {
   picker.replaceChildren(...Array.from({length: currentDistrict+1}, (_,i) =>
     new Option((bees ? 'Hive ' : 'District ') + (i+1), String(i))));
   picker.value = String(currentDistrict);
-  $('inventory').textContent = supplies(settlement(total, selected().total || 0));
+  $('inventory').textContent = bees && restoration(total) ? 'Next · '+restoration(total).name : supplies(settlement(total, selected().total || 0));
   picker.onchange = () => district(Number(picker.value));
   function district(index = currentDistrict) {
     previous = index !== currentDistrict;
@@ -373,7 +376,7 @@ $('map').onclick = () => {
   $('nextRoom').textContent =
     time(selected().total || 0) +
     ' quiet · ' +
-    population(g.helpers) +
+    population(g.helpers,g.work) +
     ' · ' +
     g.multiplier.toFixed(1) +
     '× speed · ' +
@@ -575,7 +578,7 @@ function write(id, text) {
 function dashboard(g) {
   const quiet = (selected().total || 0) + round.earned;
   const v = settlement(g.work, quiet);
-  write('stores', (bees ? 'Hive ' : 'District ') + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? (bees ? v.event.replace('Golden seed shower','Pollen shower') : v.event) + ' · ' : '') + supplies(v));
+  write('stores', bees && restoration(g.work) ? 'Honey Kingdom · '+restoration(g.work).current : (bees ? 'Hive ' : 'District ') + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? (bees ? v.event.replace('Golden seed shower','Pollen shower') : v.event) + ' · ' : '') + supplies(v));
   if (round.manual) return;
   const n = round.level;
   write('reading', (n == null ? 'No signal' : 'Noise ' + Math.floor(n)) + ' / target ' + round.target);
@@ -615,8 +618,9 @@ function tick(initial) {
       nest.show(g.work, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, g.helpers, (selected().total || 0) + round.earned);
       dashboard(g);
       const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
-      const status =
-        population(g.helpers) +
+      const intro=bees && restoration(g.work);
+      const status = intro ? intro.name+' in '+intro.remaining+'s' :
+        population(g.helpers,g.work) +
         ' · ' +
         g.multiplier.toFixed(1) +
         '× · ' +
@@ -624,12 +628,12 @@ function tick(initial) {
       if ($('crew').textContent !== status) $('crew').textContent = status;
       document.body.dataset.sound = round.state;
 
-      const label = roomTitle(g.level) + ' in ' + time(g.left);
+      const label = intro ? 'Meadow recovery' : roomTitle(g.level) + ' in ' + time(g.left);
       if ($('milestone').textContent !== label)
         $('milestone').textContent = label;
-      $('fill').style.transform = 'scaleX(' + g.fraction + ')';
+      $('fill').style.transform = 'scaleX(' + (intro ? intro.fraction : g.fraction) + ')';
       caption.textContent =
-        round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : bees && round.state === 'out' ? 'Bees resting' : labels[round.state];
+        round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : intro && round.state==='lit' ? 'Restoring' : bees && round.state === 'out' ? (intro?'Paused':'Bees resting') : labels[round.state];
       if (!round.remaining) return finish();
     }
     frame = setTimeout(tick, 80);
@@ -773,7 +777,7 @@ function finish() {
     'Level ' +
     g.level +
     ' · ' +
-    population(g.helpers);
+    population(g.helpers,g.work);
   $('replay').onclick = () => drawHome(map, total, before);
   $('replay').onclick();
   $('again').focus({ preventScroll: true });

@@ -608,7 +608,7 @@ test('Honey Kingdom previews, locks by class, responds to sound and reopens next
   await page.fill('#nickname','Hive');
   await page.press('#nickname','Enter');
   await page.click('#pickBee');
-  await expect(page.locator('#hive .flight:visible')).toHaveCount(1);
+  await expect(page.locator('#hive .flight:visible')).toHaveCount(0);
   await expect(page.locator('#start')).toBeDisabled();
   expect(await page.locator('#hive .cell').first().evaluate(e=>e.style.clipPath)).toContain('polygon');
   await page.click('#confirmHabitat');
@@ -625,12 +625,13 @@ test('Honey Kingdom previews, locks by class, responds to sound and reopens next
   }
   const builder = page.locator('#hive .flight').first();
   const pantry = page.locator('#hive .cell').first();
+  await page.clock.runFor(50000);
   await page.clock.runFor(5600);
   await expect(builder).toHaveAttribute('data-pose','pollen');
   await expect(pantry).toHaveCSS('opacity','0');
   await page.clock.runFor(4400);
   expect(await pantry.evaluate(e=>e.style.opacity)).toBe('1');
-  await page.clock.runFor(51000);
+  await page.clock.runFor(1000);
   await expect(page.locator('#hive .flight:visible')).toHaveCount(2);
   await page.evaluate(()=>window.input=.15);
   await page.clock.runFor(1500);
@@ -665,9 +666,9 @@ test('returning phone loads the meadow even with stale unversioned assets', asyn
   await page.press('#nickname', 'Enter');
   await page.click('#pickBee');
   await page.click('#manual');
-  await expect(page.locator('#hive .comb')).toHaveCSS('background-image', /valley\.webp/);
-  await expect(page.locator('#hive .honeyShell')).toBeVisible();
-  await expect(page.locator('#hive .queen')).toBeVisible();
-  await expect(page.locator('#hive .fish').first()).toBeVisible();
+  await expect(page.locator('#hive .comb')).toHaveCSS('background-image', /dry-valley\.webp/);
+  await expect(page.locator('#hive .honeyShell')).toBeHidden();
+  await expect(page.locator('#hive .queen')).toBeHidden();
+  await expect(page.locator('#hive .fish').first()).toBeHidden();
   await page.click('#void');
 });

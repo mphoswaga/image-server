@@ -962,7 +962,13 @@ body.focus {
 #hive {width:100%;position:relative;container-type:size;aspect-ratio:16/9;background:#142f28;overflow:hidden}
 #scene:has(#hive:not([hidden])) {background:#142f28}
 .focus #hive {height:100%}
-.comb {container-type:size;position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:center/cover url('/assets/honey-kingdom/valley.webp');isolation:isolate}
+.comb {container-type:size;position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#cda465 center/cover url('/assets/honey-kingdom/dry-valley.webp');isolation:isolate}
+.comb .spring {position:absolute;inset:0;background:center/cover url('/assets/honey-kingdom/valley.webp');opacity:0}
+.comb.restoring :is(.tree,.honeyShell,.flight,.birth,.reserves,.goods,.waxFlash,.trophies) {display:none!important}
+.comb:not(.blooming) .petal {display:none}
+.comb .orchard .lily {transform-origin:50% 70%}
+.comb:not(.restoring) :is(.tree,.honeyShell,.reserves) {animation:returnHive 1.4s ease-out both}
+@keyframes returnHive {from{opacity:0;translate:0 -2cqh}to{translate:0 0}}
 #hive .comb {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100cqw,177.7778cqh)}
 .comb .honeyShell {position:absolute;left:52%;width:47%;top:14%;height:70%;background:center/100% 100% url('/assets/honey-kingdom/comb.webp');opacity:.90;filter:drop-shadow(.28cqw .8cqw .55cqw #56260480)}
 .comb .tree {position:absolute;filter:drop-shadow(0 .2cqw .4cqw #762c0b99)}
@@ -997,8 +1003,8 @@ body.focus {
 }
 
 .comb .pond {position:absolute;aspect-ratio:1;background:url('/assets/honey-kingdom/pond.webp') 0 0/300% 300%}
-.fish {width:5.4%;left:6%;top:74%;opacity:.67;animation:tail 1s steps(1) infinite,swim 19s linear infinite}
-.fish.small {width:3.7%;opacity:.53;animation-delay:-.3s,-7s;animation-duration:.74s,15s}
+.fish {width:7.2%;left:5%;top:72.4%;opacity:.67;animation:tail 1s steps(1) infinite,swim 19s linear infinite}
+.fish.small {width:4.7%;opacity:.53;animation-delay:-.3s,-7s;animation-duration:.74s,15s}
 @keyframes tail {25%,75%{background-position:50% 0}50%{background-position:100% 0}}
 @keyframes swim {
   0%,100% {transform:translate(0,-2cqh) rotate(-5deg)}
@@ -1027,7 +1033,7 @@ body.focus {
 .comb .shell.goods {inset:auto;left:17%;width:66%;border-radius:0;box-shadow:none;filter:drop-shadow(0 0 1cqw #ffda69);animation:cracking 4.6s steps(1) both,rockEgg 1.6s ease-in-out both}
 @keyframes cracking {0%{background-position:0 50%}18%{background-position:50% 50%}29%{background-position:100% 50%}45%,100%{opacity:0}}
 @keyframes rockEgg {25%,65%{rotate:-9deg}45%,85%{rotate:9deg}}
-@media(prefers-reduced-motion:reduce){.comb .hatching .wings {display:block}.comb .fish.small{display:none}}
+@media(prefers-reduced-motion:reduce){.comb .hatching .wings {display:block}.comb .fish.small{left:15%;top:72%}}
 .flight .cargo {position:absolute;inset:0;pointer-events:none}
 .flight .cargo:before {position:absolute;left:38%;top:48%;width:24%;aspect-ratio:1;background:url('/assets/honey-kingdom/treasures.webp') 50% 50%/300% 300%}
 .flight:is([data-pose="water"],[data-pose="wax"],[data-pose="honey"],[data-pose="nurse"]) .cargo:before {content:''}
