@@ -7,9 +7,10 @@ import {
   milestones, roomName, settlement, cupScore,
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
-import { createHive, hiveRoom, hiveMap, restoration, meadowResponse } from './class-cup-hive.mjs?v=b596684f';
+import { createHive, hiveRoom, hiveMap, restoration, meadowResponse, visibleRank } from './class-cup-hive.mjs?v=b596684f';
 import { createNest } from './class-cup-nest.mjs?v=d51f1217';
-import { colonyRestoration, colonyResponse } from './class-cup-ecosystem.mjs?v=96145322';
+import { colonyRestoration, colonyResponse, colonyView } from './class-cup-ecosystem.mjs?v=96145322';
+import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=45cfdea7';
 import { Round, result } from './class-cup-round.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -104,12 +105,14 @@ function showChoice(preview) {
   nest = bees ? hive : ants;
 }
 function mapLabel(preview) {
+  resetVisual();
   showChoice(preview);
   const crew = construction(selected());
-  $('watch').hidden=bees && !!restoration(crew.work);
+  $('watch').hidden=cameraMode.value==='classic' ? bees && !!restoration(crew.work) : (selected()?.total||0)<50000;
   if($('watch').hidden) caption.textContent='Quiet time brings the meadow to life';
   else if(!bees&&colonyRestoration(crew.work)) caption.textContent='Quiet time brings the underground world to life';
-  nest.show(crew.work, 'preview', 1, crew.helpers, selected()?.total || 0);
+  watch.textContent=cameraMode.value==='classic'?'▶ Watch an egg hatch':'▶ Replay a nature event';
+  visualShow(crew, 'preview', 1, selected()?.total || 0, null, false, true);
   if (cloud()) {
     const date = selected().updated;
     $('accountNotice').textContent =
@@ -394,6 +397,62 @@ const garden = $('garden');
 const hiveElement = $('hive');
 const ants = createNest(garden), hive = createHive(hiveElement);
 let nest = ants;
+const natureHost=$('natureView'), cameraMode=$('cameraMode');
+try {
+  const saved=localStorage.getItem('lessonscope.class-cup.camera');
+  if(['full','subtle','fixed','classic'].includes(saved))cameraMode.value=saved;
+} catch {}
+// URL flag used for original-art compatibility and the legacy renderer tests.
+if(new URLSearchParams(location.search).get('art')==='classic')cameraMode.value='classic';
+let lastVisual=null, naturalActive=false;
+const artFailures=new Set();
+const nature=createNatureView(natureHost,{
+  onReady(){if(lastVisual)visualShow(...lastVisual);},
+  onError(theme){artFailures.add(theme);if(lastVisual)visualShow(...lastVisual);}
+});
+function resetVisual(){
+  lastVisual=null;naturalActive=false;nature.stop();
+}
+function visualShow(g, state, ratio, quiet, response, playing, healthy){
+  lastVisual=[g,state,ratio,quiet,response,playing,healthy];
+  const theme=bees?'bees':'ants';
+  const base=bees?null:colonyView(g.work,g.helpers);
+  const rank=response?.rank??(bees?visibleRank(g.work,g.helpers):base.rank);
+  const shown=response?.shown??g.work;
+  const wet=bees
+    ? rank>=1?Math.max(0,Math.min(1,(shown-10000)/3000)):response?.missing?Math.max(0,Math.min(1,shown/12000)):0
+    : response?.wet??base.wet;
+  if(cameraMode.value!=='classic'&&!artFailures.has(theme)&&nature.show({
+    theme,camera:cameraMode.value,quiet,work:g.work,level:g.level,fraction:g.fraction,rank,shown,wet,playing,healthy,missing:response?.missing||false
+  })){
+    if(!naturalActive){nest.stop();naturalActive=true;garden.hidden=hiveElement.hidden=true;}
+    return;
+  }
+  if(naturalActive){nature.stop();naturalActive=false;}
+  nest.show(g.work,state,ratio,g.helpers,quiet,response);
+}
+cameraMode.onchange=()=>{
+  try{localStorage.setItem('lessonscope.class-cup.camera',cameraMode.value);}catch{}
+  mapLabel();
+};
+function openJournal(){
+  const c=selected(),theme=bees?'bees':'ants',events=natureDiscoveries(theme,c?.total||0);
+  $('journalNote').textContent=events.length
+    ?events.length+' discoveries unlocked by completed mic rounds. Choose an event to replay.'
+    :'Discover animals and life cycles as this class earns quiet time in completed mic rounds.';
+  const list=$('journalEvents');list.replaceChildren();
+  for(const event of events){
+    const btn=document.createElement('button');btn.type='button';btn.className='wide journalEvent';
+    btn.textContent=event.title;btn.onclick=()=>{
+      $('natureJournal').close();
+      if(cameraMode.value==='classic'){cameraMode.value='full';mapLabel();}
+      if(!nature.replay(event))notice('Nature artwork is loading. Try again in a moment.');
+    };
+    list.append(btn);
+  }
+  $('natureJournal').showModal();
+}
+$('journal').onclick=openJournal;
 $('pickAnt').onclick = () => { release(); mapLabel('ants'); };
 $('pickBee').onclick = () => { release(); mapLabel('bees'); };
 $('confirmHabitat').onclick = async () => {
@@ -440,7 +499,7 @@ function checkMonth() {
 window.addEventListener('focus',checkMonth);
 setInterval(checkMonth,60000);
 const watch = $('watch');
-watch.onclick = () => nest.replay();
+watch.onclick = () => { if(naturalActive){const e=natureDiscoveries(bees?'bees':'ants',selected()?.total||0).filter(e=>e.kind==='cycle').at(-1); if(e)nature.replay(e); else openJournal();} else nest.replay(); };
 const caption = $('caption');
 const labels = {
   lit: 'Building',
@@ -469,7 +528,8 @@ function reset() {
   round = null;
   scene.classList.remove('finished');
   document.body.classList.remove('focus');
-  scene.replaceChildren(garden, hiveElement, watch, caption);
+  resetVisual();
+  scene.replaceChildren(garden, hiveElement, natureHost, watch, caption);
   caption.textContent = 'Quiet time grows your colony';
   $('hud').hidden = $('live').hidden = $('result').hidden = true;
   $('summary').hidden = $('setup').hidden = false;
@@ -620,7 +680,7 @@ function tick(initial) {
       const ratio = round.level / round.target;
       const g = construction(selected(), round.earned);
       const response=round.meadow?.(round.last,input,round.target,g.work,g.helpers);
-      nest.show(g.work, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, g.helpers, (selected().total || 0) + round.earned,response);
+      visualShow(g, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, (selected().total || 0) + round.earned,response,true,round.state==='lit'&&Number.isFinite(input)&&input<round.target&&!response?.missing);
       dashboard(g);
       const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
       const intro=bees?restoration(g.work):colonyRestoration(g.work);
@@ -774,6 +834,7 @@ function finish() {
   $('result').querySelector('details').open = false;
   scene.classList.add('finished');
   nest.stop();
+  resetVisual();
   document.body.classList.remove('focus');
   const map = document.createElement('div');
   map.className = 'revealMap';

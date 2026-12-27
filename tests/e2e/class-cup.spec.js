@@ -48,7 +48,7 @@ test('standalone guest rounds', async ({ page }, info) => {
   page.on('request', (req) => {
     if (
       req.method() !== 'GET' ||
-      !/^\/(class-cup\.html|class-cup(-hive|-nest|-ecosystem)?\.mjs\?v=[a-f0-9]{8}|class-cup\.css\?v=[a-f0-9]{8}|class-cup-(round|nest|art|growth)\.mjs|assets\/honey-kingdom\/founders\.webp|assets\/colonyquest\/ecosystem\/[a-z-]+\.webp|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
+      !/^\/(class-cup\.html\?art=classic|class-cup(-hive|-nest|-ecosystem|-nature)?\.mjs\?v=[a-f0-9]{8}|class-cup\.css\?v=[a-f0-9]{8}|class-cup-(round|nest|art|growth)\.mjs|assets\/honey-kingdom\/founders\.webp|assets\/colonyquest\/ecosystem\/[a-z-]+\.webp|assets\/colonyquest\/(living-underground|living-chamber|pip-worker|queen|guardian)\.webp|lessonscope-logo\.svg)$/.test(
         new URL(req.url()).pathname + new URL(req.url()).search,
       )
     )
@@ -68,7 +68,7 @@ test('standalone guest rounds', async ({ page }, info) => {
     ).toBe(true);
   };
   await page.setViewportSize({ width: 1280, height: 720 });
-  const res = await page.goto('/class-cup.html');
+  const res = await page.goto('/class-cup.html?art=classic');
   expect(res.headers()['permissions-policy']).toContain('microphone=(self)');
   const click = (id) => page.locator('#' + id).click();
   const create = async (name) => {
@@ -161,7 +161,7 @@ test('cancel permission, lose signal, switch applications and recover without ba
   await page.clock.install({ time: new Date(base) });
   await page.clock.pauseAt(new Date(base + 5000));
   await page.addInitScript(mockDevice);
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Cloud Mint');
   await page.press('#nickname', 'Enter');
   await page.click('#confirmHabitat');
@@ -257,7 +257,7 @@ test('live low-level Web Audio signal earns time without hardware', async ({
       },
     });
   });
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Blue Pebble');
   await page.press('#nickname', 'Enter');
   await page.click('#confirmHabitat');
@@ -275,7 +275,7 @@ test('optional local saving, map, long practice and removal', async ({
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install();
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Honeydew');
   await page.press('#nickname', 'Enter');
   await page.check('#keep');
@@ -300,7 +300,7 @@ test('focus view digs, sleeps and resumes without banking practice', async ({
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install();
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Builders');
   await page.press('#nickname', 'Enter');
   await page.click('#manual');
@@ -351,7 +351,7 @@ test('workers carry soil, sleep when noisy and wake on a real animation frame', 
       }),
     ),
   );
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.click('#confirmHabitat');
   await page.evaluate(() => {
     window.calls = 1;
@@ -390,7 +390,7 @@ test('an egg opens, a helper joins the dig and paused practice cannot hatch more
   const base = Date.now();
   await page.clock.install({ time: new Date(base) });
   await page.clock.pauseAt(new Date(base + 5000));
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Builders');
   await page.press('#nickname', 'Enter');
   await page.click('#manual');
@@ -420,7 +420,7 @@ test('large hatch preview works without a class or mic and replays with reduced 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install();
   await page.addInitScript(mockDevice);
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   const demo = page.locator('#garden .helper').last();
   await expect(demo).toBeHidden();
   await page.click('#watch');
@@ -542,7 +542,7 @@ test('ColonyQuest artwork is visible in the rendered nest', async ({
       }),
     ),
   );
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   const scene = page.locator('#garden');
   await expect(scene.locator('image[href$="pip-worker.webp"]')).toHaveCount(1);
   await expect(scene.locator('image[href$="queen.webp"]')).toHaveCount(1);
@@ -579,7 +579,7 @@ test('saved districts, guards and live weekly target survive a reload', async ({
   page,
 }) => {
   await page.addInitScript(mockDevice);
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.evaluate(async () => {
     const { weekKey } = await import('/class-cup-growth.mjs');
     sessionStorage.setItem(
@@ -617,7 +617,7 @@ test('saved districts, guards and live weekly target survive a reload', async ({
 test('teachers can view last month’s winner and switch back to the Weekly Cup', async ({
   page,
 }) => {
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.evaluate(async () => {
     const { weekKey, monthKey, record } = await import('/class-cup-growth.mjs');
     const today = new Date();
@@ -656,7 +656,7 @@ test('Honey Kingdom previews, locks by class, responds to sound and reopens next
   test.setTimeout(90000);
   await page.clock.install({ time: new Date(2027, 0, 31, 12) });
   await page.addInitScript(mockDevice);
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Hive');
   await page.press('#nickname', 'Enter');
   await page.click('#pickBee');
@@ -730,7 +730,7 @@ test('returning phone loads the meadow even with stale unversioned assets', asyn
   await page.route(/\/class-cup(?:\.css|(?:-hive)?\.mjs)$/, (route) =>
     route.abort(),
   );
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Meadow');
   await page.press('#nickname', 'Enter');
   await page.click('#pickBee');

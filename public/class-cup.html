@@ -9,8 +9,8 @@
     />
     <title>Class Cup · LessonScope</title>
     <link rel="icon" href="/lessonscope-logo.svg" />
-    <link rel="stylesheet" href="/class-cup.css?v=0d6766f3" />
-    <script type="module" src="/class-cup.mjs?v=151e9467"></script>
+    <link rel="stylesheet" href="/class-cup.css?v=45cfdea7" />
+    <script type="module" src="/class-cup.mjs?v=45cfdea7"></script>
   </head>
   <body>
     <header>
@@ -21,7 +21,7 @@
     </header>
     <main>
       <section id="scene">
-        <div id="garden"></div><div id="hive" hidden></div>
+        <div id="garden"></div><div id="hive" hidden></div><div id="natureView" hidden><canvas width="960" height="540" role="img" aria-label="Animated nature habitat"></canvas><div class="nature-event" hidden aria-live="off"><strong></strong><span></span></div></div>
         <button id="watch" type="button">▶ Watch an egg hatch</button>
         <h1 id="caption">Quiet time grows your colony</h1>
       </section>
@@ -59,7 +59,7 @@
             <p id="choiceNote" role="status"></p>
             <button id="confirmHabitat" class="primary wide">Confirm choice</button>
             <button id="map" class="wide">View colony</button>
-            <label for="minutes">Focus time · 75% quiet goal</label>
+            <label for="cameraMode">Nature camera</label><select id="cameraMode"><option value="full">Cinematic events</option><option value="subtle">Subtle events</option><option value="fixed">Fixed wide view</option><option value="classic">Original artwork</option></select><button id="journal" class="wide" type="button">Nature journal</button><label for="minutes">Focus time · 75% quiet goal</label>
             <select id="minutes">
               <option value="2">2 minutes</option><option value="5">5 minutes</option>
               <option value="10">10 minutes</option><option value="15">15 minutes</option>
@@ -83,7 +83,7 @@
           <button id="manual" class="wide">Manual practice · no mic</button>
           <p role="status" id="notice"></p>
           <p>
-            Quiet restores the habitat, one animal at a time. After noise, stay below the target for 15 seconds to bring animals back. Once the queen arrives, each quiet minute hatches another worker. Building speed increases up to 2×. Finish a mic round to bank progress. Practice is just for fun. No audio is recorded or sent.
+            Quiet restores the habitat, one animal at a time. Nature close-ups use accelerated life cycles; noise changes the game habitat, not real biological development. After noise, stay below the target for 15 seconds to bring animals back. Once the queen arrives, each quiet minute hatches another worker. Building speed increases up to 2×. Finish a mic round to bank progress. Practice is just for fun. No audio is recorded or sent.
           </p>
         </div>
         <div id="hud" hidden>
@@ -141,6 +141,7 @@
       </details>
       <form method="dialog"><button class="wide">Close</button></form>
     </dialog>
+    <dialog id="natureJournal"><h2>Nature journal</h2><p id="journalNote"></p><div id="journalEvents"></div><form method="dialog"><button class="wide">Close</button></form></dialog>
     <dialog id="atlas">
       <strong id="atlasName"></strong><h2 id="atlasTitle"></h2>
       <div id="habitat"></div>

@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 async function enter(page) {
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Willow');
   await page.press('#nickname', 'Enter');
   await page.click('#pickBee');
@@ -43,7 +43,7 @@ test('all flowers have reachable landings and every delivery advances the correc
 test('the pond remains active at rest, and a saved map has no running flights', async ({
   page,
 }) => {
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   const report = await page.evaluate(async () => {
     const { createHive, hiveMap } = await import('/class-cup-hive.mjs');
     const container = document.getElementById('hive');

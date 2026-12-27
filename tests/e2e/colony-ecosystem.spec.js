@@ -21,7 +21,7 @@ test('fresh colony is dry, water and wildlife arrive before the queen and worker
     if (r.url().includes('/ecosystem/') && !r.ok())
       errors.push(r.status() + r.url());
   });
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.fill('#nickname', 'Fresh Earth');
   await page.press('#nickname', 'Enter');
   await page.click('#manual');
@@ -83,7 +83,7 @@ test('real microphone route responds to isolated and prolonged noise without era
       }),
     ),
   );
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.click('#confirmHabitat');
   await page.evaluate(() => (window.calls = 1));
   await page.selectOption('#minutes', '5');
@@ -131,7 +131,7 @@ test('each animal stays in place with an exclamation mark then visibly escapes',
 }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.waitForLoadState('networkidle');
   await page.clock.install();
   await page.evaluate(async () => {

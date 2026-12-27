@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 test('animals hold for one second then travel offscreen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/class-cup.html');
+  await page.goto('/class-cup.html?art=classic');
   await page.waitForLoadState('networkidle');
   const results = await page.evaluate(async () => {
     const { createHive } = await import(
