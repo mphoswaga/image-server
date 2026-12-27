@@ -443,10 +443,18 @@ function openJournal(){
   const list=$('journalEvents');list.replaceChildren();
   for(const event of events){
     const btn=document.createElement('button');btn.type='button';btn.className='wide journalEvent';
-    btn.textContent=event.title;btn.onclick=()=>{
+    btn.textContent=event.title;btn.onclick=async()=>{
       $('natureJournal').close();
-      if(cameraMode.value==='classic'){cameraMode.value='full';mapLabel();}
-      if(!nature.replay(event))notice('Nature artwork is loading. Try again in a moment.');
+      if(cameraMode.value==='classic'){cameraMode.value='full';mapLabel(theme);}
+      if(nature.replay(event))return;
+      // A classic view may have never loaded this habitat's artwork. Wait for
+      // the selected habitat, rather than replaying against a different preview.
+      try{
+        await nature.prepare(theme);
+        if(selected()!==c||(bees?'bees':'ants')!==theme||$('setup').hidden||cameraMode.value==='classic')return;
+        if(!naturalActive&&lastVisual)visualShow(...lastVisual);
+        if(!nature.replay(event))notice('Nature artwork is unavailable. Try again in a moment.');
+      }catch{notice('Nature artwork could not load. You can still use the classic habitat.');}
     };
     list.append(btn);
   }

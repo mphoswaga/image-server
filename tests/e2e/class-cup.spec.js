@@ -489,7 +489,10 @@ test('teacher saves a completed round and resumes a private roster without brows
   const url = '/api/rosters/class-cup';
   const saved = await (await page.request.get(url)).json();
   expect(saved.classes[0].total).toBe(120000);
-  await expect(page.locator('#hive')).toBeVisible();
+  await expect(page.locator('#natureView')).toBeVisible();
+  await expect(page.locator('#natureView')).toHaveAttribute('data-theme', 'bees');
+  await expect(page.locator('#natureView')).toHaveAttribute('data-species', /beeworker/);
+  await expect(page.locator('#hive')).toBeHidden();
   await expect(page.locator('#habitats')).toBeHidden();
   const [month] = Object.keys(saved.classes[0].habitats);
   expect(saved.classes[0].habitats[month]).toBe('bees');

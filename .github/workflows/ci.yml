@@ -24,6 +24,8 @@ jobs:
         run: npm ci
       - name: Syntax-check server files and inline front-end scripts
         run: npm run check
+      - name: Syntax-check Class Cup modules
+        run: for file in public/class-cup*.mjs; do node --check "$file" || exit 1; done
       - name: Wallet money-path tests (reserve/capture/release, idempotency)
         run: npm test
 
@@ -40,4 +42,19 @@ jobs:
           node-version: '20'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test class-cup.spec.js teach-live.spec.js practice-bridge.spec.js install-app.spec.js --project=windows-100
+      - run: npx playwright test teach-live.spec.js practice-bridge.spec.js install-app.spec.js --project=windows-100
+
+  class-cup-browser:
+    name: Class Cup habitats, storage, sound and animation (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test class-cup.spec.js class-cup-complete.spec.js colony-ecosystem.spec.js honey-escape.spec.js honey-meadow.spec.js immersive-cup.spec.js nature.spec.js --project=windows-100
