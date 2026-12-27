@@ -934,25 +934,30 @@ body.focus {
 #hive {width:100%;position:relative;container-type:size;aspect-ratio:16/9;background:#251409;overflow:hidden}
 #scene:has(#hive:not([hidden])) {background:radial-gradient(#624021,#1e1008)}
 .focus #hive {height:100%}
-.comb {position:relative;width:100%;aspect-ratio:1672/941;overflow:hidden;background:center/cover url('/assets/honey-kingdom/hollow.webp');isolation:isolate}
+.comb {container-type:size;position:relative;width:100%;aspect-ratio:1672/941;overflow:hidden;background:center/cover url('/assets/honey-kingdom/hollow.webp');isolation:isolate}
 #hive .comb {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100cqw,177.68cqh)}
 .wax,.sunflecks {position:absolute;inset:0}
 .wax {background:center/cover url('/assets/honey-kingdom/palace.webp');opacity:0;transition:transform .6s,opacity .7s}
 .full .complete {opacity:1}
-.flight,.birth {position:absolute;left:0;top:0;width:var(--size);aspect-ratio:1.5;animation:forage var(--duration) var(--delay) ease-in-out infinite;will-change:transform}
+.flight,.birth {position:absolute;left:var(--a);top:var(--b);width:var(--size);aspect-ratio:1.5;animation:forage var(--duration) var(--delay) ease-in-out infinite;will-change:transform}
 .lane0 {--a:6%;--b:24%;--c:18%;--d:44%}
 .lane1 {--a:78%;--b:57%;--c:57%;--d:70%}
 .lane2 {--a:14%;--b:74%;--c:32%;--d:62%}
 .lane3 {--a:85%;--b:22%;--c:63%;--d:5%}
 @keyframes forage {
-  0%,100% {left:var(--a);top:var(--b);transform:scaleX(1)}
-  25% {transform:translateY(-16%) rotate(-7deg)}
-  47% {left:var(--c);top:var(--d);transform:scaleX(1)}
-  52% {left:var(--c);top:var(--d);transform:scaleX(-1)}
-  80% {transform:translateY(13%) scaleX(-1)}
-  97% {left:var(--a);top:var(--b);transform:scaleX(-1)}
+  0%,100% {transform:translate(0,0) scaleX(var(--dir,1))}
+  25% {transform:translate(var(--midX),var(--midY)) scaleX(var(--dir,1)) rotate(-7deg)}
+  47% {transform:translate(var(--dx),var(--dy)) scaleX(var(--dir,1))}
+  52% {transform:translate(var(--dx),var(--dy)) scaleX(var(--back,-1))}
+  80% {transform:translate(var(--midX),calc(var(--midY) + 6cqh)) scaleX(var(--back,-1))}
+  97% {transform:translate(0,0) scaleX(var(--back,-1))}
 }
-.lane1,.lane3 {animation-direction:reverse}
+.lane0 {--midX:10cqw;--midY:4cqh;--dx:15cqw;--dy:19cqh}
+.lane1 {--midX:-10cqw;--midY:4cqh;--dx:-21cqw;--dy:13cqh}
+.lane2 {--midX:9cqw;--midY:-11cqh;--dx:18cqw;--dy:-12cqh}
+.lane3 {--midX:-12cqw;--midY:-13cqh;--dx:-22cqw;--dy:-17cqh}
+.lane1,.lane3 {--dir:-1;--back:1}
+.busy .flight {width:calc(var(--size) * .72)}
 .wings {position:absolute;inset:0;background:url('/assets/honey-kingdom/flight.webp') 0 0/200% 200%;animation:wingbeat .14s steps(1) infinite}
 .flight:nth-child(even) .wings,.birth .wings {background-position-y:100%}
 @keyframes wingbeat {50% {background-position-x:100%}}
@@ -973,3 +978,11 @@ body.focus {
 .comb.sleeping * {animation-play-state:paused!important}
 .comb.sleeping {filter:brightness(.74)}
 @media(prefers-reduced-motion:reduce){.comb .flight {left:var(--a);top:var(--b);animation:none}.comb .flight .wings,.comb .sunflecks i,.comb .ripples {animation:none}.comb .wax{transition:none}}
+
+.crownLight,.jarLight,.forgeSpark {position:absolute;width:4%;aspect-ratio:1;background:radial-gradient(white,#ffdf7a80 20%,transparent 68%);pointer-events:none;animation:glint 4s ease-in-out infinite}
+.crownLight {left:46.7%;top:29.5%}
+.jarLight {left:73%;top:12%;animation-delay:-2s}
+.forgeSpark {left:83%;top:48%;animation:forgeSpark 2s infinite}
+@keyframes glint {0%,65%,100%{transform:scale(.1);opacity:0}78%{transform:scale(1.3);opacity:1}}
+@keyframes forgeSpark {0%,60%,100%{opacity:0}66%{opacity:1}98%{transform:translate(35%,-130%) scale(.2);opacity:0}}
+@media(prefers-reduced-motion:reduce){.comb .shell,.crownLight,.jarLight,.forgeSpark{display:none}}

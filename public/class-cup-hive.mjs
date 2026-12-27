@@ -26,10 +26,12 @@ function bee(index) {
 }
 function build(el) {
   el.innerHTML = `<div class="comb" role="img">
-    <div class="wax throne" ></div>
-    ${shapes.map((points,i)=>`<div class="wax cell" ></div>`).join('')}
+    <div class="wax throne"></div>
+    ${shapes.map((points,i)=>`<div class="wax cell"></div>`).join('')}
     <div class="wax complete"></div>
     <div class="ripples"></div>
+    <div class="jarLight"></div><div class="crownLight"></div>
+    <div class="forgeSpark"></div>
     <div class="sunflecks">${Array.from({length:16},(_,i)=>`<i></i>`).join('')}</div>
     ${Array.from({length:9},(_,i)=>bee(i)).join('')}
     <div class="birth"><div class="shell"></div><i class="wings"></i></div>
@@ -53,16 +55,25 @@ function build(el) {
 }
 export function createHive(el) {
   let stage, previous, last, flights, cells;
+  let releaseEgg;
   function replay() {
     if (!stage) return;
     const birth = stage.querySelector('.birth');
     birth.classList.remove('hatching');
     void birth.offsetWidth;
     birth.classList.add('hatching');
+    clearTimeout(releaseEgg);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+      releaseEgg = setTimeout(() => birth.classList.remove('hatching'),1800);
   }
   return {
     replay,
-    stop() { el.hidden = true; previous = last = null; },
+    stop() {
+      el.hidden = true;
+      clearTimeout(releaseEgg);
+      stage?.querySelector('.birth').classList.remove('hatching');
+      previous = last = null;
+    },
     show(ms,state,ratio,helpers=0,quiet=0) {
       el.hidden = false;
       if (!stage) {
@@ -80,14 +91,18 @@ export function createHive(el) {
       stage.classList.toggle('slow',state==='dim');
       stage.classList.toggle('bloom',quiet >= 90000 && quiet%90000<10000);
       stage.classList.toggle('full',level>=6);
+      stage.classList.toggle('busy',helpers>=4);
       stage.setAttribute('aria-label', 'Honey Kingdom · Queen and '+(1+helpers)+' workers · '+level+' rooms');
-      stage.querySelector('.throne').style.opacity = Math.min(1,step*2);
+      stage.querySelector('.throne').style.opacity = step >= 1 ? 1 : 0;
       cells.forEach((cell,i)=>{
         const progress = Math.min(1,Math.max(0,step-i));
         cell.style.opacity = Math.min(1,progress*2);
         cell.style.transform = 'scale(' + (.68+.32*progress) + ')';
       });
       stage.querySelector('.ripples').hidden = level<4;
+      stage.querySelector('.jarLight').hidden = level<3;
+      stage.querySelector('.crownLight').hidden = level<1;
+      stage.querySelector('.forgeSpark').hidden = level<6;
       flights.forEach((f,i)=>f.hidden = i>helpers);
       const awards = stage.querySelector('.trophies');
       awards.textContent = crowns ? '⬢ '.repeat(Math.min(8,crowns)) + '· '+crowns+' '+(crowns===1?'hive':'hives') : '';

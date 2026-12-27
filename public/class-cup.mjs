@@ -255,7 +255,7 @@ $('editor').onsubmit = (event) => {
   else session.selected = session.classes.push({ name }) - 1;
   persist();
   refresh();
-  $('start').focus();
+  ($('start').disabled ? $('pickAnt') : $('start')).focus();
 };
 $('classes').onchange = () => {
   session.selected = $('classes').selectedIndex;
@@ -340,7 +340,7 @@ $('map').onclick = () => {
     g.level +
     ' · ' +
     g.crowns +
-    ' completed district' +
+    (bees ? ' completed hive' : ' completed district') +
     (g.crowns === 1 ? '' : 's');
   let previous = false;
   const toggle = $('previousDistrict');
@@ -349,7 +349,7 @@ $('map').onclick = () => {
   const picker = $('districtList');
   $('districtPicker').hidden = !currentDistrict;
   picker.replaceChildren(...Array.from({length: currentDistrict+1}, (_,i) =>
-    new Option('District ' + (i+1), String(i))));
+    new Option((bees ? 'Hive ' : 'District ') + (i+1), String(i))));
   picker.value = String(currentDistrict);
   $('inventory').textContent = supplies(settlement(total, selected().total || 0));
   picker.onchange = () => district(Number(picker.value));
@@ -363,8 +363,8 @@ $('map').onclick = () => {
     }));
     drawHome($('habitat'), previous ? (index+1) * 1800000 : total);
     toggle.textContent = previous
-      ? 'Return to current district'
-      : 'Show completed district';
+      ? (bees ? 'Return to current hive' : 'Return to current district')
+      : (bees ? 'Show completed hive' : 'Show completed district');
   }
   district();
   toggle.onclick = () => {
@@ -426,7 +426,7 @@ $('confirmHabitat').onclick = async () => {
   }
 };
 function checkMonth() {
-  if (!round && !choosing && shownMonth !== monthKey()) {
+  if (!round && !choosing && !$('setup').hidden && shownMonth !== monthKey()) {
     release();
     mapLabel();
   }

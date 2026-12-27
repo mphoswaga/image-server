@@ -616,6 +616,13 @@ test('Honey Kingdom previews, locks by class, responds to sound and reopens next
   await expect(page.locator('#habitats')).toBeHidden();
   await page.evaluate(()=>window.calls=1);
   await page.click('#start');
+  for (const [width,height] of [[390,844],[844,390],[1366,768]]) {
+    await page.setViewportSize({width,height});
+    const rect = await page.locator('#hive .comb').boundingBox();
+    expect(rect.width).toBeGreaterThan(width*.4);
+    expect(rect.height).toBeGreaterThan(140);
+    expect(rect.width).toBeLessThanOrEqual(width+1);
+  }
   await page.clock.runFor(61000);
   await expect(page.locator('#hive .flight:visible')).toHaveCount(2);
   await page.evaluate(()=>window.input=.15);
