@@ -310,7 +310,7 @@
   grid-column: 1/-1;
   flex-wrap: wrap;
 }
-#app .lesson-desk-actions button {
+#app .lesson-desk-actions :is(button, a) {
   flex: 1 1 auto;
   background: white;
   color: #17463a;
@@ -321,7 +321,7 @@
   justify-content: center;
   min-height: 48px;
 }
-#app .lesson-desk-actions button:hover,
+#app .lesson-desk-actions :is(button, a):hover,
 #app #modeSelect .mode-card:hover {
   background: #edf6ee;
   border-color: #51967b;
@@ -484,7 +484,7 @@
   #app #modeSelect .mc-sub {
     font-size: 13px;
   }
-  #app .lesson-desk-actions button {
+  #app .lesson-desk-actions :is(button, a) {
     flex: 1 1 44%;
     font-size: 13px;
   }

@@ -442,6 +442,10 @@ test('teacher saves a completed round and resumes a private roster without brows
   await expect(page.locator('#deskClassCup')).toBeVisible();
   await expect(page.locator('#deskClassCup')).toHaveAttribute('href', '/class-cup.html');
   await expect(page.locator('#classCupLink')).toBeVisible();
+  await page.locator('#findTask').click();
+  await page.locator('#taskQuery').fill('quiet');
+  await expect(page.locator('#taskResults')).toContainText('Class Cup');
+  await page.locator('#taskClose').click();
   await page.locator('#classCupLink').click();
   await expect(page).toHaveURL(/\/class-cup\.html$/);
   await page.click('#accountClasses');

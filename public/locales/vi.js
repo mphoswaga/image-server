@@ -33,7 +33,6 @@ window.LessonScopeVietnamese = {
   "Teach and assess": "Giảng dạy và đánh giá",
   "Play a game": "Chơi trò chơi",
   "Class Cup": "Cúp lớp học",
-  "Quiet time grows your colony": "Giữ yên lặng để phát triển đàn kiến",
   "Grow an ant colony with quiet classroom time.": "Phát triển đàn kiến khi lớp học giữ yên lặng.",
   "To mark": "Cần chấm",
   "Find a class": "Tìm lớp",
