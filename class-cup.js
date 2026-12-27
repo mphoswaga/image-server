@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DATA_DIR, writeJsonAtomic } = require('./storage');
-const { record } = require('./public/class-cup-growth.mjs');
+const { record, weekMonths } = require('./public/class-cup-growth.mjs');
 const { result } = require('./public/class-cup-round.mjs');
 const endpoint = '/api/rosters/class-cup';
 function file(uid, id) {
@@ -41,7 +41,7 @@ function register(app, auth, roster, limit) {
   });
   app.post(endpoint, auth, limit, (req, res) => {
     res.set('Cache-Control', 'private, no-store');
-    const { id, token, ms, length, week } = req.body || {};
+    const { id, token, ms, length, week, month } = req.body || {};
     if (
       !req.is('application/json') ||
       !/^[a-f0-9-]{36}$/.test(String(token)) ||
@@ -52,6 +52,7 @@ function register(app, auth, roster, limit) {
       ms > length ||
       typeof week !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}$/.test(week) ||
+      (month !== undefined && !weekMonths(week).includes(month)) ||
       !(Math.abs(Date.parse(week) - Date.now()) < 9 * 86400000)
     )
       return res.status(400).json({ error: 'Invalid round' });
@@ -60,7 +61,7 @@ function register(app, auth, roster, limit) {
     const state = load(req.userId, r);
     state.recent ??= [];
     if (!state.recent.includes(token)) {
-      record(state, result(ms, false, length), length, week);
+      record(state, result(ms, false, length), length, week, month);
       state.updated = new Date().toISOString();
       state.recent = [token, ...state.recent.slice(0, 127)];
       writeJsonAtomic(file(req.userId, r.id), state);

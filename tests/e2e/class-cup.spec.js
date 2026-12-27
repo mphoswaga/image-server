@@ -559,3 +559,27 @@ test('saved districts, guards and live weekly target survive a reload', async ({
   await page.click('#void');
   await expect(page.locator('#hud')).toBeHidden();
 });
+
+test('teachers can view last month’s winner and switch back to the Weekly Cup', async ({page}) => {
+  await page.goto('/class-cup.html');
+  await page.evaluate(async () => {
+    const {weekKey,monthKey,record} = await import('/class-cup-growth.mjs');
+    const today = new Date();
+    const last = new Date(today.getFullYear(),today.getMonth()-1,15);
+    const oak = {name:'Oak'}, pine = {name:'Pine'};
+    record(oak,{ms:90000},120000,weekKey(last),monthKey(last));
+    record(pine,{ms:120000},120000,weekKey(today),monthKey(today));
+    sessionStorage.setItem('lessonscope.class-cup.v1',JSON.stringify({
+      classes:[oak,pine],selected:0,target:25
+    }));
+  });
+  await page.reload();
+  await page.click('#summary');
+  await page.click('#monthly');
+  await expect(page.locator('#champion')).toContainText('Pine · 1000 points');
+  await page.click('#past');
+  await expect(page.locator('#champion')).toHaveText('Winner · Oak · 750 points');
+  await expect(page.locator('#ranking tbody tr')).toHaveCount(1);
+  await page.click('#weekly');
+  await expect(page.locator('#champion')).toContainText('Leading this week · Pine');
+});

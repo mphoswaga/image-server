@@ -208,3 +208,34 @@ test('permanent district upgrades, resources, events and weekly projection',()=>
   record(c,result(50000,false),120000,'wk');
   assert.equal(predicted,standings([c],'wk')[0].points);
 });
+
+const { monthKey, monthlyStandings } = require('../public/class-cup-growth.mjs');
+test('calendar cups split New Year week, retain weekly scores and weight all rounds', () => {
+  const a = { name: 'Oak' }, b = { name: 'Pine' };
+  const week = '2026-12-28';
+  assert.equal(monthKey(new Date(2027, 0, 31), -1), '2026-12');
+  record(a, result(120000, false), 120000, week, '2026-12');
+  record(a, result(0, false), 120000, week, '2027-01');
+  record(a, result(300000, false), 300000, '2027-01-04', '2027-01');
+  record(b, result(300000, false), 420000, '2027-01-11', '2027-01');
+  record(b, result(120000, true), 120000, week, '2026-12');
+  const classes = JSON.parse(JSON.stringify([a,b]));
+  assert.equal(standings(classes,week)[0].points,500);
+  const dec = monthlyStandings(classes,'2026-12');
+  assert.equal(dec.incomplete,false);
+  assert.deepEqual(dec.rows.map(r=>r.points),[1000]);
+  const jan = monthlyStandings(classes,'2027-01');
+  assert.deepEqual(jan.rows.map(r=>[r.rank,r.points]),[[1,714],[1,714]]);
+  assert.deepEqual(monthlyStandings(classes,'2027-02').rows,[]);
+});
+test('older weeks spanning months are flagged without counting them twice', () => {
+  const c = {};
+  record(c,result(90000,false),120000,'2026-12-14');
+  record(c,result(30000,false),120000,'2026-12-28');
+  record(c,result(60000,false),120000,'2026-12-28','2027-01');
+  const dec = monthlyStandings([c],'2026-12');
+  assert.equal(dec.incomplete,true);
+  assert.equal(dec.rows[0].points,750);
+  assert.equal(monthlyStandings([c],'2027-01').rows[0].points,500);
+  assert.equal(standings([c],'2026-12-28')[0].points,375);
+});

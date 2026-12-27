@@ -334,7 +334,7 @@ th {
   font-size: 26px;
   margin-bottom: 14px;
 }
-#ranking tr:first-child td {
+#ranking tr.firstPlace td {
   font-weight: 700;
   color: #106353;
 }
@@ -915,3 +915,10 @@ body.focus {
 @keyframes forge {50%{transform:rotate(54deg)}}
 @keyframes falling {from{transform:translate(12px,-130px);opacity:0}30%{opacity:.85}to{transform:translate(-20px,100px);opacity:0}}
 @keyframes glimmer {from{opacity:.2}to{transform:translate(25px,-36px);opacity:1}}
+
+#period {margin:14px 0 8px; padding:4px; background:#e8f0eb; border-radius:14px}
+#period button {flex:1; background:transparent; border:0; color:#17473e; padding:10px 5px}
+#period button[aria-pressed="true"] {background:white; box-shadow:0 1px 4px #183e3226}
+#cup #past,#cup #now {flex:1; padding:9px 4px}
+#champion {margin:6px 0 12px; color:#105746; font-size:20px; font-weight:750}
+#partial {font-size:14px; color:#784310; margin-bottom:12px}

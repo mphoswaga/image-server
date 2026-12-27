@@ -3,7 +3,7 @@ import {
   construction,
   record,
   standings,
-  weekKey,
+  weekKey, monthKey, monthlyStandings,
   milestones, roomName, settlement, cupScore,
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
@@ -243,24 +243,42 @@ function winners(rows) {
     .map((r) => r.name)
     .join(' & ');
 }
+let monthly = false;
 function board(offset) {
-  const week = weekKey(new Date(), offset);
-  const rows = standings(session.classes, week);
-  $('week').textContent = 'Week starting ' + week;
+  const today = new Date();
+  const week = weekKey(today, offset);
+  const { rows, incomplete } = monthly
+    ? monthlyStandings(session.classes, monthKey(today, offset))
+    : { rows: standings(session.classes, week), incomplete: false };
+  $('weekly').setAttribute('aria-pressed', String(!monthly));
+  $('monthly').setAttribute('aria-pressed', String(monthly));
+  $('past').textContent = monthly ? 'Last month' : 'Last week';
+  $('now').textContent = monthly ? 'This month' : 'This week';
+  $('partial').hidden = !incomplete;
+  $('week').textContent = monthly
+    ? new Date(today.getFullYear(), today.getMonth() + offset, 1)
+        .toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+    : 'Week starting ' + week;
   $('past').disabled = offset === -1;
   $('now').disabled = offset === 0;
   const body = $('ranking').tBodies[0];
   body.replaceChildren();
   for (const r of rows) {
     const tr = body.insertRow();
+    if (r.rank === 1) tr.className = 'firstPlace';
     for (const v of [r.rank, r.name, r.points, r.points / 10 + '%', r.level])
       tr.insertCell().textContent = v;
   }
   const names = winners(rows);
+  const period = monthly ? 'month' : 'week';
+  const title = offset ? (rows[1]?.rank === 1 ? 'Joint winners' : 'Winner')
+    : (rows[1]?.rank === 1 ? 'Joint leaders' : 'Leading this ' + period);
   $('champion').textContent = names
-    ? (offset ? 'Game choice this week · ' : 'Leading for next week · ') + names
-    : 'No quiet time banked this week.';
+    ? (incomplete ? 'Partial results' : title) + ' · ' + names + ' · ' + rows[0].points + ' points'
+    : 'No quiet time recorded for this ' + period + '.';
 }
+$('weekly').onclick = () => { monthly = false; board(0); };
+$('monthly').onclick = () => { monthly = true; board(0); };
 $('past').onclick = () => board(-1);
 $('now').onclick = () => board(0);
 $('summary').onclick = () => {
@@ -559,7 +577,9 @@ function begin(manual, input = 0) {
   document.querySelector('progress').max = length;
   $('goal').textContent = time(length * 0.75);
   round = new Round(performance.now(), session.target, manual, length);
-  round.week = weekKey();
+  const started = new Date();
+  round.week = weekKey(started);
+  round.month = monthKey(started);
   round.rival = standings(session.classes.filter(c => c !== selected()), round.week)[0];
   $('hud').hidden = false;
   $('noise').hidden = $('race').hidden = manual;
@@ -617,10 +637,11 @@ function finish() {
       ms: score.ms,
       length: round.length,
       week: round.week,
+      month: round.month,
     });
   const week = round.week;
   const goal = time(round.length * 0.75);
-  record(selected(), score, round.length, week);
+  record(selected(), score, round.length, week, round.month);
   round = null;
   persist();
   $('kind').textContent = score.manual

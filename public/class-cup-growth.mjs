@@ -31,7 +31,43 @@ export function weekKey(date = new Date(), offset = 0) {
     String(d.getDate()).padStart(2, '0'),
   ].join('-');
 }
-export function record(c, score, length, week) {
+export function monthKey(date = new Date(), offset = 0) {
+  const d = new Date(date.getFullYear(), date.getMonth() + offset, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+// Week keys represent local calendar dates. Use UTC arithmetic on those
+// strings so the server and the teacher agree even across DST changes.
+export function weekMonths(week) {
+  const monday = Date.parse(week);
+  if (!Number.isFinite(monday)) return [];
+  const sunday = new Date(monday + 6 * 86400000).toISOString().slice(0, 7);
+  const first = week.slice(0, 7);
+  return first === sunday ? [first] : [first, sunday];
+}
+
+export function monthlyStandings(classes, month) {
+  let incomplete = false;
+  const totals = classes.map(c => {
+    let earned = 0, length = 0;
+    for (const [week, w] of Object.entries(c.weeks || {})) {
+      const months = weekMonths(week);
+      if (!months.includes(month)) continue;
+      // Keep full weeks usable, including those saved before monthly scoring.
+      const part = months.length === 1 ? w : w.months?.[month];
+      if (months.length > 1 && months.reduce((sum, m) =>
+        sum + (w.months?.[m]?.length || 0), 0) < w.length) incomplete = true;
+      if (part) {
+        earned += part.earned;
+        length += part.length;
+      }
+    }
+    return { ...c, weeks: { [month]: { earned, length } } };
+  });
+  return { rows: standings(totals, month), incomplete };
+}
+
+export function record(c, score, length, week, month) {
   if (score.manual) {
     c.practice = score;
     return;
@@ -43,6 +79,13 @@ export function record(c, score, length, week) {
   const w = (c.weeks[week] ??= { earned: 0, length: 0 });
   w.earned += score.ms;
   w.length += length;
+  const months = weekMonths(week);
+  if (months.length > 1 && months.includes(month)) {
+    w.months ??= {};
+    const part = (w.months[month] ??= { earned: 0, length: 0 });
+    part.earned += score.ms;
+    part.length += length;
+  }
 }
 export function standings(classes, week) {
   const rows = classes
