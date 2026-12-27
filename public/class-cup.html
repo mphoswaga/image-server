@@ -17,7 +17,7 @@
       <div class="brand">
         <img src="/lessonscope-logo.svg" alt="LessonScope" />Class Cup
       </div>
-      <button id="summary">Weekly Cup</button>
+      <button id="summary">Cup standings</button>
     </header>
     <main>
       <section id="scene">
@@ -116,16 +116,21 @@
       <span id="privacy" role="status">Private guest session · Closing this tab can erase progress.</span>
     </footer>
     <dialog id="cup">
-      <h2>Weekly Cup</h2>
+      <h2>Cup standings</h2>
+      <div class="row" id="period" role="group" aria-label="Competition">
+        <button id="weekly" aria-pressed="true">Weekly Cup</button>
+        <button id="monthly" aria-pressed="false">Monthly Cup</button>
+      </div>
       <div class="row"><button id="past">Last week</button><button id="now">This week</button></div>
       <p id="week"></p>
+      <div id="champion" role="status"></div>
+      <p id="partial" hidden>Some older rounds were saved only by week. Weeks spanning two months are excluded where round dates are missing.</p>
       <table id="ranking">
         <thead><tr><th>Rank</th><th>Class</th><th>Points</th><th>Quiet %</th><th>Level</th></tr></thead>
         <tbody></tbody>
       </table>
-      <b id="champion"></b>
       <p>1,000 points means 100% quiet. Completed mic rounds in this group count, weighted by duration. Ties share first place. Agree on the same volume target before playing.</p>
-      <details><summary>Latest rounds</summary>
+      <details><summary>Latest rounds across all dates</summary>
         <table id="latest"><thead><tr><th>Class</th><th>Within target</th><th>Practice only</th></tr></thead><tbody></tbody></table>
       </details>
       <form method="dialog"><button class="wide">Close</button></form>
