@@ -1098,3 +1098,136 @@ body.focus {
 .journalEvent{text-align:left}
 #cameraMode {width:100%}
 @media(max-height:480px){.nature-event{bottom:5px;padding:5px 10px}.nature-event strong{font-size:14px}.nature-event span{font-size:11px}}
+
+/* Immersive Class Cup theatre. A compact, separate control rail leaves the
+   picture unobstructed; the full dashboard is an optional overlay. */
+body.focus {background:#17140e;overscroll-behavior:none}
+.focus main {
+  grid-template-rows:minmax(0,1fr) auto;
+  min-height:0;
+  overflow:hidden;
+  background:#17140e;
+}
+.focus #scene {min-height:0;overflow:hidden}
+.focus #panel {
+  position:relative;z-index:3;min-height:0;
+  padding:5px max(12px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:#12201f;color:#fff7de;
+  border-top:1px solid #ffffff1c;
+  align-content:center;
+}
+.focus #live:not([hidden]) {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;gap:6px 14px;min-height:42px;
+}
+.focus #statusLine {display:flex;align-items:center;gap:clamp(10px,1.7vw,24px);min-width:0}
+.focus #live #clock {
+  flex:none;min-width:2.65em;font-size:clamp(25px,2.3vw,36px);
+  line-height:1.08;letter-spacing:-.045em;text-align:left;
+}
+.focus #signal {min-width:0;gap:8px;flex:1}
+.focus #signal::before {width:9px;height:9px;box-shadow:0 0 8px currentColor}
+.focus #signal h1 {
+  font-size:clamp(14px,1.5vw,22px);line-height:1.15;
+  margin:0;font-weight:650;text-wrap:balance;
+}
+.focus #actions {
+  display:flex;flex-direction:row;align-items:center;gap:6px;
+  grid-column:2;grid-row:1;min-width:0;
+}
+.focus #actions button {
+  flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:40px;padding:7px 12px;white-space:nowrap;
+  font-size:clamp(12px,1.1vw,15px);line-height:1.1;
+  font-weight:650;border-radius:9px;background:#253633;border:1px solid #ffffff28;
+}
+.focus #actions button:hover {background:#344d47}
+.focus #actions button[aria-expanded="true"],.focus #actions button[aria-pressed="true"] {background:#376053;border-color:#a3d5bf}
+.focus #actions #void {background:#2a2721;border-color:#d7ab9166;color:#fce4d2}
+.focus #actions #void:hover {background:#493129}
+.fullscreenIcon {font-size:23px;font-weight:500;line-height:17px}
+.focus #roundProgress {
+  position:absolute;left:0;bottom:0;width:100%;height:3px;
+  margin:0;border:0;border-radius:0;appearance:none;display:block;
+  background:#ffffff20;accent-color:#9ce2ba;pointer-events:none;
+}
+.focus #roundProgress::-webkit-progress-bar {background:#ffffff20}
+.focus #roundProgress::-webkit-progress-value {background:#9ce2ba}
+.focus #roundProgress::-moz-progress-bar {background:#9ce2ba}
+.focus #roundDetails {
+  position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(100% + 8px);
+  width:min(410px,calc(100vw - 20px));max-height:min(65dvh,440px);overflow:auto;
+  padding:16px 18px;background:#172b28f5;border:1px solid #c3d9b73a;
+  border-radius:14px;box-shadow:0 8px 32px #0007;
+  text-align:left;color:#f6f4e1;font-size:14px;z-index:6;
+}
+.focus #roundDetails #team {display:block;max-width:none;margin:0 0 10px}
+.focus #roundDetails #mode {font-size:10px;letter-spacing:.07em}
+.focus #roundDetails #current {font-size:20px;white-space:normal;line-height:1.2;margin:2px 0 0}
+.focus #roundDetails #hud:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin:0 0 12px;padding:0 0 12px;font-size:14px}
+.focus #roundDetails #noise:not([hidden]) {display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.focus #roundDetails #race:not([hidden]) {display:flex;flex-wrap:wrap;gap:4px 12px}
+.focus #roundDetails #pace {color:#b5eac8;letter-spacing:0;font-size:14px}
+.focus #roundDetails #stores {display:block;font-size:13px;line-height:1.4}
+.focus #roundDetails #quota p {margin:0 0 10px;font-size:14px}
+.focus #roundDetails #dig {display:block;background:none;padding:0;margin:0;max-width:none;color:#f6f4e1;font-size:14px}
+.focus #roundDetails #dig .track {background:#416059}
+.focus #roundDetails #dig #fill {background:#ffd375}
+.focus #roundDetails #crew {display:block;color:#b5d8c9}
+.focus #roundDetails #milestone {display:block;margin:3px 0}
+.focus main:fullscreen {width:100%;height:100%;max-height:none}
+.focus #natureView {background:radial-gradient(ellipse at center,#282015 12%,#18140f 75%)}
+.focus .nature-event {
+  bottom:clamp(7px,2%,18px);max-width:650px;
+  padding:8px 15px;border-radius:10px;background:#172015e8;
+}
+.focus #natureView[data-letterbox="vertical"] .nature-event {
+  top:calc(50% + var(--nature-half-height) + 10px);bottom:auto;
+}
+@media(max-width:650px) {
+  .focus #panel {padding:5px max(8px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  .focus #live:not([hidden]) {gap:4px 6px}
+  .focus #statusLine {gap:6px}
+  .focus #live #clock {font-size:25px}
+  .focus #signal {gap:5px}
+  .focus #signal h1 {font-size:13px}
+  .focus #actions {gap:4px}
+  .focus #actions button {min-height:40px;font-size:12px;padding:6px 8px}
+  .focus #actions #fullscreenToggle {width:40px;padding:0}
+  .focus #fullscreenLabel {display:none}
+  .focus #roundDetails {padding:13px 15px}
+}
+@media(max-width:440px) {
+  .focus #statusLine {justify-content:flex-start}
+  .focus #signal h1 {font-size:12px}
+  .focus #live #clock {font-size:23px}
+  .focus #actions button {padding:6px}
+  .focus[data-round="practice"] #live:not([hidden]) {grid-template-columns:minmax(0,1fr)}
+  .focus[data-round="practice"] #actions {grid-column:1;grid-row:2;justify-content:flex-end}
+  .focus[data-round="practice"] #statusLine {width:100%;justify-content:space-between}
+  .focus[data-round="practice"] #signal {flex:none}
+}
+@media(max-width:345px) {
+  .focus #live:not([hidden]) {grid-template-columns:minmax(0,1fr)}
+  .focus #actions {grid-column:1;grid-row:2;justify-content:flex-end}
+}
+@media(max-height:480px) and (orientation:landscape) {
+  .focus #panel {padding-top:3px;padding-bottom:calc(3px + env(safe-area-inset-bottom))}
+  .focus #live:not([hidden]) {min-height:39px}
+  .focus #actions button {min-height:37px;padding:5px 9px}
+  .focus #roundDetails {max-height:calc(100dvh - 65px)}
+}
+.focus #roundDetails #quota p {color:#d9e9df}
+.focus #natureView[data-letterbox="vertical"]::before {
+  content:"";position:absolute;inset:-36px;z-index:0;pointer-events:none;
+  background-image:var(--nature-ambient);background-size:cover;background-position:center;
+  filter:blur(24px) brightness(.40) saturate(.78);opacity:.7;
+}
+.focus #natureView[data-theme="ants"][data-moisture="dry"] {--nature-ambient:url('/assets/class-cup-nature/ant-colony-dry.webp')}
+.focus #natureView[data-theme="ants"][data-moisture="restored"] {--nature-ambient:url('/assets/class-cup-nature/ant-colony-restored.webp')}
+.focus #natureView[data-theme="bees"][data-moisture="dry"] {--nature-ambient:url('/assets/class-cup-nature/honey-kingdom-dry.webp')}
+.focus #natureView[data-theme="bees"][data-moisture="restored"] {--nature-ambient:url('/assets/class-cup-nature/honey-kingdom-restored.webp')}
+.focus #natureView canvas {z-index:1}
+.focus #natureView .nature-event {z-index:2}
+.focus #practiceLabel {flex:none;color:#a9c5b9;font-size:12px;white-space:nowrap}
+@media(max-width:650px){.focus #practiceLabel {font-size:11px}}

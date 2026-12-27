@@ -476,6 +476,11 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
   if(box.width<1||box.height<1)return;
   const cssW=Math.min(box.width,box.height*W/H),cssH=cssW*H/W;
   canvas.style.width=cssW+'px';canvas.style.height=cssH+'px';
+  // Use empty portrait letterbox space for the educational caption instead
+  // of covering the animal, while preserving the full wide habitat.
+  const verticalGap=(box.height-cssH)/2;
+  host.dataset.letterbox=verticalGap>=76?'vertical':'none';
+  host.style.setProperty('--nature-half-height',(cssH/2)+'px');
   const w=Math.min(1672,Math.max(480,Math.round(cssW*Math.min(1.6,devicePixelRatio||1))));
   if(canvas.width!==w){canvas.width=w;canvas.height=Math.round(w*H/W);}
  }
@@ -554,6 +559,8 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
   if(oldRank===undefined)wet=s.wet;
   state=s;active=true;
   host.hidden=false;host.dataset.rank=String(s.rank);
+  if(host.dataset.theme!==s.theme)host.dataset.theme=s.theme;
+  const moisture=s.rank>=1?'restored':'dry';if(host.dataset.moisture!==moisture)host.dataset.moisture=moisture;
   if(!shown){shown=true;resize();}
   if(s.playing&&(!event||!event.manual)){
    const next=scheduler.update({quiet:s.quiet,rank:s.rank,now,enabled:!skip,healthy:s.healthy,mode:s.camera,active:!!event});

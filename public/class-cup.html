@@ -2,15 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Class Cup · LessonScope</title>
     <link rel="icon" href="/lessonscope-logo.svg" />
-    <link rel="stylesheet" href="/class-cup.css?v=880bc8f2" />
-    <script type="module" src="/class-cup.mjs?v=880bc8f2"></script>
+    <link rel="stylesheet" href="/class-cup.css?v=46093d67" />
+    <script type="module" src="/class-cup.mjs?v=46093d67"></script>
   </head>
   <body>
     <header>
@@ -86,21 +86,30 @@
             Quiet restores the habitat, one animal at a time. Nature close-ups use accelerated life cycles; noise changes the game habitat, not real biological development. After noise, stay below the target for 15 seconds to bring animals back. Once the queen arrives, each quiet minute hatches another worker. Building speed increases up to 2×. Finish a mic round to bank progress. Practice is just for fun. No audio is recorded or sent.
           </p>
         </div>
-        <div id="hud" hidden>
-          <div id="noise"><span id="reading"></span><div id="scale" aria-hidden="true"><i></i></div></div>
-          <div id="race"><strong id="pace"></strong><span id="leader"></span><b id="gap"></b></div>
-          <div id="stores"></div>
+        <div id="live" hidden aria-label="Round controls">
+          <div id="statusLine">
+            <div id="clock" role="timer" aria-label="Time remaining"></div>
+            <div id="signal"></div>
+            <span id="practiceLabel" hidden>Practice only</span>
+          </div>
+          <div id="actions">
+            <button id="detailsToggle" type="button" aria-expanded="false" aria-controls="roundDetails" title="Show round details">Details</button>
+            <button id="fullscreenToggle" type="button" aria-label="Enter full screen" title="Enter full screen" hidden><span class="fullscreenIcon" aria-hidden="true">⛶</span><span id="fullscreenLabel">Full screen</span></button>
+            <button id="toggle" type="button" aria-label="Pause credit">Pause</button>
+            <button id="void" type="button" title="Stop and void this round">Stop &amp; void</button>
+          </div>
+          <progress id="roundProgress" aria-label="Time within target" max="120000"></progress>
         </div>
-        <div id="live" hidden>
-          <div id="team"><strong id="mode"></strong>
-          <h2 id="current"></h2></div><div id="signal"></div>
-          <div id="clock" role="timer"></div>
-          <div id="quota"><progress aria-label="Time within target" max="120000"></progress>
-          <p><b id="earned"></b> within target · Goal <span id="goal"></span></p></div>
+        <aside id="roundDetails" hidden aria-label="Live round details">
+          <div id="team"><strong id="mode"></strong><h2 id="current"></h2></div>
+          <div id="hud" hidden>
+            <div id="noise"><span id="reading"></span><div id="scale" aria-hidden="true"><i></i></div></div>
+            <div id="race"><strong id="pace"></strong><span id="leader"></span><b id="gap"></b></div>
+            <div id="stores"></div>
+          </div>
+          <div id="quota"><p><b id="earned"></b> within target · Goal <span id="goal"></span></p></div>
           <div id="dig"><span id="crew"></span><b id="milestone"></b><div class="track"><div id="fill"></div></div></div>
-          <div id="actions"><button id="toggle" class="wide">Pause credit</button>
-          <button id="void" class="wide">Stop &amp; void</button></div>
-        </div>
+        </aside>
         <div id="result" hidden>
           <strong id="kind"></strong>
           <h2 id="winner"></h2>

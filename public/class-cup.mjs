@@ -10,7 +10,7 @@ import { drawColony } from './class-cup-art.mjs';
 import { createHive, hiveRoom, hiveMap, restoration, meadowResponse, visibleRank } from './class-cup-hive.mjs?v=b596684f';
 import { createNest } from './class-cup-nest.mjs?v=d51f1217';
 import { colonyRestoration, colonyResponse, colonyView } from './class-cup-ecosystem.mjs?v=96145322';
-import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=880bc8f2';
+import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=46093d67';
 import { Round, result } from './class-cup-round.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -523,7 +523,53 @@ function release() {
   $('start').disabled = !selected()?.habitats?.[monthKey()];
 }
 
+// Immersive round chrome. The hidden details keep using the same scoring
+// and progress elements; opening the drawer never pauses or restarts a round.
+const roundMain = document.querySelector('main');
+const detailsToggle = $('detailsToggle'), roundDetails = $('roundDetails');
+const fullscreenToggle = $('fullscreenToggle');
+function setRoundDetails(open, restoreFocus=false) {
+  roundDetails.hidden = !open;
+  detailsToggle.setAttribute('aria-expanded', String(open));
+  detailsToggle.title = open ? 'Hide round details' : 'Show round details';
+  if (restoreFocus) detailsToggle.focus({preventScroll:true});
+}
+detailsToggle.onclick = () => setRoundDetails(roundDetails.hidden);
+scene.addEventListener('pointerdown', () => {
+  if (round && !roundDetails.hidden) setRoundDetails(false);
+});
+document.addEventListener('keydown', e => {
+  if (round && e.key==='Escape' && !roundDetails.hidden) {
+    e.preventDefault();setRoundDetails(false,true);
+  }
+});
+function fullscreenState() {
+  const current = document.fullscreenElement === roundMain;
+  fullscreenToggle.hidden = !(document.fullscreenEnabled && roundMain.requestFullscreen);
+  fullscreenToggle.setAttribute('aria-pressed',String(current));
+  const title = current?'Exit full screen':'Enter full screen';
+  fullscreenToggle.setAttribute('aria-label',title);fullscreenToggle.title=title;
+  $('fullscreenLabel').textContent=current?'Exit full screen':'Full screen';
+}
+function leaveRoundFullscreen() {
+  if(document.fullscreenElement===roundMain)document.exitFullscreen?.().catch(()=>{});
+}
+fullscreenToggle.onclick=async()=>{
+  try {
+    if(document.fullscreenElement===roundMain)await document.exitFullscreen();
+    else if(!document.fullscreenElement)await roundMain.requestFullscreen();
+  } catch {
+    // Some embedded browsers disallow native fullscreen. The immersive
+    // viewport layout remains available even in those browsers.
+  }
+  fullscreenState();
+};
+document.addEventListener('fullscreenchange',fullscreenState);
+fullscreenState();
+
 function reset() {
+  setRoundDetails(false);leaveRoundFullscreen();
+  delete document.body.dataset.round;
   release();
   round = null;
   scene.classList.remove('finished');
@@ -718,12 +764,16 @@ function begin(manual, input = 0) {
   $('mode').textContent = manual ? 'MANUAL PRACTICE · UNRANKED' : 'MIC ROUND';
   $('current').textContent = selected().name;
   document.body.classList.add('focus');
+  document.body.dataset.round=manual?'practice':'mic';
+  setRoundDetails(false);fullscreenState();
   $('signal').append(caption);
   $('setup').hidden = $('summary').hidden = true;
   $('live').hidden = false;
   $('toggle').hidden = !manual;
-  $('toggle').textContent = 'Pause credit';
-  $(manual ? 'toggle' : 'void').focus({ preventScroll: true });
+  $('practiceLabel').hidden = !manual;
+  $('toggle').textContent = 'Pause';
+  $('toggle').setAttribute('aria-label','Pause credit');
+  detailsToggle.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 
   const length = Number($('minutes').value) * 60000;
@@ -750,7 +800,8 @@ $('calibrate').onclick = () => openMic(true);
 $('toggle').onclick = () => {
   paused = !paused;
   round.sample(performance.now(), paused ? 1000 : 0);
-  $('toggle').textContent = paused ? 'Resume credit' : 'Pause credit';
+  $('toggle').textContent = paused ? 'Resume' : 'Pause';
+  $('toggle').setAttribute('aria-label',paused?'Resume credit':'Pause credit');
 };
 $('void').onclick = $('again').onclick = reset;
 // PowerPoint can take focus without obscuring the browser on a second display.
@@ -775,6 +826,8 @@ window.addEventListener('pagehide', () => {
 });
 
 function finish() {
+  setRoundDetails(false);leaveRoundFullscreen();
+  delete document.body.dataset.round;
   release();
   const score = result(round.earned, round.manual, round.length);
   const start = construction(selected());
