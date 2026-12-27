@@ -134,6 +134,9 @@ test('each animal stays in place with an exclamation mark then visibly escapes',
   await page.goto('/class-cup.html?art=classic');
   await page.waitForLoadState('networkidle');
   await page.clock.install();
+  // Lock wall time between assertions: real browser/network overhead must
+  // not count toward the one-second startled pause.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
   await page.evaluate(async () => {
     const url = '/class-cup-nest.mjs';
     const { createNest } = await import(url);

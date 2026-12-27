@@ -20,11 +20,11 @@ const sprites = {
   worm:['underground-defense',[0,1],105], woodlouse:['underground-defense',[3,4],51],
   millipede:['underground-defense',[6,7],93], beetle:['ant-and-beetle-poses',[6,7],57],
   glowworm:['ground-beetle-glowworm-life-stages',[8],62], mole:['mole-life-stages-and-action',[2,3],132],
-  antqueen:['ant-life-stages',[1],72], antworker:['ant-life-stages',[8],43],
+  antqueen:['ant-life-stages',[1],86], antworker:['ant-and-beetle-poses',[3,4,5],69],
   fish:['pond-and-dragonfly-poses',[0,1],56], fish2:['pond-and-dragonfly-poses',[0,1],43],
-  frog:['pond-and-dragonfly-poses',[3,4],59], dragonfly:['pond-and-dragonfly-poses',[7,8],59],
-  butterfly:['butterfly-and-honeybee-poses',[0,1,2],54], beequeen:['honeybee-life-stages',[6],65],
-  beeworker:['butterfly-and-honeybee-poses',[3,4,5],47],
+  frog:['pond-and-dragonfly-poses',[3],72], dragonfly:['pond-and-dragonfly-poses',[7,8],59],
+  butterfly:['butterfly-and-honeybee-poses',[0,1,2],54], beequeen:['honeybee-life-stages',[6],86],
+  beeworker:['butterfly-and-honeybee-poses',[3,4,5],64],
 };
 const antActors=['worm','woodlouse','millipede','beetle','glowworm','mole'];
 const honeyActors=['fish','fish2','frog','dragonfly','butterfly'];
@@ -62,32 +62,65 @@ const cycles={
   cycle(270000,'bee-foraging','A forager brings pollen home',9,'honey-kingdom-macro-plates',2,'honeybee-life-stages',[4,5,7,8],['Adult worker','Pollen baskets','Nurse feeding larva','Wax construction'],'honeycomb-modules',4,'Older workers forage; younger workers tend brood and build wax comb.'),
  ],
 };
+// The first appearance is one atomic presentation: development, then an
+// unobstructed shot of the adult in the actual habitat. The visual gate never
+// changes the round's earned time, construction, or competition score.
+const lifeFor={
+ ants:{worm:'worm-cycle',woodlouse:'woodlouse-cycle',millipede:'millipede-cycle',beetle:'beetle-cycle',glowworm:'glowworm-cycle',mole:'mole-cycle',fungus:'fungi-cycle'},
+ bees:{fish:'fish-cycle',frog:'frog-cycle',dragonfly:'dragonfly-cycle',butterfly:'butterfly-cycle'}
+};
+const names={worm:'Earthworm emerges',woodlouse:'Young woodlouse emerges',millipede:'Millipede enters the soil',beetle:'Adult ground beetle emerges',glowworm:'Adult glowworm emerges',mole:'Mole explores its burrow',fungus:'Mushrooms appear',fish:'Fish swims into the pond',frog:'Frog hops onto the bank',dragonfly:'Dragonfly takes flight',butterfly:'Butterfly takes flight','ant-founding':'First ant worker emerges','bee-founding':'Honeybee workers join the colony'};
+const firstCycle=(theme,id,at,rank,source,actor=id)=>{
+ const e=cycles[theme].find(c=>c.id===source);
+ const lifeDuration=Math.max(3450,e.labels.length*900+500);
+ return {...e,id,at,rank,first:true,actor,revealText:names[id],lifeDuration,duration:lifeDuration+(id.endsWith('founding')?3100:2100)};
+};
+const focus=(at,id,title,rank,x,y)=>({at,id,title,rank,kind:'focus',x,y,duration:5200});
 export function natureEvents(theme) {
- return [...opening[theme].map(([at,id,title,rank])=>({at,id,title,rank,kind:'arrival',duration:3200})),...cycles[theme]].sort((a,b)=>a.at-b.at);
+ const first=opening[theme].map(([at,id,title,rank])=>lifeFor[theme][id]
+  ?firstCycle(theme,id,at,rank,lifeFor[theme][id])
+  :{at,id,title,rank,first:true,actor:id,kind:'arrival',duration:2100});
+ if(theme==='ants') {
+  first.push(firstCycle(theme,'ant-founding',50000,9,'ant-founding','antworker'));
+  return [...first,
+   focus(80000,'ant-excavation','Workers excavate a food-store tunnel',10,535,330),
+   focus(120000,'ant-nursery','Workers tend the brood',10,370,377),
+   focus(190000,'ant-food','Foraging ants bring food to the nest',10,620,330),
+   focus(330000,'ant-expansion','A growing network of rooms and burrows',10,482,390)];
+ }
+ first.push(firstCycle(theme,'bee-founding',50000,8,'bee-cycle','beeworker'));
+ return [...first,
+  focus(80000,'bee-foraging','Foragers visit wildflowers and return with pollen',9,620,255),
+  focus(120000,'bee-nursery','The queen and nurse bees tend the brood',9,841,218),
+  focus(190000,'bee-stores','Honey and pollen accumulate in storage cells',9,839,190),
+  focus(270000,'bee-expansion','Workers maintain and enlarge the comb',9,841,214)];
 }
 export function natureDiscoveries(theme, quiet) {
  return natureEvents(theme).filter(e=>e.at<=quiet);
 }
-// Queue is deliberately bounded; newer events can supersede stale arrivals,
-// while biological milestones have priority. Never replay a retreat/recovery.
+// First arrivals are never coalesced or discarded. One short reveal follows
+// every lifecycle, before the next arrival can claim the camera.
 export function createEventScheduler(theme, initialQuiet=0) {
  const all=natureEvents(theme);
  let prior=initialQuiet, pending=[], lastEnd=-Infinity;
  return {
   update({quiet,rank,now,enabled=true,healthy=true,mode='full',active=false}) {
    if(quiet<prior){prior=quiet;pending=[];}
-   if(quiet>prior) {
-    pending.push(...all.filter(e=>e.at>prior&&e.at<=quiet));
-    prior=quiet;
-   }
-   pending=pending.filter(e=>quiet-e.at< (e.kind==='cycle'?120000:18000));
+   if(quiet>prior) {pending.push(...all.filter(e=>e.at>prior&&e.at<=quiet));prior=quiet;}
+   pending=pending.filter(e=>e.first||quiet-e.at<90000);
    if(!enabled||mode==='fixed'||mode==='classic'){pending=[];return null;}
-   if(!healthy||active||now-lastEnd<(mode==='subtle'?12000:4500))return null;
-   const available=pending.filter(e=>e.rank<=rank && (mode!=='subtle'||e.kind==='cycle'||['worm','fish','mole','frog'].includes(e.id)));
-   const event=available.find(e=>e.kind==='cycle')||available.at(-1);
-   if(event){pending=pending.filter(e=>e!==event && !(e.kind==='arrival'&&e.at<=event.at));return event;}
-   return null;
+   if(!healthy||active)return null;
+   const first=pending.find(e=>e.first);
+   if(first){
+    if(first.rank>rank||now-lastEnd<100)return null;
+    pending=pending.filter(e=>e.id!==first.id);return first;
+   }
+   if(now-lastEnd<(mode==='subtle'?18000:6500))return null;
+   const event=pending.find(e=>e.rank<=rank);
+   if(event)pending=pending.filter(e=>e.id!==event.id);
+   return event||null;
   },
+  retry(e){if(e?.first&&!pending.some(p=>p.id===e.id))pending.unshift(e);},
   ended(now){lastEnd=now;},
  };
 }
@@ -104,7 +137,7 @@ const baseFiles={
  ants:['ant-colony-dry','ant-colony-restored','underground-defense','ground-beetle-glowworm-life-stages','mole-life-stages-and-action','ant-life-stages','ant-and-beetle-poses','vegetation-and-fungi'],
  bees:['honey-kingdom-dry','honey-kingdom-restored','pond-and-dragonfly-poses','butterfly-and-honeybee-poses','honeybee-life-stages','honeycomb-modules','vegetation-and-fungi'],
 };
-const extras=theme=>[...new Set(['weather-and-particles',...cycles[theme].flatMap(e=>[e.bg,e.art,e.hero].filter(Boolean))])];
+const extras=theme=>[...new Set(['weather-and-particles',...natureEvents(theme).filter(e=>e.kind==='cycle').flatMap(e=>[e.bg,e.art,e.hero].filter(Boolean))])];
 const loading=new Map(),ready=new Set();
 function prepare(theme){
  if(!loading.has(theme)){
@@ -152,42 +185,127 @@ function actorList(theme,rank){
  return list;
 }
 const actorKey=a=>a.id+':'+a.i;
-function position(a,t,work){
- const u=t/4+a.i*.7, sin=Math.sin,cos=Math.cos;
+const queenRoom=[480,325], entrance=[[469,257],[471,267],[488,286],queenRoom];
+// One common path definition controls the excavated tunnel AND the worker.
+// Occupants can never run through the surrounding soil.
+const roomPlans=[
+ {name:'Brood nursery',at:50000,end:78000,path:[queenRoom,[440,340],[408,366],[354,374]],rx:50,ry:31,job:'brood'},
+ {name:'Food store',at:78000,end:155000,path:[queenRoom,[526,323],[570,341],[622,338]],rx:55,ry:31,job:'food'},
+ {name:'Nursery',at:155000,end:300000,path:[queenRoom,[482,380],[463,420],[431,458]],rx:53,ry:29,job:'brood'},
+ {name:'Seed store',at:300000,end:600000,path:[queenRoom,[529,369],[568,410],[622,449]],rx:54,ry:29,job:'food'},
+ {name:'Deep chamber',at:600000,end:900000,path:[[354,374],[317,410],[281,467]],rx:46,ry:29,job:'dig'},
+ {name:'Lower chamber',at:900000,end:1200000,path:[[622,338],[659,377],[689,452]],rx:43,ry:30,job:'dig'},
+];
+function nestLayout(s){
+ return roomPlans.map(r=>({...r,f:clamp((s.work-r.at)/(r.end-r.at))})).filter(r=>r.f>0);
+}
+export function pathPoint(points,f){
+ const lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
+ let distance=clamp(f)*lengths.reduce((sum,n)=>sum+n,0);
+ for(let i=0;i<lengths.length;i++){
+  if(distance<=lengths[i]||i===lengths.length-1){
+   const u=lengths[i]?clamp(distance/lengths[i]):0,a=points[i],b=points[i+1];
+   return [lerp(a[0],b[0],u),lerp(a[1],b[1],u),Math.atan2(b[1]-a[1],b[0]-a[0])];
+  }
+  distance-=lengths[i];
+ }
+ return [...points[0],0];
+}
+// Actual bank coordinates, not a bobbing sprite. The frog crouches, pushes
+// off, travels horizontally along its arc, lands, rests, and turns.
+export function frogPose(t){
+ const bank=[[454,303],[490,313],[530,338],[569,357],[530,338],[490,313]];
+ const n=Math.floor(t/3.2),phase=(t/3.2)%1,from=bank[n%bank.length],to=bank[(n+1)%bank.length];
+ const u=clamp((phase-.38)/.36),x=lerp(from[0],to[0],u),base=lerp(from[1],to[1],u),air=Math.sin(u*Math.PI);
+ return [x,base-25*air,to[0]>=from[0]?1:-1,{frame:phase<.29||phase>.8?3:phase<.38||phase>.74?4:5,air,base}];
+}
+function antWorkerPose(a,t,s){
+ const available=nestLayout(s),newest=available.at(-1),complete=available.filter(r=>r.f>=.95);
+ const role=a.i%4, trip=Math.floor((t+a.i*2.1)/13), phase=((t+a.i*2.1)%13)/13;
+ let plan;
+ if((a.i===0&&trip%3===0)||role===3||!newest)plan={path:[...entrance].reverse(),f:1,job:'forage'};
+ else if(role===1&&complete.length)plan=complete[a.i%complete.length];
+ else if(role===2&&complete.length>1)plan=complete.find(r=>r.job==='food')||complete[0];
+ else plan=newest;
+ plan=plan||{path:[...entrance].reverse(),f:1,job:'forage'};
+ // Later chambers branch from existing rooms; route via their parent.
+ let path=plan.path;
+ if(path[0]!==queenRoom&&plan.job!=='forage'){
+  const parent=roomPlans.find(r=>r.path.at(-1)===path[0]||r.path.at(-1)[0]===path[0][0]&&r.path.at(-1)[1]===path[0][1]);
+  if(parent){
+   const end=pathPoint(path,plan.f);
+   path=[...parent.path,end.slice(0,2)];
+   plan={...plan,f:1};
+  }
+ }
+ const moving=phase<.43||phase>.57, f=phase<.43?ease(phase/.43):phase<.57?1:ease((1-phase)/.43);
+ const [x,y,theta]=pathPoint(path,f*plan.f);
+ const outbound=phase<.5,heading=theta+(outbound?0:Math.PI);
+ const dig=plan.f<.995&&phase>=.43&&phase<=.57;
+ const carrying=!outbound&&!dig&&plan.job!=='brood';
+ const brood=outbound&&plan.job==='brood'&&!dig&&plan.f>.94;
+ return [x,y,Math.cos(heading)>=0?1:-1,{angle:Math.atan2(Math.sin(heading),Math.abs(Math.cos(heading))),job:dig?'dig':brood?'brood':carrying?'carry':'walk',moving}];
+}
+function beeWorkerPose(a,t,s){
+ // Young nurse/builders remain on the cutaway comb; foragers actually leave,
+ // land on a flower, collect pollen, and return to a visible storage cell.
+ const loop=18,p=((t+a.i*3.8)%loop)/loop,land=blooms[a.i%blooms.length];
+ const hive=[827+(a.i%3)*21,223+(a.i%2)*33];
+ const indoor=a.i>0&&a.i%3!==0;
+ if(indoor){
+  const q=(t*.065+a.i*.23)%1,x=804+Math.sin(q*TAU)*35,y=213+Math.cos(q*TAU)*42;
+  return [x,y,Math.cos(q*TAU)>0?1:-1,{job:a.i%3===1?'nurse':'wax',p}];
+ }
+ const f=p<.35?ease(p/.35):p<.48?1:p<.86?ease((.86-p)/.38):0;
+ const x=lerp(hive[0],land[0],f),y=lerp(hive[1],land[1]-28,f)-Math.sin(f*Math.PI)*65;
+ return [x,y,p<.42?-1:1,{job:p>=.35&&p<.48?'collect':p>=.48&&p<.86?'pollen':p>=.86?'deposit':'fly',p}];
+}
+function position(a,t,s){
+ const sin=Math.sin,cos=Math.cos;
  switch(a.id){
   case 'worm':return [180+sin(t*.65)*90,278+sin(t*.86)*10,cos(t*.65)<0?-1:1];
   case 'woodlouse':return [190+sin(t*.7+1)*100,234+sin(t*.6)*4,cos(t*.7+1)<0?-1:1];
   case 'millipede':return [720+sin(t*.43)*92,280+sin(t*.75)*17,cos(t*.43)<0?-1:1];
   case 'beetle':return [100+sin(t*.94+2)*61,355+sin(t*.93)*12,cos(t*.94+2)<0?-1:1];
   case 'glowworm':return [294+sin(t*.36)*72,240+sin(t*.59)*8,cos(t*.36)<0?-1:1];
-  case 'mole':return [720+sin(t*.38+1)*98,426+sin(t*.31)*10,cos(t*.38+1)<0?-1:1];
-  case 'antqueen':return [473+sin(t*.22)*9,351,1];
-  case 'antworker': {let p=(t*.135+a.i*.137)%1;let f=(1-cos(p*TAU))/2;return [473+((a.i%2?1:-1)*(85+(a.i%4)*28))*f,350+(a.i%3)*53*f+sin(p*TAU)*4,p<.5?(a.i%2?1:-1):(a.i%2?-1:1)];}
+  case 'mole':return [754+sin(t*.38+1)*80,433+sin(t*.31)*10,cos(t*.38+1)<0?-1:1];
+  case 'antqueen':return [480+sin(t*.22)*5,319,1];
+  case 'antworker':return antWorkerPose(a,t,s);
   case 'fish':return [120+sin(t*.52)*72,418+sin(t*.73)*7,cos(t*.52)<0?-1:1];
   case 'fish2':return [262+sin(t*.69+2)*62,442+sin(t*.66+1)*12,cos(t*.69+2)<0?-1:1];
-  case 'frog':return [272+sin(t*.31)*8,361+Math.max(0,sin(t*.9))**10*-8,1];
+  case 'frog':return frogPose(t);
   case 'dragonfly':return [215+sin(t*.74)*125,271+sin(t*1.0)*26,cos(t*.74)<0?-1:1];
   case 'butterfly':return [475+sin(t*.56)*105,274+sin(t*.94)*36,cos(t*.56)<0?-1:1];
-  case 'beequeen':return [846+sin(t*.31)*9,262+sin(t*.23)*7,-1];
-  case 'beeworker':{
-   const p=(u/2.6)%1, f=(1-cos(p*TAU))/2, land=blooms[a.i%blooms.length];
-   return [lerp(818-a.i%3*17,land[0],f),lerp(205+a.i%3*28,land[1]-25,f)-Math.sin(f*Math.PI)*(48+a.i%3*9),p<.5?-1:1,f,p];
-  }
+  case 'beequeen':return [842+sin(t*.21)*12,201+sin(t*.17)*7,-1];
+  case 'beeworker':return beeWorkerPose(a,t,s);
   default:return [480,270,1];
  }
 }
-function renderActor(ctx,a,t,work,pos,opts={}){
- const [sheet,frames,w]=sprites[a.id], [x,y,dir]=pos;
+function renderActor(ctx,a,t,s,pos,opts={}){
+ const [sheet,frames,w]=sprites[a.id], [x,y,dir,action]=pos;
  let frame=frames[Math.floor(t*(a.id==='beeworker'||a.id==='butterfly'||a.id==='dragonfly'?12:3))%frames.length];
- let useSheet=sheet;
- if(a.id==='beeworker'&&pos[3]>.87&&pos[4]>.5)frame=7;
- if(a.id==='frog'&&Math.sin(t*.9)>.94)frame=5;
- if(opts.frame!=null)frame=opts.frame;
+ let useSheet=sheet, flip=1, angle=0;
+ if(a.id==='antworker'){
+  const job=action?.job;
+  if(job==='dig'){useSheet='ant-life-stages';frame=2;}
+  else if(job==='brood'){useSheet='ant-life-stages';frame=7;}
+  else if(job==='carry'){frame=Math.floor(t*7)%3;}
+  else {frame=3+Math.floor(t*7)%3;flip=-1;}
+  angle=(action?.angle||0)*dir;
+ }
+ if(a.id==='beeworker'){
+  if(action?.job==='collect'){frame=7; }
+  if(action?.job==='pollen')frame=7;
+  if(['deposit','nurse','wax'].includes(action?.job)){
+   useSheet='honeybee-life-stages';frame=action.job==='nurse'?7:action.job==='wax'?8:5;flip=-1;
+  }
+ }
+ if(a.id==='frog'){frame=action?.frame??3;angle=action?.air?-.22*action.air*dir:0;}
+ if(opts.frame!=null){frame=opts.frame;if(a.id==='antworker'){useSheet=sheet;flip=frame>=3?-1:1;}}
  if(opts.sheet)useSheet=opts.sheet;
- // Natural side-orientation: fish and ant sprites face right in the source;
- // bee queen and adult glowworm are sourced facing left.
- const face=(a.id==='glowworm'||a.id==='beequeen'?-1:1)*dir;
- sprite(ctx,useSheet,frame,x,y,w*(opts.scale||1),face,opts.angle||0,opts.alpha??1);
+ if(a.id==='glowworm'||a.id==='beequeen')flip=-1;
+ if(a.id==='beeworker'&&frame===8&&useSheet===sheet)flip=-1;
+ sprite(ctx,useSheet,frame,x,y,w*(opts.scale||1),flip*dir,opts.angle??angle,opts.alpha??1);
 }
 function circle(ctx,x,y,r,color,alpha=1){ctx.save();ctx.globalAlpha=alpha;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=color;ctx.fill();ctx.restore();}
 let soilTexture=null;
@@ -201,46 +319,105 @@ function texture(ctx){
 }
 function strokeTunnel(ctx,points,f,width=26){
  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
- for(const [size,col,alpha] of [[width+8,'#392318',.85],[width+5,texture(ctx)||'#806044',1],[width,'#26170f',.95],[width-5,texture(ctx)||'#59402d',.32]]){
-  ctx.beginPath();ctx.moveTo(...points[0]);let u=clamp(f)*(points.length-1),i=0;
-  while(i<Math.floor(u)){i++;ctx.lineTo(...points[i]);}
-  if(i<points.length-1)ctx.lineTo(lerp(points[i][0],points[i+1][0],u-i),lerp(points[i][1],points[i+1][1],u-i));
+ for(const [size,col,alpha] of [[width+8,'#392318',.85],[width+5,texture(ctx)||'#806044',1],[width,'#392819',.96],[width-5,texture(ctx)||'#59402d',.42]]){
+  const lens=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
+  let remaining=clamp(f)*lens.reduce((a,b)=>a+b,0);
+  ctx.beginPath();ctx.moveTo(...points[0]);
+  for(let i=0;i<lens.length;i++){
+   const v=clamp(remaining/lens[i]);
+   ctx.lineTo(lerp(points[i][0],points[i+1][0],v),lerp(points[i][1],points[i+1][1],v));remaining-=lens[i];if(remaining<=0)break;
+  }
   ctx.globalAlpha=alpha;ctx.lineWidth=size;ctx.strokeStyle=col;ctx.stroke();
  }ctx.restore();
 }
+let chamberImage=null;
+function chamberStamp(){
+ if(!chamberImage&&loaded.has('ant-chamber-and-fungi-stages')){
+  const im=loaded.get('ant-chamber-and-fungi-stages'),[x,y,w,h]=section(im,'ant-chamber-and-fungi-stages',0);
+  const tile=document.createElement('canvas');tile.width=256;tile.height=160;
+  const c=tile.getContext('2d');
+  // Close crop of a real illustrated soil chamber, feathered around the
+  // perimeter at runtime so it blends with the underground panorama.
+  c.drawImage(im,x+w*.265,y+h*.385,w*.47,h*.32,0,0,256,160);
+  c.globalCompositeOperation='destination-in';c.save();c.translate(128,80);c.scale(128,80);
+  const mask=c.createRadialGradient(0,0,.74,0,0,1);
+  mask.addColorStop(0,'#fff');mask.addColorStop(.83,'#fff');mask.addColorStop(1,'#ffffff00');
+  c.fillStyle=mask;c.fillRect(-1,-1,2,2);c.restore();chamberImage=tile;
+ }
+ return chamberImage;
+}
 function chamber(ctx,x,y,rx,ry){
- const g=ctx.createRadialGradient(x,y,3,x,y,rx);g.addColorStop(0,'#29180e');g.addColorStop(.7,'#3e2718');g.addColorStop(1,'#90613d');
+ const stamp=chamberStamp();
+ const g=ctx.createRadialGradient(x,y-ry*.48,3,x,y,rx);
+ g.addColorStop(0,'#2b1a0f');g.addColorStop(.72,'#44301f');g.addColorStop(1,'#6f5135');
  ctx.save();ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,TAU);ctx.clip();
  ctx.fillStyle=g;ctx.fillRect(x-rx,y-ry,rx*2,ry*2);
- ctx.globalAlpha=.32;ctx.fillStyle=texture(ctx)||'#765138';ctx.fillRect(x-rx,y-ry,rx*2,ry*2);
+ if(stamp){ctx.drawImage(stamp,x-rx,y-ry,rx*2,ry*2);}
+ else{ctx.globalAlpha=.32;ctx.fillStyle=texture(ctx)||'#765138';ctx.fillRect(x-rx,y-ry,rx*2,ry*2);}
  ctx.restore();
 }
-function nestArt(ctx,s){
+function roomCaption(ctx,x,y,text){
+ ctx.save();ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.shadowColor='#140d08';ctx.shadowBlur=4;ctx.fillStyle='#f5e0bc';ctx.fillText(text,x,y);ctx.restore();
+}
+function seed(ctx,x,y,r,angle){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle='#cba76c';ctx.strokeStyle='#684729';ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(0,0,r,r*.55,0,0,TAU);ctx.fill();ctx.stroke();ctx.restore();
+}
+function nestArt(ctx,s,t){
  if(s.rank<9)return;
- const n=Math.min(6,1+s.level), f=clamp(s.fraction);
- strokeTunnel(ctx,[[465,236],[475,285],[473,351]],1,20);
- chamber(ctx,473,351,56,31);
- sprite(ctx,'ant-life-stages',3,454,365,27,1,0,1);
- if(s.quiet>=60000)sprite(ctx,'ant-life-stages',4,492,365,28);
- const branches=[
-  [[473,351],[430,353],[384,365]],[[473,351],[523,355],[580,370]],
-  [[473,351],[465,409],[398,422]],[[473,351],[485,408],[565,432]],
-  [[473,351],[474,415],[472,489]],[[473,351],[541,407],[625,486]],
- ];
- for(let i=0;i<n;i++){
-  const p=i===n-1?clamp(.24+.76*f):1;
-  strokeTunnel(ctx,branches[i],p,16);
-  if(p>.58){const q=branches[i].at(-1);chamber(ctx,q[0],q[1],28*p,18*p);}
+ const layout=nestLayout(s);
+ strokeTunnel(ctx,entrance,1,27);
+ for(const r of layout){
+  strokeTunnel(ctx,r.path,r.f,35);
+  if(r.f>.64){const q=r.path.at(-1),u=ease((r.f-.64)/.35);chamber(ctx,q[0],q[1],Math.max(8,r.rx*u),Math.max(6,r.ry*u));}
+ }
+ // Founding chamber is deliberately large enough to see the queen and brood.
+ chamber(ctx,queenRoom[0],queenRoom[1],66,38);
+ sprite(ctx,'ant-life-stages',3,455,343,38);
+ sprite(ctx,'ant-life-stages',4,505,343,37);
+ if(s.work>=72000)sprite(ctx,'ant-life-stages',5,491,351,28);
+ roomCaption(ctx,480,292,'Queen & brood');
+ for(const r of layout){
+  const [x,y]=r.path.at(-1);
+  if(r.f>.94){
+   if(r.job==='brood'){
+    sprite(ctx,'ant-life-stages',3,x-20,y+7,34);sprite(ctx,'ant-life-stages',4,x+11,y+7,35);
+    sprite(ctx,'ant-life-stages',5,x+32,y+12,26);
+   }else if(r.job==='food'){
+    const n=Math.min(15,4+Math.floor(Math.max(0,s.work-r.end)/9000));
+    for(let i=0;i<n;i++)seed(ctx,x-28+(i%6)*10,y+5+Math.floor(i/6)*8,4.5+(i%3),i**2);
+    if(s.work>180000)sprite(ctx,'vegetation-and-fungi',7,x+23,y+8,40);
+   }
+   if(r.job!=='dig')roomCaption(ctx,x,y-r.ry+3,r.name);
+  }else if(r.f<.96&&s.rank>=10){
+   const [dx,dy]=pathPoint(r.path,r.f);
+   for(let i=0;i<6;i++){
+    const u=(t*.9+i*.17)%1;circle(ctx,dx+Math.cos(i*2.3)*u*15,dy+Math.sin(i*2.3)*u*9,1.3+(i%3)*.4,'#b88a60',(1-u)*.7);
+   }
+  }
  }
 }
-function combArt(ctx,s){
+function combArt(ctx,s,t){
  if(s.rank<8)return;
- let stage=s.work<120000?0:s.work<420000?1:2;
- const size=stage===0?100:stage===1?145:180;
- sprite(ctx,'honeycomb-modules',stage,833,194,size);
- // A separate, smaller brood patch appears as quiet construction progresses.
- if(s.level>1)sprite(ctx,'honeycomb-modules',3,871,277,75);
- if(s.level>2)sprite(ctx,'honeycomb-modules',4,793,278,68);
+ const stage=s.work<105000?0:s.work<240000?1:2;
+ // The hollow is a natural cutaway: real wax modules, actual honey,
+ // pollen and exposed brood instead of opaque decorative rooms.
+ const size=stage===0?175:stage===1?210:226;
+ sprite(ctx,'honeycomb-modules',stage,836,171,size);
+ const strength=clamp((s.work-50000)/16000);
+ sprite(ctx,'honeycomb-modules',5,808,242,82,1,0,Math.max(.82,strength));
+ sprite(ctx,'honeybee-life-stages',0,783,227,31);
+ if(s.work>=65000)sprite(ctx,'honeybee-life-stages',1,814,251,33);
+ if(s.work>=80000)sprite(ctx,'honeycomb-modules',4,875,244,75,1,0,.95);
+ if(s.work>=110000)sprite(ctx,'honeycomb-modules',3,870,183,78,1,0,.96);
+ roomCaption(ctx,803,278,'Brood');
+ if(s.work>=80000)roomCaption(ctx,877,274,'Pollen');
+ if(s.work>=110000)roomCaption(ctx,875,143,'Honey');
+ // Golden pollen turns up on the stores after a forager's return, not at
+ // arbitrary times in open air.
+ if(s.work>=80000&&s.rank>=9){
+  const f=(t%18)/18;if(f>.86)for(let i=0;i<6;i++)circle(ctx,861+i*3,243+Math.sin(i)*4,1.4,'#f8c957',Math.sin((f-.86)/.14*Math.PI)*.9);
+ }
 }
 function flowersArt(ctx,s,t){
  if(s.rank<7)return;
@@ -278,10 +455,10 @@ function badge(ctx,x,y){
 function retreatPoint(a,pos){
  const [x,y]=pos;
  if(a.id==='fish'||a.id==='fish2')return [x<170?42:366,462];
- if(a.id==='frog')return [155,385];
+ if(a.id==='frog')return [625,391];
  if(a.id==='worm')return [x-52,y+45];
  if(a.id==='mole')return [x+102,y+40];
- if(a.id==='antworker'||a.id==='antqueen')return [473,405];
+ if(a.id==='antworker'||a.id==='antqueen')return [480,420];
  if(a.id==='woodlouse'||a.id==='millipede'||a.id==='beetle'||a.id==='glowworm')return [x<W/2?x-100:x+100,y+22];
  return [x<W/2?-60:W+60,Math.max(30,y-100)];
 }
@@ -293,23 +470,67 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
  const canvas=host.querySelector('canvas'), label=host.querySelector('.nature-event'), title=label.querySelector('strong'), subtitle=label.querySelector('span'), ctx=canvas.getContext('2d',{alpha:false});
  const preference=matchMedia('(prefers-reduced-motion: reduce)');
  let state,frame=0,requestedTheme=null,scheduler=null,event=null,active=false,shown=false;
- let oldRank,departures=[],arrivals=new Map(),lastPos=new Map(),cam={x:W/2,y:H/2,z:1},wet=0,lastMs=0,clock=0,labelKey='';
+ let oldRank,firsts=[],seen=new Set(),departures=[],arrivals=new Map(),lastPos=new Map(),cam={x:W/2,y:H/2,z:1},wet=0,lastMs=0,clock=0,labelKey='';
  function resize(){
-  const box=host.getBoundingClientRect();let w=Math.min(1672,Math.max(480,Math.round(Math.min(box.width,box.height*W/H||box.width)*Math.min(1.6,devicePixelRatio||1))));
+  const box=host.getBoundingClientRect();
+  if(box.width<1||box.height<1)return;
+  const cssW=Math.min(box.width,box.height*W/H),cssH=cssW*H/W;
+  canvas.style.width=cssW+'px';canvas.style.height=cssH+'px';
+  const w=Math.min(1672,Math.max(480,Math.round(cssW*Math.min(1.6,devicePixelRatio||1))));
   if(canvas.width!==w){canvas.width=w;canvas.height=Math.round(w*H/W);}
  }
  const ro=new ResizeObserver(resize);ro.observe(host);
  function reset(){
-  event=null;oldRank=undefined;departures=[];arrivals.clear();lastPos.clear();scheduler=null;cam={x:W/2,y:H/2,z:1};wet=0;clock=0;lastMs=0;label.hidden=true;labelKey='';for(const key of ['event','alerts','retreats','zoom','species'])delete host.dataset[key];
+  event=null;oldRank=undefined;firsts=[];seen.clear();departures=[];arrivals.clear();lastPos.clear();scheduler=null;cam={x:W/2,y:H/2,z:1};wet=0;clock=0;lastMs=0;label.hidden=true;labelKey='';for(const key of ['event','phase','alerts','retreats','zoom','species','visibleRank','rooms','jobs','frogX','frogY'])delete host.dataset[key];
  }
  function setLabel(e,stage=''){
-  const key=e?e.id+'|'+stage:'';
+  const key=e?e.id+'|'+e.phase+'|'+stage:'';
   if(key===labelKey)return;labelKey=key;
   label.hidden=!e;
-  if(e){title.textContent=labelOf(e);subtitle.textContent=stage|| (e.kind==='cycle'?e.detail:'');}
+  if(e){
+   title.textContent=e.phase==='reveal'&&e.revealText?e.revealText:e.kind==='focus'?e.title:labelOf(e);
+   subtitle.textContent=stage|| (e.phase==='reveal'?'Now in the habitat':e.kind==='cycle'?e.detail:'');
+  }
  }
- function beginEvent(e,now,manual=false){event={...e,start:now,manual};host.dataset.event=e.id;setLabel(e);}
- function finishEvent(now){if(event)scheduler?.ended(now);event=null;delete host.dataset.event;setLabel(null);}
+ function revealEvent(e){
+  if(e.phase==='reveal')return;
+  e.phase='reveal';
+  if(e.first&&!e.manual)seen.add(e.id);
+  host.dataset.phase='reveal';
+  setLabel(e);
+ }
+ function beginEvent(e,now,manual=false){
+  event={...e,start:now,manual,phase:e.kind==='cycle'?'life':e.kind==='focus'?'focus':'arrival'};
+  host.dataset.event=e.id;host.dataset.phase=event.phase;
+  if(e.kind==='arrival'&&e.first&&!manual)seen.add(e.id);
+  setLabel(event);
+ }
+ function finishEvent(now,interrupted=false){
+  if(!event)return;
+  if(interrupted&&event.first&&!event.manual&&!seen.has(event.id))scheduler?.retry(event);
+  scheduler?.ended(now);event=null;delete host.dataset.event;delete host.dataset.phase;setLabel(null);
+ }
+ function visualRank(s){
+  const blocked=firsts.find(e=>!seen.has(e.id)&&e.rank<=s.rank);
+  return blocked?Math.min(s.rank,blocked.rank-1):s.rank;
+ }
+ function actorTime(a,now,t){
+  const born=arrivals.get(actorKey(a));return born==null||preference.matches?t:Math.max(0,(now-born)/1000);
+ }
+ function syncVisible(s,now){
+  const rank=visualRank(s);
+  if(s.playing&&oldRank!==undefined&&rank<oldRank&&s.missing){
+   const present=actorList(s.theme,oldRank).filter(a=>a.rank>rank);
+   for(const [i,a] of present.reverse().entries()){
+    const pos=lastPos.get(actorKey(a))||position(a,clock,s);
+    departures.push({a,pos,start:now+Math.min(1100,i*110),end:retreatPoint(a,pos)});
+    arrivals.delete(actorKey(a));
+   }
+  }
+  for(const a of actorList(s.theme,rank))if(oldRank!==undefined&&a.rank>oldRank)arrivals.set(actorKey(a),now);
+  oldRank=rank;host.dataset.visibleRank=String(rank);
+  return {...s,rank};
+ }
  function show(s){
   requestedTheme=s.theme;
   if(!ready.has(s.theme)){
@@ -319,31 +540,33 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
   const now=performance.now();
   if(!state||state.theme!==s.theme||s.quiet<state.quiet||(!state.playing&&s.playing)){
    reset();scheduler=createEventScheduler(s.theme,s.quiet);
+   firsts=natureEvents(s.theme).filter(e=>e.first);
+   // Previously banked discoveries need not hatch again every lesson.
+   for(const e of firsts)if(e.at<=s.quiet||e.rank<=s.rank)seen.add(e.id);
   }
   if(!scheduler)scheduler=createEventScheduler(s.theme,s.quiet);
-  if(!s.healthy&&s.playing)finishEvent(now);
-  if(s.playing&&oldRank!==undefined&&s.rank<oldRank&&s.missing){
-   const present=actorList(s.theme,oldRank).filter(a=>a.rank>s.rank);
-   for(const [i,a] of present.reverse().entries()){
-    const pos=lastPos.get(actorKey(a))||position(a,clock,s.work);
-    departures.push({a,pos,start:now+Math.min(1100,i*110),end:retreatPoint(a,pos)});
-   }
+  if(!s.healthy&&s.playing&&event)finishEvent(now,true);
+  const skip=preference.matches||s.camera==='fixed'||s.camera==='classic';
+  if(skip){
+   if(event&&!event.manual)finishEvent(now);
+   for(const e of firsts)if(e.at<=s.quiet||e.rank<=s.rank)seen.add(e.id);
   }
-  for(const a of actorList(s.theme,s.rank))if(oldRank!==undefined&&a.rank>oldRank)arrivals.set(actorKey(a),now);
   if(oldRank===undefined)wet=s.wet;
-  oldRank=s.rank;state=s;active=true;
+  state=s;active=true;
   host.hidden=false;host.dataset.rank=String(s.rank);
   if(!shown){shown=true;resize();}
   if(s.playing&&(!event||!event.manual)){
-   const next=scheduler.update({quiet:s.quiet,rank:s.rank,now,enabled:true,healthy:s.healthy,mode:s.camera,active:!!event});
-   if(next&&!preference.matches)beginEvent(next,now);
+   const next=scheduler.update({quiet:s.quiet,rank:s.rank,now,enabled:!skip,healthy:s.healthy,mode:s.camera,active:!!event});
+   if(next)beginEvent(next,now);
   }
+  syncVisible(s,now);
   if(!frame)frame=requestAnimationFrame(draw);
   return true;
  }
  function replay(e){
   if(!state||!e||!active)return false;
   if(e.kind==='cycle')for(const n of [e.bg,e.art,e.hero].filter(Boolean))image(n).catch(()=>{});
+  if(event)finishEvent(performance.now(),true);
   beginEvent(e,performance.now(),true);return true;
  }
  function stop(){
@@ -352,23 +575,38 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
  function draw(now){
   frame=0;if(!active||!state||!host.isConnected)return;
   if(lastMs&&now-lastMs<28){frame=requestAnimationFrame(draw);return;}
-  const s=state,dt=lastMs?clamp((now-lastMs)/1000,0,.12):0;lastMs=now;
+  const dt=lastMs?clamp((now-lastMs)/1000,0,.12):0;lastMs=now;
   const reduced=preference.matches;
   if(!reduced)clock+=dt;
   const t=reduced?0:clock;
-  wet=lerp(wet,s.wet,reduced?1:clamp(dt*2.8));
-  if(Math.abs(wet-s.wet)<.005)wet=s.wet;
+  wet=lerp(wet,state.wet,reduced?1:clamp(dt*2.8));
+  if(Math.abs(wet-state.wet)<.005)wet=state.wet;
   let age=event?now-event.start:0;
-  if(event&&(age>=event.duration||(!event.manual&&s.playing&&!s.healthy)))finishEvent(now);
+  if(event?.kind==='cycle'&&age>=event.lifeDuration&&event.phase==='life')revealEvent(event);
+  if(event&&(age>=event.duration||(!event.manual&&state.playing&&!state.healthy)))finishEvent(now,age<event.duration);
+  const s=syncVisible(state,now);
   let target={x:W/2,y:H/2,z:1};
-  if(event&&event.kind==='arrival'&&!reduced){
-   const id=event.id,a=actorList(s.theme,s.rank).find(a=>a.id===id);
-   const p=a?position(a,t,s.work):id==='flowers'?[490,350]:id==='fungus'?[95,255]:[480,270];
-   const progress=Math.min(ease(age/750),ease((event.duration-age)/750));
-   target={x:lerp(W/2,p[0],progress),y:lerp(H/2,p[1],progress),z:1+.65*progress};
-  }else if(event&&event.kind==='cycle'&&!reduced) {
-   const p=s.theme==='ants'?[473,351]:[818,220],progress=Math.min(ease(age/800),ease((event.duration-age)/650));
-   target={x:lerp(W/2,p[0],progress),y:lerp(H/2,p[1],progress),z:1+.45*progress};
+  if(event&&!reduced){
+   let progress=Math.min(ease(age/450),ease((event.duration-age)/580));
+   if(event.kind==='cycle'&&event.phase==='life'){
+    const p=event.actor==='fish'?[160,425]:event.actor==='frog'?[470,303]:event.actor==='dragonfly'?[215,270]:event.actor==='butterfly'?[490,260]:state.theme==='ants'?[480,325]:[836,205];
+    target={x:lerp(W/2,p[0],progress),y:lerp(H/2,p[1],progress),z:1+.45*progress};
+   }else if(event.kind==='focus'){
+    const jobs={'ant-excavation':['dig'],'ant-nursery':['brood'],'ant-food':['carry'],'bee-foraging':['collect','pollen'],'bee-nursery':['nurse'],'bee-stores':['deposit'],'bee-expansion':['wax']};
+    const matches=jobs[event.id]||[];
+    const workers=actorList(s.theme,s.rank).filter(a=>a.id.endsWith('worker')).map(a=>position(a,actorTime(a,now,t),s));
+    const worker=workers.filter(p=>matches.includes(p[3]?.job)).sort((a,b)=>Math.hypot(a[0]-event.x,a[1]-event.y)-Math.hypot(b[0]-event.x,b[1]-event.y))[0];
+    // Hold both the room and relevant worker in the shot. The wide habitat
+    // is always restored before the next quiet/noise interaction.
+    const x=worker?lerp(event.x,worker[0],.50):event.x,y=worker?lerp(event.y,worker[1],.48):event.y;
+    target={x,y,z:1+(event.id==='bee-foraging'?.55:1.18)*progress};
+   }else{
+    const id=event.actor||event.id,a=actorList(s.theme,s.rank).find(a=>a.id===id);
+    const p=a?position(a,actorTime(a,now,t),s):id==='flowers'?[490,315]:id==='fungus'?[95,255]:[480,325];
+    // Return from the macro plate to the actual live newcomer. Track its
+    // movement closely for the whole reveal, including the landing.
+    target={x:p[0],y:p[1],z:1+(event.phase==='reveal'?1.03:.65)*progress};
+   }
   }
   const k=reduced?1:clamp(dt*8);
   cam={x:lerp(cam.x,target.x,k),y:lerp(cam.y,target.y,k),z:lerp(cam.z,target.z,k)};
@@ -380,23 +618,31 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
   const themeName=s.theme==='ants'?'ant-colony':'honey-kingdom';
   plate(ctx,themeName+'-dry');
   plate(ctx,themeName+'-restored',0,1,.5,.5,wet);
-  if(s.theme==='ants'){fungiArt(ctx,s);nestArt(ctx,s);}
-  else {flowersArt(ctx,s,t);combArt(ctx,s);}
+  if(s.theme==='ants'){fungiArt(ctx,s);nestArt(ctx,s,t);}
+  else {flowersArt(ctx,s,t);combArt(ctx,s,t);}
   effects(ctx,s,t,!reduced);
   const list=actorList(s.theme,s.rank);
   for(const a of list){
-   let p=position(a,t,s.work),entered=arrivals.get(actorKey(a)),fraction=entered==null||reduced?1:ease((now-entered)/1250);
-   if(fraction<1){const from=retreatPoint(a,p);p=[lerp(from[0],p[0],fraction),lerp(from[1],p[1],fraction),p[2],p[3],p[4]];}
+   const time=actorTime(a,now,t);let p=position(a,time,s),entered=arrivals.get(actorKey(a)),fraction=entered==null||reduced?1:ease((now-entered)/850);
+   if(fraction<1&&!['antworker','antqueen','beequeen','beeworker','frog'].includes(a.id)){
+    // A newly hatched ant starts in the chamber; other newcomers enter
+    // from their natural habitat edges. The queen is already in her chamber.
+    const from=a.id==='antworker'?queenRoom:a.id==='antqueen'||a.id==='beequeen'?p:a.id==='beeworker'?[837,208]:a.id==='frog'?[454,303]:retreatPoint(a,p);
+    p=[lerp(from[0],p[0],fraction),lerp(from[1],p[1],fraction),p[2],p[3],p[4]];
+   }
+   if(a.id==='frog'){
+    const base=p[3]?.base??p[1];ctx.save();ctx.globalAlpha=.25;ctx.fillStyle='#222016';ctx.beginPath();ctx.ellipse(p[0],base+12,17,4,0,0,TAU);ctx.fill();ctx.restore();
+   }
    lastPos.set(actorKey(a),p);
-   renderActor(ctx,a,t,s.work,p,{alpha:Math.max(.5,fraction)});
+   renderActor(ctx,a,time,s,p,{alpha:Math.max(.65,fraction)});
   }
   departures=departures.filter(d=>{
    const age=now-d.start;
    if(age>3000)return false;
    const [x,y,dir]=d.pos,a=d.a;
-   if(age<1000){renderActor(ctx,a,0,s.work,d.pos,{frame:sprites[a.id][1][0]});if(age>=0)badge(ctx,x,y-sprites[a.id][2]*.34-8);return true;}
+   if(age<1000){renderActor(ctx,a,0,s,d.pos,{frame:sprites[a.id][1][0]});if(age>=0)badge(ctx,x,y-sprites[a.id][2]*.34-8);return true;}
    const u=ease((age-1000)/2000);
-   if(reduced){renderActor(ctx,a,0,s.work,d.pos,{alpha:1-u});return true;}
+   if(reduced){renderActor(ctx,a,0,s,d.pos,{alpha:1-u});return true;}
    const [tx,ty]=d.end;const p=[lerp(x,tx,u),lerp(y,ty,u),tx>=x?1:-1];
    let opts={alpha:u>.8?1-(u-.8)*5:1};
    if(a.id==='frog'){p[1]-=Math.abs(Math.sin(u*Math.PI*2))*23;opts.frame=5;}
@@ -405,15 +651,15 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
    if(a.id==='mole')opts.frame=5;
    if(a.id==='beetle')opts.frame=8;
    if(a.id==='beeworker')opts.frame=8;
-   renderActor(ctx,a,t,s.work,p,opts);return true;
+   renderActor(ctx,a,t,s,p,opts);return true;
   });
   ctx.restore();
-  if(event?.kind==='cycle'){
+  if(event?.kind==='cycle'&&event.phase==='life'){
    // Each biological stage is its own illustration, never an artificial morph.
    // Camera moves through the habitat, crossfades to macro art, then returns.
-   const u=clamp(age/event.duration),alpha=Math.min(ease(age/850),ease((event.duration-age)/850));
-   const ending=!!event.hero&&u>.78;
-   let step=Math.min(event.frames.length-1,Math.floor(clamp((u-.08)/.70)*event.frames.length));
+   const u=clamp(age/event.lifeDuration),alpha=Math.min(ease(age/300),ease((event.lifeDuration-age)/350));
+   const ending=!!event.hero&&u>.86;
+   let step=Math.min(event.frames.length-1,Math.floor(clamp((u-.04)/.81)*event.frames.length));
    const stage=event.labels[step]||'';
    ctx.save();ctx.globalAlpha=1;
    if(ending&&loaded.has(event.hero)){
@@ -425,7 +671,7 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
     const artIsPlate=event.art==='ant-chamber-and-fungi-stages';
     if(artIsPlate)plate(ctx,event.art,event.frames[step],1.05,.5,.5,alpha);
     else {
-     const stageProgress=clamp((u-.08)/.70)*event.frames.length-step, blend=step>0?ease(stageProgress/.16):1;
+     const stageProgress=clamp((u-.04)/.81)*event.frames.length-step, blend=step>0?ease(stageProgress/.16):1;
      const size=Math.min(470,380+35*Math.sin(u*Math.PI)),angle=reduced?0:Math.sin(u*TAU)*.012;
      if(blend<1)sprite(ctx,event.art,event.frames[step-1],W/2,285,size,1,angle,alpha*(1-blend));
      sprite(ctx,event.art,event.frames[step],W/2,285,size,1,angle,alpha*blend);
@@ -433,7 +679,10 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
     setLabel(event,stage+' · accelerated development');
    }
    ctx.restore();
-  }else if(event)setLabel(event);
+  }else if(event)setLabel(event,event.phase==='reveal'?'Now in the habitat':'');
+  host.dataset.rooms=String(s.theme==='ants'&&s.rank>=9?1+nestLayout(s).filter(r=>r.f>.94).length:s.theme==='bees'&&s.rank>=8?1+Number(s.work>=80000)+Number(s.work>=110000):0);
+  host.dataset.jobs=list.filter(a=>a.id.endsWith('worker')).map(a=>lastPos.get(actorKey(a))?.[3]?.job||'walk').join(',');
+  const frog=lastPos.get('frog:0');if(list.some(a=>a.id==='frog')&&frog){host.dataset.frogX=frog[0].toFixed(2);host.dataset.frogY=frog[1].toFixed(2);}else{delete host.dataset.frogX;delete host.dataset.frogY;}
   host.dataset.animals=String(list.length);host.dataset.species=list.map(a=>a.id).join(',');
   host.dataset.retreats=String(departures.length);
   host.dataset.alerts=String(departures.filter(d=>now-d.start>=0&&now-d.start<1000).length);

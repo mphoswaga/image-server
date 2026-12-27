@@ -85,7 +85,7 @@ test('recovered meadow loads its art files and respects reduced motion', async (
     hiveMap(el, 1800000);
   });
   await page.waitForLoadState('networkidle');
-  expect(fetched).toEqual(
+  await expect.poll(() => fetched, { timeout: 15000 }).toEqual(
     expect.arrayContaining(
       [
         'dry-valley',

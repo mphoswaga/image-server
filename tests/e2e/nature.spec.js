@@ -7,21 +7,32 @@ async function setup(page,theme='ants'){
  await expect(page.locator(selector)).toBeVisible({timeout:20000});
 }
 function attr(page,name,value){return expect(page.locator(selector)).toHaveAttribute('data-'+name,String(value));}
-test('default nature renderer, fish first, flowers next, bees last and close-up while timer runs',async({page})=>{
+test('life cycle BEFORE the adult, fish first, flowers next, bees last, and active habitat',async({page})=>{
  test.setTimeout(120000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await setup(page,'bees');
  await page.clock.install();await page.click('#manual');
  await attr(page,'rank',0);await attr(page,'animals',0);
  await page.clock.runFor(16500);
- await attr(page,'rank',2);await attr(page,'species','fish');
- await attr(page,'event','fish');
+ await attr(page,'rank',2);await attr(page,'species','');
+ await attr(page,'event','fish');await attr(page,'phase','life');
+ await page.clock.runFor(2500);await attr(page,'species','fish');await attr(page,'phase','reveal');
  expect(Number(await page.locator(selector).getAttribute('data-zoom'))).toBeGreaterThan(1.2);
- await page.clock.runFor(25500);await attr(page,'rank',7);
- expect(await page.locator(selector).getAttribute('data-species')).not.toContain('bee');
- await page.clock.runFor(14500);
- await attr(page,'event','bee-founding');
- expect(await page.locator(selector).getAttribute('data-species')).toContain('beequeen');
+ let gotFrogLife=false,gotFrogReveal=false,gotFlowers=false,gotBeeLife=false,gotBeeReveal=false;
+ for(let i=0;i<52;i++){
+  await page.clock.runFor(1000);
+  const d=await page.locator(selector).evaluate(el=>({...el.dataset}));
+  if(d.event==='frog'&&d.phase==='life'){gotFrogLife=true;expect(d.species).not.toContain('frog');}
+  if(d.event==='frog'&&d.phase==='reveal'){gotFrogReveal=true;expect(d.species).toContain('frog');}
+  if(d.event==='flowers'){gotFlowers=true;expect(d.species).not.toContain('bee');}
+  if(d.event==='bee-founding'&&d.phase==='life'){gotBeeLife=true;expect(d.species).not.toContain('bee');expect(gotFlowers).toBe(true);}
+  if(d.event==='bee-founding'&&d.phase==='reveal'){gotBeeReveal=true;expect(d.species).toContain('beeworker');}
+ }
+ expect([gotFrogLife,gotFrogReveal,gotFlowers,gotBeeLife,gotBeeReveal]).toEqual([true,true,true,true,true]);
+ const x=Number(await page.locator(selector).getAttribute('data-frog-x'));
+ await page.clock.runFor(2500);
+ const x2=Number(await page.locator(selector).getAttribute('data-frog-x'));
+ expect(Math.abs(x2-x)).toBeGreaterThan(3);
  const before=await page.locator('#clock').innerText();
  await page.clock.runFor(2200);expect(await page.locator('#clock').innerText()).not.toBe(before);
  await page.setViewportSize({width:390,height:844});
@@ -29,6 +40,22 @@ test('default nature renderer, fish first, flowers next, bees last and close-up 
  await page.click('#void');await attr(page,'rank',0);
  expect(await page.locator(selector).getAttribute('data-event')).toBeNull();
  expect(errors).toEqual([]);
+});
+test('ant room construction, visible workers and progressive tasks',async({page})=>{
+ test.setTimeout(120000);
+ await page.addInitScript(()=>sessionStorage.setItem('lessonscope.class-cup.v1',JSON.stringify({classes:[{name:'Built nest',total:170000,work:170000,weeks:{}}],selected:0,target:25})));
+ await page.goto('/class-cup.html');
+ await expect(page.locator(selector)).toBeVisible({timeout:20000});
+ await page.clock.install();await page.click('#manual');
+ await page.clock.runFor(700);
+ await attr(page,'rooms',3);expect(await page.locator(selector).getAttribute('data-species')).toContain('antworker');
+ const jobs=new Set();
+ for(let i=0;i<15;i++){
+   await page.clock.runFor(600);
+   for(const j of (await page.locator(selector).getAttribute('data-jobs')).split(','))jobs.add(j);
+ }
+ expect(jobs.size).toBeGreaterThanOrEqual(2);
+ await page.click('#void');
 });
 test('new canvas shows a one-second alert and a continuing retreat',async({page})=>{
  test.setTimeout(90000);
@@ -63,4 +90,27 @@ test('fixed view does not zoom, and reduced-motion preference is respected',asyn
  await page.clock.install();await page.click('#manual');await page.clock.runFor(17500);
  await attr(page,'rank',2);await attr(page,'species','worm');await attr(page,'zoom','1.00');
  expect(await page.locator(selector).getAttribute('data-event')).toBeNull();
+});
+test('unseen ant queen and worker stay hidden through founding even after a noise interruption',async({page})=>{
+ test.setTimeout(90000);
+ await setup(page);await page.clock.install();
+ await page.evaluate(async()=>{
+  const {createNatureView}=await import('/class-cup-nature.mjs');
+  const h=document.createElement('div');h.id='foundingTest';h.style.cssText='position:fixed;left:0;top:0;width:720px;height:405px;z-index:9999';
+  h.innerHTML='<canvas style="width:100%;height:100%"></canvas><div class="nature-event"><strong></strong><span></span></div>';document.body.append(h);
+  const v=createNatureView(h);await v.prepare('ants');
+  window.antState=(quiet,rank,healthy)=>v.show({theme:'ants',rank,shown:quiet,wet:1,quiet,work:quiet,level:0,fraction:quiet/120000,healthy,playing:true,missing:!healthy,camera:'full'});
+  window.antState(49000,8,true);
+ });
+ const h=page.locator('#foundingTest');
+ await page.clock.runFor(200);
+ await page.evaluate(()=>window.antState(50000,10,true));await page.clock.runFor(1100);
+ await expect(h).toHaveAttribute('data-phase','life');expect(await h.getAttribute('data-species')).not.toContain('antqueen');
+ await page.evaluate(()=>window.antState(50000,8,false));await page.clock.runFor(1300);
+ expect(await h.getAttribute('data-event')).toBeNull();
+ await page.evaluate(()=>window.antState(51000,10,true));await page.clock.runFor(1000);
+ await expect(h).toHaveAttribute('data-phase','life');expect(await h.getAttribute('data-species')).not.toContain('antworker');
+ await page.clock.runFor(5250);await expect(h).toHaveAttribute('data-phase','reveal');
+ expect(await h.getAttribute('data-species')).toContain('antqueen,antworker');
+ expect(Number(await h.getAttribute('data-rooms'))).toBeGreaterThan(0);
 });

@@ -10,7 +10,7 @@ import { drawColony } from './class-cup-art.mjs';
 import { createHive, hiveRoom, hiveMap, restoration, meadowResponse, visibleRank } from './class-cup-hive.mjs?v=b596684f';
 import { createNest } from './class-cup-nest.mjs?v=d51f1217';
 import { colonyRestoration, colonyResponse, colonyView } from './class-cup-ecosystem.mjs?v=96145322';
-import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=45cfdea7';
+import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=880bc8f2';
 import { Round, result } from './class-cup-round.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -433,7 +433,7 @@ function visualShow(g, state, ratio, quiet, response, playing, healthy){
 }
 cameraMode.onchange=()=>{
   try{localStorage.setItem('lessonscope.class-cup.camera',cameraMode.value);}catch{}
-  mapLabel();
+  mapLabel(bees?'bees':'ants');
 };
 function openJournal(){
   const c=selected(),theme=bees?'bees':'ants',events=natureDiscoveries(theme,c?.total||0);
