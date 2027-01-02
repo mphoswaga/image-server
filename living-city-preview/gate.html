@@ -10,57 +10,154 @@ main{max-width:460px;text-align:center}small{font-weight:760;text-transform:uppe
 h1{font-size:clamp(2.6rem,10vw,4.5rem);letter-spacing:-.065em;margin:.07em auto;line-height:1.1}
 p{font-weight:520;margin:1em auto;max-width:32ch}svg{display:block;margin:0 auto 26px;width:108px}
 progress{width:80%;height:8px;accent-color:#2c886c}button{color:white;background:#16453e;border:0;padding:13px 20px;border-radius:16px;font:inherit;cursor:pointer}
+
+#inviteBox{text-align:left;margin:22px auto 0;max-width:340px}
+#inviteBox label{font-weight:650;font-size:.94rem}
+#invitation{font:inherit;display:block;width:100%;border:1px solid #9dbaac;background:#fff;color:inherit;border-radius:12px;padding:12px;margin:5px 0 14px}
+#inviteBox .remember{display:flex;align-items:flex-start;gap:9px;font-size:.9rem;font-weight:500}
+#remember{width:18px;height:18px;accent-color:#16453e;flex:none;margin:2px 0}
+#enter{display:block;width:100%;margin:20px 0 16px;font-weight:700}
+a{color:#256052;font-size:.92rem;font-weight:650}
 </style></head><body><main>
 <svg viewBox="0 0 110 88" aria-hidden="true"><path d="M55 82 4 57 53 33l52 25Z" fill="#90c697"/><path d="M55 82v-9l50-24v9Z" fill="#61a76e"/><path d="M4 57v-9l51 25v9Z" fill="#327964"/><path d="M4 48 55 23l50 26-50 24z" fill="#b1d992"/><path d="M21 47V27L43 36v23Z" fill="#eb995d"/><path d="M43 36 65 25v23L43 59Z" fill="#ffde87"/><path d="m16 28 18-18 24 10-16 20Z" fill="#d35a36"/><path d="m58 20 12 11-28 9Z" fill="#aa4229"/><path d="M51 55V43l7-3v12Z" fill="#4c6552"/><path d="M79 49V28" stroke="#846043" stroke-width="4"/><ellipse cx="79" cy="23" rx="11" ry="18" fill="#247f60"/><ellipse cx="74" cy="20" rx="7" ry="13" fill="#4aaa70"/></svg>
 <small>LessonScope</small>
 <h1>Living City</h1>
-<p role="status" id="message">This preview is private. Open the complete invitation link to enter.</p>
+<p role="status" id="message">Checking your invitation…</p>
 <progress id="loading" hidden aria-label="Loading Living City"></progress>
-<button id="retry" hidden>Try again</button></main>
+<div id="inviteBox" hidden>
+<label for="invitation">Private invitation link</label>
+<input id="invitation" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="message" placeholder="Paste your Living City link" />
+<label class="remember"><input id="remember" type="checkbox">Remember this browser for 7 days. Only use this on your own device.</label>
+<button id="enter" type="button">Open Living City</button>
+</div>
+<button id="retry" hidden>Try again</button>
+<div id="back" hidden><a href="/">Back to LessonScope</a></div>
+</main>
 <script>
 (async () => {
-  const status = document.getElementById('message');
-  const bar = document.getElementById('loading');
-  const retry = document.getElementById('retry');
-  const invitation = location.hash.slice(1);
-  if (!/^[A-Za-z0-9_-]{43}$/.test(invitation)) return;
+  const el = id => document.getElementById(id);
+  const status = el('message'), bar = el('loading'), box = el('inviteBox'), field = el('invitation');
+  const valid = token => /^[A-Za-z0-9_-]{43}$/.test(token);
+  const options = new URLSearchParams(location.search);
+  const promptLink = text => {
+    bar.hidden = true;
+    box.hidden = false;
+    el('back').hidden = false;
+    status.textContent = text;
+  };
+  // Only save access after an explicit opt-in. Never persist the invitation URL or raw key.
+  // Keys are scoped to this origin, cannot be exported, and expire after one week.
+  function access(action, value) {
+    return new Promise((resolve,reject) => {
+      const open = indexedDB.open('ls-living-city-invitations',1);
+      open.onupgradeneeded = () => open.result.createObjectStore('access');
+      open.onerror = open.onblocked = () => reject(Error('Browser storage unavailable'));
+      open.onsuccess = () => {
+        const db = open.result;
+        try {
+          const tx = db.transaction('access',action === 'read' ? 'readonly' : 'readwrite');
+          const store = tx.objectStore('access');
+          const op = action === 'read' ? store.get('preview') : action === 'save' ?
+            store.put(value,'preview') : store.delete('preview');
+          tx.oncomplete = () => {db.close();resolve(op.result)};
+          tx.onabort = () => {db.close();reject(Error('Browser storage unavailable'))};
+        } catch (err) {db.close();reject(err)}
+      };
+    });
+  }
   if (!window.crypto?.subtle || !window.DecompressionStream) {
-    status.textContent = 'Open the full invitation in a recent version of Chrome, Safari, Edge or Firefox.';
+    status.textContent = 'Open Living City in a recent version of Chrome, Safari, Edge or Firefox.';
+    el('back').hidden = false;
     return;
   }
-  try {
+  let busy = false;
+  async function launch(token, remember, saved) {
+    if (busy) return;
+    busy = true;
+    box.hidden = el('retry').hidden = el('back').hidden = true;
     bar.hidden = false;
     status.textContent = 'Opening your private preview…';
-    const raw = Uint8Array.from(atob(invitation.replace(/-/g,'+').replace(/_/g,'/') + '='), c => c.charCodeAt(0));
-    const proof = new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
-    const responses = await Promise.all([0,1].map(part => fetch('/living-city-test/build/' + part, {
-      credentials: 'omit', cache: 'no-store', redirect: 'error',
-      headers: {'X-City-Invitation': Array.from(proof,v=>v.toString(16).padStart(2,'0')).join('')}
-    })));
-    if (responses.some(response => response.status === 403)) {
+    try {
+      let key = saved?.key, proof = saved?.proof;
+      if (!saved) {
+        const raw = Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/') + '='), c => c.charCodeAt(0));
+        proof = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('');
+        key = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+      }
+      const responses = await Promise.all([0,1].map(part => fetch('/living-city-test/build/' + part, {
+        credentials: 'omit', cache: 'no-store', redirect: 'error',
+        headers: {'X-City-Invitation':proof}
+      })));
+      if (responses.some(response => response.status === 403)) {
+        if (saved) await access('remove').catch(()=>{});
+        return promptLink('This invitation is invalid. Paste the latest private link to continue.');
+      }
+      if (!responses.every(response => response.ok)) throw Error('Unavailable');
+      status.textContent = 'Loading the five cities and their companions…';
+      const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
+      const packet = new Uint8Array(chunks[0].byteLength + chunks[1].byteLength);
+      packet.set(new Uint8Array(chunks[0]));
+      packet.set(new Uint8Array(chunks[1]),chunks[0].byteLength);
+      const packed = await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.subarray(0,12)},key,packet.subarray(12));
+      const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const app = await new Response(stream).text();
+      if (remember && !saved) {
+        try {
+          await access('save',{key,proof,expires:Date.now()+7*86400000});
+          history.replaceState(null,'','/living-city-test');
+        } catch {
+          bar.hidden=true;
+          el('retry').hidden=false;
+          el('retry').textContent='Open for now';
+          el('retry').onclick=()=>show(app);
+          status.textContent='This browser could not save access. You can still play now.';
+          return;
+        }
+      }
+      show(app);
+    } catch {
       bar.hidden = true;
-      status.textContent = 'This invitation is invalid. Open the latest private link from your teacher.';
-      return;
-    }
-    if (!responses.every(response => response.ok)) throw Error('Unavailable');
-    status.textContent = 'Loading the five cities and their companions…';
-    const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
-    const packet = new Uint8Array(chunks[0].byteLength + chunks[1].byteLength);
-    packet.set(new Uint8Array(chunks[0]));
-    packet.set(new Uint8Array(chunks[1]),chunks[0].byteLength);
-    const key = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
-    const packed = await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.subarray(0,12)},key,packet.subarray(12));
-    const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const app = await new Response(stream).text();
-    // Only the authenticated package is installed. No user input is inserted.
+      status.textContent = 'The city could not finish loading. Check your connection and try again.';
+      el('retry').hidden = el('back').hidden = false;
+      el('retry').onclick = () => launch(token,remember,saved);
+    } finally {busy=false}
+  }
+  function show(app) {
     document.open();
     document.write(app);
     document.close();
-  } catch {
-    bar.hidden = true;
-    status.textContent = 'The city could not finish loading. Check your connection and try again.';
-    retry.hidden = false;
-    retry.onclick = () => location.reload();
   }
+  el('enter').onclick = () => {
+    let url;
+    try { url = new URL(field.value.trim()) } catch {}
+    if (!url || url.origin !== location.origin || url.pathname !== '/living-city-test' || !valid(url.hash.slice(1))) {
+      return promptLink('Paste the complete Living City invitation, including the part after #.');
+    }
+    field.value='';
+    return launch(url.hash.slice(1),el('remember').checked);
+  };
+  field.onkeydown = event => {if(event.key==='Enter') el('enter').click()};
+  const token = location.hash.slice(1);
+  if (valid(token)) return launch(token,options.get('remember')==='1');
+  if (options.get('manage')==='1') {
+    status.textContent='Clear saved access to Living City on this browser.';
+    const remove=el('retry');
+    remove.hidden=el('back').hidden=false;
+    remove.textContent='Forget this browser';
+    remove.onclick=async()=>{
+      try {
+        await access('remove');
+        remove.hidden=true;
+        promptLink('Access cleared. A new invitation is required to enter.');
+      } catch {status.textContent='Cannot access browser storage.'}
+    };
+    return;
+  }
+  if (!location.hash || location.hash.startsWith('#vehicle-') || location.hash.startsWith('#property-')) {
+    const saved = await access('read').catch(()=>null);
+    if (saved?.key && saved.expires>Date.now()) return launch(null,false,saved);
+    if (saved) await access('remove').catch(()=>{});
+  }
+  promptLink('This preview is private. Paste your invitation link to enter.');
 })();
 </script></body></html>
