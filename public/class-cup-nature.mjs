@@ -310,15 +310,113 @@ function beeWorkerPose(a,t,s){
  const x=lerp(hive[0],land[0],f),y=lerp(hive[1],land[1]-28,f)-Math.sin(f*Math.PI)*65;
  return [x,y,p<.42?-1:1,{job:p>=.35&&p<.48?'collect':p>=.48&&p<.86?'pollen':p>=.86?'deposit':'fly',p}];
 }
+// Contact points in the 960 x 540 cutaway. Ground dwellers use their feet
+// as anchors. Burrowers excavate the same centreline they follow.
+const trails={
+ worm:{width:59,depth:24,speed:17,job:'loosen soil',path:[[79,300],[131,304],[169,322],[180,357],[153,391],[99,409],[63,448],[88,485],[162,500],[213,477]]},
+ mole:{width:79,depth:58,speed:24,job:'dig',path:[[679,507],[765,499],[783,451],[829,433],[886,438],[916,405],[894,370],[846,358],[797,373],[784,410]]},
+ woodlouse:{width:32,speed:15,job:'eat litter',path:[[185,255],[226,255],[276,253],[315,251],[362,250],[409,252]]},
+ millipede:{width:58,speed:19,job:'shred leaves',path:[[853,224],[808,236],[768,241],[734,248],[696,249],[640,248],[588,252],[538,252]]},
+ beetle:{width:38,speed:32,job:'search under stones',path:[[18,238],[28,234],[40,230],[75,222],[112,218],[146,220],[169,229],[181,242],[207,247],[246,243],[285,245]]},
+ glowworm:{width:35,speed:12,job:'glow',path:[[736,235],[695,232],[660,237],[623,239],[577,242],[526,241],[482,242],[443,239],[395,238]]},
+};
+for(const tr of Object.values(trails)){
+ tr.length=tr.path.slice(1).reduce((n,[x,y],i)=>n+Math.hypot(x-tr.path[i][0],y-tr.path[i][1]),0);
+ // Different destinations and pauses on successive trips. A full traversal
+ // opens a burrow before any shorter side trips use it.
+ let prev=0,end=0;
+ tr.legs=[1,.18,.68,0,.82,.39,1,0].map((to,i)=>{
+  const start=end, duration=tr.length*Math.abs(to-prev)/(tr.speed*(1+.19*Math.sin(i*3.9+tr.speed)));
+  end+=duration+1.7+(i*1.47+tr.width)%3;
+  const leg={from:prev,to,start,duration,end};prev=to;return leg;
+ });
+ tr.period=end;
+}
+export function habitatPose(id,t){
+ const tr=trails[id],time=t%tr.period,leg=tr.legs.find(l=>time<l.end)||tr.legs[0];
+ const u=clamp((time-leg.start)/leg.duration),rest=u>=1;
+ const f=lerp(leg.from,leg.to,u*.64+ease(u)*.36);
+ const [x,y]=pathPoint(tr.path,f),a=pathPoint(tr.path,f-.045),b=pathPoint(tr.path,f+.045);
+ const dir=Math.sign(b[0]-a[0]||1)*Math.sign(leg.to-leg.from);
+ const angle=Math.atan2((b[1]-a[1])*Math.sign(b[0]-a[0]||1),Math.abs(b[0]-a[0]));
+ const opened=t>=tr.legs[0].duration?1:f;
+ const job=rest?tr.job:tr.depth&&opened<1?'excavate':'travel';
+ return [x,y,dir,{angle,job,rest,f,opened,phase:rest?(time-leg.start-leg.duration)/(leg.end-leg.start-leg.duration):u}];
+}
+// Cache the opaque footprint once per pose. Transparent atlas margins differ
+// between walking frames and otherwise make feet hover or sink.
+const footprints=new Map();
+function footprint(sheet,frame){
+ const key=sheet+':'+frame;
+ if(footprints.has(key))return footprints.get(key);
+ const im=loaded.get(sheet);if(!im)return null;
+ const [sx,sy,sw,sh]=section(im,sheet,frame);
+ const tile=document.createElement('canvas');tile.width=160;tile.height=Math.round(160*sh/sw);
+ const c=tile.getContext('2d');c.drawImage(im,sx,sy,sw,sh,0,0,tile.width,tile.height);
+ const data=c.getImageData(0,0,tile.width,tile.height).data;
+ let l=tile.width,r=0,top=tile.height,bottom=0;
+ for(let j=0;j<tile.height;j++)for(let i=0;i<tile.width;i++)if(data[(j*tile.width+i)*4+3]>64){
+  l=Math.min(l,i);r=Math.max(r,i);top=Math.min(top,j);bottom=Math.max(bottom,j);
+ }
+ if(r<=l||bottom<=top)return null;
+ const crop=[sx+sw*Math.max(0,l-2)/160,sy+sh*Math.max(0,top-2)/tile.height,
+  sw*(Math.min(160,r+3)-Math.max(0,l-2))/160,sh*(Math.min(tile.height,bottom+3)-Math.max(0,top-2))/tile.height];
+ footprints.set(key,crop);return crop;
+}
+function drawResident(ctx,id,t,pos,opts){
+ const [x,y,dir,act]=pos,tr=trails[id],[sheet,frames]=sprites[id];
+ const frame=opts.frame??frames[act?.rest?0:Math.floor(t*(id==='beetle'?7:3.3))%frames.length];
+ const crop=footprint(sheet,frame);if(!crop)return;
+ const alpha=opts.alpha??1,phase=act?.phase||0;
+ const stretch=id==='worm'&&!act?.rest?1+.09*Math.sin(5*t):1;
+ const w=tr.width*stretch,h=Math.min(tr.width*crop[3]/crop[2]/stretch,tr.depth||35);
+ const floor=tr.depth?tr.depth*.43:0;
+ ctx.save();ctx.translate(x,y);ctx.rotate(act?.angle||0);ctx.globalAlpha=alpha;
+ ctx.fillStyle='rgba(16,10,4,.52)';ctx.beginPath();ctx.ellipse(0,floor,w*.46,Math.max(2,h*.09),0,0,TAU);ctx.fill();
+ ctx.scale(dir,1);
+ if(id==='glowworm'){
+  const r=(act?.rest?49:25)+9*Math.sin(t*3);
+  const g=ctx.createRadialGradient(-11,-5,0,-11,-5,r);
+  g.addColorStop(0,'#ebff88cf');g.addColorStop(1,'#b8ff4800');ctx.fillStyle=g;ctx.fillRect(-11-r,-5-r,2*r,2*r);
+ }
+ if(id==='beetle'&&act?.rest){
+  ctx.fillStyle='#78624a';ctx.beginPath();ctx.ellipse(19,-3,10,5,-.25,0,TAU);ctx.fill();
+  ctx.translate(3*Math.sin(phase*Math.PI),2*Math.sin(phase*Math.PI));
+ }
+ if(act?.rest&&['woodlouse','millipede'].includes(id)){
+  ctx.save();ctx.translate(w*.47,-3);ctx.rotate(-.38);ctx.scale(1-.75*phase,1);
+  ctx.fillStyle='#b88135';ctx.beginPath();ctx.ellipse(7,0,12,4,0,0,TAU);ctx.fill();
+  ctx.strokeStyle='#71461e';ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(18,0);ctx.stroke();ctx.restore();
+ }
+ ctx.translate(0,floor);
+ if(act?.rest)ctx.rotate(.065*Math.sin(7*t));
+ if(id==='worm'||id==='glowworm')ctx.scale(-1,1);
+ ctx.drawImage(loaded.get(sheet),...crop,-w/2,-h,w,h);
+ ctx.restore();
+ if(tr.depth&&act?.job==='excavate'){
+  const [dx,dy]=pathPoint(tr.path,act.opened);
+  for(let i=0;i<8;i++){
+   const u=(t*1.7+i*.37)%1;
+   circle(ctx,dx+dir*w*.39-dir*u*w*.45,dy+floor-4-Math.sin(u*Math.PI)*(5+i*1.3),1+i%3,'#b98b60',alpha*(1-u));
+  }
+ }
+}
+// Repaint small pieces of the actual foreground over feet, stones and
+// roots. The mask stays fixed in world space during close-ups.
+function foreground(ctx,wet){
+ ctx.save();ctx.beginPath();
+ for(const [x,y,rx,ry,a] of [[77,226,11,5,-.19],[125,225,13,5,.05],[168,237,9,5,.36],[804,235,43,6,-.36],[735,250,36,5,-.22],[196,257,20,5,0]]){
+  ctx.moveTo(x+rx*Math.cos(a),y+rx*Math.sin(a));ctx.ellipse(x,y,rx,ry,a,0,TAU);ctx.closePath();
+ }
+ for(let x=185;x<720;x+=9){
+  const y=253+3*Math.sin(x*.032);ctx.moveTo(x,y+3);ctx.lineTo(x+5*Math.sin(x),y-5-7*Math.sin(x*.37));ctx.lineTo(x+3,y+3);ctx.closePath();
+ }
+ ctx.clip();plate(ctx,'ant-colony-dry');plate(ctx,'ant-colony-restored',0,1,.5,.5,wet);ctx.restore();
+}
 function position(a,t,s){
+ if(trails[a.id])return habitatPose(a.id,t);
  const sin=Math.sin,cos=Math.cos;
  switch(a.id){
-  case 'worm':return [180+sin(t*.65)*90,278+sin(t*.86)*10,cos(t*.65)<0?-1:1];
-  case 'woodlouse':return [190+sin(t*.7+1)*100,234+sin(t*.6)*4,cos(t*.7+1)<0?-1:1];
-  case 'millipede':return [720+sin(t*.43)*92,280+sin(t*.75)*17,cos(t*.43)<0?-1:1];
-  case 'beetle':return [100+sin(t*.94+2)*61,355+sin(t*.93)*12,cos(t*.94+2)<0?-1:1];
-  case 'glowworm':return [294+sin(t*.36)*72,240+sin(t*.59)*8,cos(t*.36)<0?-1:1];
-  case 'mole':return [754+sin(t*.38+1)*80,433+sin(t*.31)*10,cos(t*.38+1)<0?-1:1];
   case 'antqueen':return [480+sin(t*.22)*5,319,1];
   case 'antworker':return antWorkerPose(a,t,s);
   case 'fish':return [120+sin(t*.52)*72,418+sin(t*.73)*7,cos(t*.52)<0?-1:1];
@@ -332,6 +430,7 @@ function position(a,t,s){
  }
 }
 function renderActor(ctx,a,t,s,pos,opts={}){
+ if(trails[a.id])return drawResident(ctx,a.id,t,pos,opts);
  const [sheet,frames,w]=sprites[a.id], [x,y,dir,action]=pos;
  let frame=frames[Math.floor(t*(a.id==='beeworker'||a.id==='butterfly'||a.id==='dragonfly'?12:3))%frames.length];
  let useSheet=sheet, flip=1, angle=0;
@@ -479,7 +578,7 @@ function flowersArt(ctx,s,t){
 }
 function fungiArt(ctx,s){
  if(s.rank<8)return;
- for(const [x,y,w] of [[95,258,69],[334,231,58],[691,242,61]])sprite(ctx,props[0],8,x,y,w);
+ for(const [x,y,w] of [[203,243,47],[334,234,48],[691,234,50]])sprite(ctx,props[0],8,x,y,w);
 }
 function effects(ctx,s,t,motion){
  if(!motion||s.rank<1)return;
@@ -675,13 +774,23 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
   const themeName=s.theme==='ants'?'ant-colony':'honey-kingdom';
   plate(ctx,themeName+'-dry');
   plate(ctx,themeName+'-restored',0,1,.5,.5,wet);
-  if(s.theme==='ants'){fungiArt(ctx,s);nestArt(ctx,s,t);}
+  if(s.theme==='ants'){
+   for(const a of actorList(s.theme,s.rank)){
+    const tr=trails[a.id];if(!tr?.depth)continue;
+    const p=habitatPose(a.id,actorTime(a,now,t));
+    strokeTunnel(ctx,tr.path,p[3].opened,tr.depth);
+   }
+   for(const d of departures){
+    const tr=trails[d.a.id];if(tr?.depth)strokeTunnel(ctx,tr.path,d.pos[3].opened,tr.depth);
+   }
+   fungiArt(ctx,s);nestArt(ctx,s,t);
+  }
   else {flowersArt(ctx,s,t);combArt(ctx,s,t);}
   effects(ctx,s,t,!reduced);
   const list=actorList(s.theme,s.rank);
   for(const a of list){
    const time=actorTime(a,now,t);let p=position(a,time,s),entered=arrivals.get(actorKey(a)),fraction=entered==null||reduced?1:ease((now-entered)/850);
-   if(fraction<1&&!['antworker','antqueen','beequeen','beeworker','frog'].includes(a.id)){
+   if(fraction<1&&!trails[a.id]&&!['antworker','antqueen','beequeen','beeworker','frog'].includes(a.id)){
     // A newly hatched ant starts in the chamber; other newcomers enter
     // from their natural habitat edges. The queen is already in her chamber.
     const from=a.id==='antworker'?queenRoom:a.id==='antqueen'||a.id==='beequeen'?p:a.id==='beeworker'?[837,208]:a.id==='frog'?[454,303]:retreatPoint(a,p);
@@ -691,7 +800,7 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
     const base=p[3]?.base??p[1];ctx.save();ctx.globalAlpha=.25;ctx.fillStyle='#222016';ctx.beginPath();ctx.ellipse(p[0],base+12,17,4,0,0,TAU);ctx.fill();ctx.restore();
    }
    lastPos.set(actorKey(a),p);
-   renderActor(ctx,a,time,s,p,{alpha:Math.max(.65,fraction)});
+   renderActor(ctx,a,time,s,p,{alpha:trails[a.id]?fraction:Math.max(.65,fraction)});
   }
   departures=departures.filter(d=>{
    const age=now-d.start;
@@ -700,6 +809,15 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
    if(age<1000){renderActor(ctx,a,0,s,d.pos,{frame:sprites[a.id][1][0]});if(age>=0)badge(ctx,x,y-sprites[a.id][2]*.34-8);return true;}
    const u=ease((age-1000)/2000);
    if(reduced){renderActor(ctx,a,0,s,d.pos,{alpha:1-u});return true;}
+   if(trails[a.id]){
+    const tr=trails[a.id],act=d.pos[3];
+    const f=lerp(act.f,act.f>.5&&!tr.depth?1:0,u);
+    const [px,py,angle]=pathPoint(tr.path,f);
+    const right=Math.cos(angle)>=0;
+    const slope=right?angle:angle-Math.sign(angle)*Math.PI;
+    renderActor(ctx,a,t,s,[px,py,(right?1:-1)*(act.f>.5&&!tr.depth?1:-1),{angle:slope}],{alpha:1-ease((u-.65)/.35)});
+    return true;
+   }
    const [tx,ty]=d.end;const p=[lerp(x,tx,u),lerp(y,ty,u),tx>=x?1:-1];
    let opts={alpha:u>.8?1-(u-.8)*5:1};
    if(a.id==='frog'){p[1]-=Math.abs(Math.sin(u*Math.PI*2))*23;opts.frame=5;}
@@ -710,6 +828,7 @@ export function createNatureView(host,{onReady=()=>{},onError=()=>{}}={}){
    if(a.id==='beeworker')opts.frame=8;
    renderActor(ctx,a,t,s,p,opts);return true;
   });
+  if(s.theme==='ants'&&s.rank>=2)foreground(ctx,wet);
   ctx.restore();
   if(event?.kind==='cycle'&&event.phase==='life'){
    // Each biological stage is its own illustration, never an artificial morph.
