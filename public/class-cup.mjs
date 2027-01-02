@@ -1,3 +1,5 @@
+import { surprises } from './silent-discoveries.mjs?v=270102';
+let expeditionView;
 import {
   growth,
   construction,
@@ -97,7 +99,7 @@ function showChoice(preview) {
   $('choiceNote').textContent = locked
     ? habitatName() + ' · Choose again on ' + until + '.'
     : 'Preview either home. Confirming locks this class until ' + until + '. Progress carries over.';
-  $('themeTitle').textContent = (bees ? 'Honey Kingdom' : 'Living colony') + ' · Class Cup';
+  $('themeTitle').textContent = (bees ? 'Honey Kingdom' : 'Ant Colony') + ' · Silent Ecosystem';
   $('start').disabled = !locked;
   caption.textContent = bees ? 'Quiet time grows your hive' : 'Quiet time grows your colony';
   if (bees) ants.stop(); else hive.stop();
@@ -411,6 +413,7 @@ const nature=createNatureView(natureHost,{
   onError(theme){artFailures.add(theme);if(lastVisual)visualShow(...lastVisual);}
 });
 function resetVisual(){
+  expeditionView?.stop(); expeditionView=null;
   lastVisual=null;naturalActive=false;nature.stop();
 }
 function visualShow(g, state, ratio, quiet, response, playing, healthy){
@@ -735,6 +738,7 @@ function tick(initial) {
       const g = construction(selected(), round.earned);
       const response=round.meadow?.(round.last,input,round.target,g.work,g.helpers);
       visualShow(g, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, (selected().total || 0) + round.earned,response,true,round.state==='lit'&&Number.isFinite(input)&&input<round.target&&!response?.missing);
+      expeditionView?.update(round.earned,round.state==='lit'&&Number.isFinite(input)&&input<round.target&&!response?.missing&&!paused,cameraMode.value);
       dashboard(g);
       const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
       const intro=bees?restoration(g.work):colonyRestoration(g.work);
@@ -795,6 +799,8 @@ function begin(manual, input = 0) {
   round.rival = standings(session.classes.filter(c => c !== selected()), round.week)[0];
   $('hud').hidden = false;
   $('noise').hidden = $('race').hidden = manual;
+  expeditionView?.stop();
+  expeditionView=surprises(scene,natureHost,bees?'bees':'ants');
   tick(input);
 }
 
@@ -883,6 +889,7 @@ function finish() {
     ' until ' +
     roomTitle(g.level) +
     '.';
+  $('unlocks').textContent += expeditionView?.summary() || '';
   const names = winners(standings(session.classes, week));
   $('reward').textContent = score.manual
     ? 'Practice does not enter the Cup.'
