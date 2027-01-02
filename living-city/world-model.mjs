@@ -513,12 +513,20 @@ export function trafficPosition(world,index,time){
  return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,dx:(b.x-a.x)/length,dy:(b.y-a.y)/length,bus:index%4===0};
 }
 function moveTraffic(sim,dt){
+ // Leave room for the door to swing and the resident to step off the kerb.
+ // Release the lane once the door is shut, even if the car remains parked.
+ const stops=[];
+ for(const r of sim.active){
+  if(r.transfer||r.destinationBay&&r.parkedVehicle&&dist(r,r.parkedVehicle)<3)stops.push(r.parkedVehicle);
+  else if(r.traveling&&r.destinationBay&&dist(r,r.destinationBay)<3)stops.push(r.destinationBay);
+ }
  for(const [i,v] of sim.traffic.entries()){
   const ahead=(q,clearance,width)=>{
    const x=q.x-v.x,y=q.y-v.y,d=x*v.dx+y*v.dy;
    return d>0&&d<clearance&&Math.abs(x*v.dy-y*v.dx)<width;
   };
   const blocking=sim.busView&&ahead(sim.busView,2.65,.75)||
+   stops.some(stop=>stop&&ahead(stop,v.bus?3.22:2.64,.63))||
    sim.active.some(r=>!r.inside&&ahead(r,r.traveling?2.1:v.bus?1.84:1.25,.55))||
    sim.traffic.some((q,k)=>q!==v&&ahead(q,q.bus||v.bus?2.42:1.63,.46)&&(k<i||q.dx*v.dx+q.dy*v.dy>.6));
   v.wait=blocking?(v.wait||0)+dt:0;

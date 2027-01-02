@@ -127,3 +127,14 @@ test('a companion with multiple addresses can use a smaller apartment and loses 
  sim.setOwnership({avery:{...places,homes:[second]}});
  until(sim,()=>r.doorPhase==='exit',2);
 });
+test('through traffic leaves room for the open door and resumes after boarding',()=>{
+ const w=buildWorld('hcmc'),sim=new CitySimulation(w,Array.from({length:7},(_,i)=>({...person,id:'r'+i})));
+ const r=sim.active[6];
+ sim.visit(r,w.places.find(p=>p.id==='willow-1'),car);r.wait=1.1;
+ const parked=r.parkedVehicle;
+ const traffic=sim.traffic[10];
+ until(sim,()=>r.transfer?.board&&r.transfer.time>.9);
+ assert(Math.hypot(traffic.x-parked.x,traffic.y-parked.y)>1.9);
+ assert.equal(traffic.rate,0);
+ until(sim,()=>r.traveling);until(sim,()=>traffic.rate>.5,9);
+});
