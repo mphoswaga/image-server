@@ -202,7 +202,19 @@ export function roadRoute(w,start,end){
  }
  pts.push(mark(end.x,end.y));return roundedRoad(pts).slice(1).map(p=>({...p,mode:'ride'}));
 }
-export function planJourney(w,r,a,vehicle,residents){
+// When a player explicitly asks for a ride, even a neighbouring address
+// gets a trip around the block instead of a few steps across the road.
+function localCircuit(w,start,end){
+ const j=start.j,i=start.i;
+ const other=w.ys[j===0?1:j-1];
+ const south=other>start.road,side=south?1:-1;
+ const west=w.xs[i]+side*.28,east=w.xs[i+1]-side*.28;
+ const y=start.road+.28,across=other-.28;
+ return roundedRoad([start,mark(start.x+.58,y),mark(east,y),mark(east,across),
+  mark(west,across),mark(west,end.road+.28),mark(end.x-.58,end.road+.28),end])
+  .slice(1).map(p=>({...p,mode:'ride'}));
+}
+export function planJourney(w,r,a,vehicle,residents,requested=false){
  const out=[],origin=w.places.find(p=>p.id===r.placeId);
  let here=mark(r.x,r.y);
  const add=p=>{if(distance(here,p)>.001){out.push({...p});here=p}};
@@ -212,13 +224,15 @@ export function planJourney(w,r,a,vehicle,residents){
  else if(r.target?.plaza&&Math.abs(r.x-r.target.point.x)<.01&&r.y<=r.target.plaza.y)add(r.target.plaza);
  const dest=a.plaza||a.point;
  r.destinationBay=null;
- if(vehicle&&(distance(here,dest)>5||r.parkedVehicle)){
+ if(vehicle&&!vehicle.domain&&(requested||distance(here,dest)>5||r.parkedVehicle)){
   const start=r.parkedVehicle?.bay||findBay(w,here,residents);
-  const end=findBay(w,dest,residents,start);
-  if(start&&end&&distance(start,end)>1.6){
+  let end=findBay(w,dest,residents,start);
+  if(requested&&start&&distance(start,dest)<2.5)end=start;
+  const circuit=requested&&start&&end&&start.road===end.road&&distance(start,end)<5;
+  if(start&&end&&(circuit||distance(start,end)>1.6)){
    r.parkedVehicle={...start,asset:vehicle,bay:start,dx:start.sign,dy:0};
    travelTo(mark(start.x,start.curb));add({x:start.x,y:start.y,mode:'board'});
-   roadRoute(w,start,end).forEach(add);
+   (circuit?localCircuit:roadRoute)(w,start,end).forEach(add);
    out.at(-1).park=end;r.destinationBay=end;
    add({x:end.x,y:end.curb,mode:'alight'});
   }
@@ -227,8 +241,31 @@ export function planJourney(w,r,a,vehicle,residents){
  if(out.length)out.at(-1).id=a.node;
  return {path:out,vehicle:r.destinationBay?vehicle:null};
 }
+// The kerb is only 0.38 tiles from the parking space. A real-time stop
+// here makes getting in and out legible regardless of the resident's speed.
+function exchange(r,n,dt){
+ const board=n.mode==='board',car=r.tripVehicle.tier==='car';
+ const tr=r.transfer??={board,car,time:0,duration:car?2.45:1.55,from:mark(r.x,r.y)};
+ tr.time=Math.min(tr.duration,tr.time+dt);
+ const f=limit((tr.time/tr.duration-.23)/.52),step=f*f*(3-2*f);
+ r.x=mix(tr.from.x,n.x,step);r.y=mix(tr.from.y,n.y,step);
+ r.motion=f>0&&f<1?'walk':'idle';r.speedNow=.3;
+ r.activity=car?(board?'Getting into the car':'Getting out of the car'):
+  (board?'Getting on the ':'Getting off the ')+r.tripVehicle.tier;
+ if(tr.time<tr.duration)return false;
+ r.transfer=null;r.segment++;
+ if(board){
+  r.roadDirection={dx:r.parkedVehicle.dx,dy:0};
+  r.traveling=true;r.parkedVehicle=null;
+  r.activity=car?'Ready to drive':'Ready to ride';
+ }else{
+  r.tripVehicle=null;r.activity='Parked · heading to '+r.target.name;
+ }
+ return r.segment>=r.path.length;
+}
 export function advanceJourney(sim,r,dt){
  const n=r.path[r.segment];if(!n)return true;
+ if((n.mode==='board'||n.mode==='alight')&&r.tripVehicle&&r.parkedVehicle&&!r.onHire)return exchange(r,n,dt);
  const d=distance(r,n),road=n.mode==='ride';
  if(road&&!r.traveling){if(!r.onHire)r.parkedVehicle=null;r.traveling=true;r.speedNow=.35}
  if(d>.001){
@@ -250,14 +287,17 @@ export function advanceJourney(sim,r,dt){
   r.x+=vx*step;r.y+=vy*step;r.stride=(r.stride||0)+step;
   if(Math.abs(vx-vy)>.04)r.facing=vx>vy?1:-1;
   r.roadDirection={dx:vx,dy:vy};r.motion=road?'idle':'walk';
-  r.activity=r.onHire?'Cycling around the neighbourhood':(road?({bicycle:'Cycling',scooter:'Riding a scooter',car:'Driving'}[tier]||'Travelling'):'Walking')+' to '+r.target.name;
+  r.activity=n.park?'Parking':!road&&r.parkedVehicle&&r.destinationBay?'Walking to the '+r.tripVehicle.tier:r.onHire?'Cycling around the neighbourhood':(road?({bicycle:'Cycling',scooter:'Riding a scooter',car:'Driving'}[tier]||'Travelling'):'Walking')+' to '+r.target.name;
   if(step<d-.001)return false;
  }
  r.x=n.x;r.y=n.y;
  if(n.returnBike){r.traveling=false;r.speedNow=.35}
  if(n.park){
   r.traveling=false;r.destinationBay=null;
-  if(!r.retiring)r.parkedVehicle={...n.park,bay:n.park,asset:r.tripVehicle,dx:n.park.sign,dy:0};
+  if(!r.retiring){
+   r.parkedVehicle={...n.park,bay:n.park,asset:r.tripVehicle,dx:n.park.sign,dy:0};
+   if(r.path[r.segment+1]?.mode==='alight')exchange(r,r.path[r.segment+1],0);
+  }else r.tripVehicle=null;
   r.retiring=false;r.speedNow=.3;
  }
  if(n.id)r.node=n.id;

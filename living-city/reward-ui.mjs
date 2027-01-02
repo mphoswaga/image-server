@@ -139,9 +139,10 @@ export function setupRewards({species,renderer,loadReaction,showView,updateOutfi
   const seconds=mealAccumulator;mealAccumulator=0;const r=advanceEconomy(demo,seconds,ids);
   demo=r.state;persistDemo(storage,demo);
   if(view==='teacher'){$('lesson-timer').textContent=timeText(mealInterval(demo)-demo.lesson.elapsed%mealInterval(demo));if(r.meals.length)renderRoster()}
+  if(r.meals.length&&['city','student','shop'].includes(view))render();
   return r.meals.map(x=>x.id)
  }
- function render(){renderWallet();if(view==='student')renderTasks();if(view==='shop')renderShop();if(view==='city')city.render();if(view==='teacher'){renderRoster();renderHistory();renderSession();targetSummary()}}
+ function render(){renderWallet();city.renderMoment(view);if(view==='student')renderTasks();if(view==='shop')renderShop();if(view==='city')city.render();if(view==='teacher'){renderRoster();renderHistory();renderSession();targetSummary()}}
  function switchView(next){
   if(!['student','shop','city','world','teacher','playground'].includes(next))return;
   $('reset').hidden=!!globalThis.cityRoom&&next==='student';const previous=view;view=next;document.body.dataset.screen=next;clearFeedback();
@@ -154,7 +155,12 @@ export function setupRewards({species,renderer,loadReaction,showView,updateOutfi
   render();if(previous!==view)window.scrollTo({top:0,behavior:'instant'});
  }
  const liveWorld=createLiveWorld({species,renderer,loadReaction,getDemo:()=>demo,economyTick,showCity:()=>switchView("world")});
- const city=createCity({getState:()=>demo,apply,feedback,confirm,visit:a=>{switchView('world');liveWorld.visitAsset(a)}});
+ const city=createCity({getState:()=>demo,apply,feedback,confirm,visit:a=>{
+  const reason=liveWorld.visitBlock(a);
+  if(reason){feedback(reason,true);$('demo-feedback').scrollIntoView?.({block:'center'});return}
+  if(!liveWorld.isDetached())switchView('world');
+  liveWorld.visitAsset(a)
+ }});
  const tabs=document.querySelectorAll('[data-tool]');
  function teacherTab(name){
   for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.tool===name));

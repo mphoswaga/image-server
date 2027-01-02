@@ -1,3 +1,4 @@
+import {doorwayPose,boardingPose,carCabin,drawEntrance,welcomeHome,balcony} from './life.mjs';
 import {drawFleet,fleetPreview} from './fleet.mjs';
 import {oriented} from './trips.mjs';
 import {propertyArt} from './streets.mjs?v=11';
@@ -677,13 +678,16 @@ export class WorldRenderer{
   const station=w.station.point;
   const aim=buildingFocus&&spriteBounds(buildingFocus),moving=target?.motion==='walk'||target?.traveling;
   const focusTarget=arrival?{x:station.x-.5,y:station.y-.3}:target;
-  const detail=target?.voyage?(408+target.z*17):arrival?402:target?.greet||target?.joy?292:target?.doorPhase?364:target?.traveling?494:398;
+  const detail=target?.transfer?198:target?.doorPhase?(target.inside?279:232):target?.voyage?(408+target.z*17):arrival?402:target?.greet||target?.joy?292:target?.traveling?384:398;
   const frameW=aim?Math.max(335,aim.width*1.55):detail;
   const frameH=aim?Math.max(294,aim.height*1.48+45):detail*.69;
   const zoom=(tracking?Math.min(W/(W<H?frameW*.76:frameW),H/frameH):base)*zoomFactor;
   let t=aim?{x:aim.x+aim.width*.5,y:aim.y+aim.height*.5}:tracking?project(focusTarget.x,focusTarget.y,focusTarget.voyage?focusTarget.z+1.12:focusTarget.inside?1.92:focusTarget.doorPhase?1.25:.76):pan||{x:W<H*.90?0:(w.size.x-w.size.y)*tw*.5,y:(w.size.x+w.size.y)*th*(W<H*.90?.43:.48)};
+  const residence=tracking&&target?.inside?w.buildings.find(b=>b.property&&b.id===target.inside):null;
+  const windowSeat=residence&&balcony(residence,spriteBounds(residence));
+  if(windowSeat)t={x:windowSeat.x,y:windowSeat.y-6};
   if(aim&&buildingFocus.type==='mountain'){t.y+=38;t.x+=28}
-  if(tracking&&moving&&target?.roadDirection&&!target.doorPhase&&!reduce){
+  if(tracking&&moving&&target?.roadDirection&&!target.doorPhase&&!target.transfer&&!reduce){
    const d=project(target.roadDirection.dx,target.roadDirection.dy);t.x+=d.x*.72;t.y+=d.y*.72;
   }
   const dt=Math.min(.12,Math.max(.001,sim.time-(this.lastTime??0)))||.016;
@@ -706,8 +710,8 @@ export class WorldRenderer{
   // residents behind their front corner, and paw/wing equipment follows sprite.
   const queue=[];
   const inFrame=(x,y,width,height)=>x+width>this.cx-W/(2*this.zoom)&&x<this.cx+W/(2*this.zoom)&&y+height>this.cy-H/(2*this.zoom)&&y<this.cy+H/(2*this.zoom);
-  const q=tracking&&target&&!target.inside&&!target.voyage?project(target.x,target.y,.57):null;
-  const trackedDepth=target?frontDepth(w,target):0;
+  const q=windowSeat?{x:windowSeat.x,y:windowSeat.y-10}:tracking&&target&&!target.inside&&!target.voyage?project(target.x,target.y,.57):null;
+  const trackedDepth=residence?residence.depth+.1:target?frontDepth(w,target):0;
   for(const b of w.buildings){
    const bounds=spriteBounds(b),{x,y,width,height}=bounds;
    if(!inFrame(x-58,y-92,width+116,height+158))continue;
@@ -718,7 +722,7 @@ export class WorldRenderer{
    const shape=isPainted?
     [[.03,.22],[.45,0],[.96,.17],[.98,.86],[.54,1],[.025,.86]].map(([u,v])=>({x:x+u*width,y:y+v*height})):
     [{x:a.x,y:a.y-roofHeight},{x:d.x,y:d.y-roofHeight},{x:d.x,y:d.y},{x:e.x,y:e.y},{x:f.x,y:f.y},{x:f.x,y:f.y-roofHeight}];
-   const behind=q&&(target.traveling||target.placeId!==b.id)&&b.depth>trackedDepth&&(pointInPolygon(q.x,q.y,shape)||target.traveling&&[-14,14].some(dx=>pointInPolygon(q.x+dx,q.y,shape)));
+   const behind=q&&target.placeId!==b.id&&b.depth>trackedDepth&&(pointInPolygon(q.x,q.y,shape)||target.traveling&&[-14,14].some(dx=>pointInPolygon(q.x+dx,q.y,shape)));
    const fade=this.veils.get(b)||0,alpha=reduce||this.frame===1?Number(!!behind):fade+(Number(!!behind)-fade)*(1-Math.exp(-10*frameTime));this.veils.set(b,alpha);
    this.buildingHits.push({building:b,shape:shape.map(screen)});
    queue.push({depth:b.depth,draw:()=>{
@@ -730,13 +734,16 @@ export class WorldRenderer{
     }
     if(b.indoor){
      const door=sim.active.find(r=>r.placeId===b.id&&(r.doorPhase==='enter'||r.doorPhase==='exit'));
-     if(door){
-      const p=project(b.entrance.x,b.entrance.y);
-      const amount=door.doorPhase==='enter'?1-door.doorTime/.9:door.doorTime/.9;
-      c.save();c.translate(p.x,p.y);c.transform(1,.26,0,1,0,0);
-      c.globalAlpha=.88*Math.min(1,amount*3);
-      const dw=Math.min(width*.083,13);rounded(c,-dw,-height*.275,dw*2,height*.27,dw*.6,'#472819');
-      softLight(c,0,-6,21,'#ffc368ba');c.restore();
+     if(door)drawEntrance(c,b,bounds,art,door,project(b.entrance.x,b.entrance.y),stamp);
+     if(b.property){
+      const guest=target?.inside===b.id?target:sim.active.find(r=>r.inside===b.id&&r.homeTime<4.65)||sim.active.find(r=>r.inside===b.id);
+      if(guest){
+       const clips=wave[guest.speciesId],time=guest.homeTime||0;
+       const frame=clips?.[reduce?3:waveFrames[Math.floor(time*8)%waveFrames.length]]||this.assets.get(guest.speciesId);
+       welcomeHome(c,b,bounds,guest,(x,y,height)=>{
+        if(frame)this.companion.draw(c,guest.speciesId,frame,{x,y,height,state:'wave',time,equipment:outfits[guest.id]||{},reducedMotion:reduce,detail:'low'});
+       },reduce);
+      }
      }
     }
    }});
@@ -754,11 +761,11 @@ export class WorldRenderer{
    queue.push({depth:tr.depth+.05,draw:()=>{
     ellipse(c,p.x+4,p.y+1,width*.38,height*.092,'#123b3436');
     if(!art){tree(c,tr);return}
-    const margin=target?.traveling?18:4;
+    const margin=target?.traveling||target?.transfer?18:4;
     const behind=q&&tr.depth>trackedDepth&&Math.abs(q.x-p.x)<width*.45+margin&&q.y>y-margin&&q.y<p.y+margin;
     const prev=this.veils.get(tr)||0,alpha=reduce||this.frame===1?Number(!!behind):prev+(Number(!!behind)-prev)*(1-Math.exp(-16*frameTime));this.veils.set(tr,alpha);
     // A small tree should clear the entire vehicle, including its wheels.
-    if(target?.traveling&&alpha>.01){
+    if((target?.traveling||target?.transfer)&&alpha>.01){
      c.save();c.globalAlpha=1-.88*alpha;stamp(c,art,x,y,width,height);c.restore();
     }else reveal(this,c,q,alpha,{x,y,width,height},cc=>stamp(cc,art,x,y,width,height));
    }});
@@ -810,7 +817,7 @@ export class WorldRenderer{
      drawFleet(c,m.asset,q,m);c.restore();
     }});
    }
-   if(r.parkedVehicle&&(!r.traveling||r.onHire))queue.push({depth:r.parkedVehicle.x+r.parkedVehicle.y,draw:()=>ownerRide(c,r.parkedVehicle,true)});
+   if(r.parkedVehicle&&!r.transfer&&(!r.traveling||r.onHire))queue.push({depth:r.parkedVehicle.x+r.parkedVehicle.y,draw:()=>ownerRide(c,r.parkedVehicle,true)});
    if(r.voyage){
     const a=r.voyage.asset,water=a.domain==='water';
     const p=project(r.x,r.y,r.z),foot=project(r.x,r.y),depth=r.z>.1?200+r.z:r.x+r.y;
@@ -837,15 +844,36 @@ export class WorldRenderer{
     continue;
    }
    let a=this.assets.get(r.speciesId);if(!a||r.inside)continue;const p=project(r.x,r.y);if(!inFrame(p.x-45,p.y-68,90,98))continue;
-   const depth=frontDepth(w,r);
-   queue.push({depth:r.doorPhase?(w.buildings.find(b=>b.id===r.placeId)?.depth||r.x+r.y)+.09:depth,draw:()=>{
+   const door=r.doorPhase&&w.buildings.find(b=>b.id===r.placeId);
+   const depth=door?door.depth+.09:frontDepth(w,r);
+   if(door)Object.assign(p,project(door.entrance.x,door.entrance.y));
+   queue.push({depth,draw:()=>{
     const h=residentHeight(r),frames=wave[r.speciesId],art=r.greet>0&&frames?.length?
      (frames[reduce?3:waveFrames[Math.min(15,Math.floor((1.9-r.greet)*16/1.9))]]||a):
      (r===target&&expression||a);
-    const fade=r.doorPhase==='enter'?Math.min(1,r.doorTime/.45):r.doorPhase==='exit'?Math.min(1,(.9-r.doorTime)/.45):1;c.save();c.globalAlpha=fade;const riding=r.traveling&&r.tripVehicle?.tier!=='car';const seat=r.traveling?ownerRide(c,r):null;
-    if(!r.traveling||r.tripVehicle?.tier!=='car')this.companion.draw(c,r.speciesId,art,{x:seat?.x??p.x,y:seat?.y??p.y,height:riding?h*.85:h,state:r.joy>0?"celebrate":r.motion,time:r.motion==="walk"?(r.stride??r.time):r.greet>0?1.9-r.greet:r.time,facing:r.facing,equipment:outfits[r.id]||{},reducedMotion:reduce,detail:r===target?'high':'low'});
-    if(!reduce&&(r.joy>0||r.greet>0&&r.arrivalAge===1))sparkle(c,p,r.time);if(!r.doorPhase&&!r.traveling){c.save();c.translate(p.x,p.y);c.scale(.75,.75);drawAction(c,r,{x:0,y:0},h/.75,r.time,reduce);c.restore()}c.restore();
-    this.hit.push({id:r.id,x:W/2+(p.x-this.cx)*this.zoom,y:H/2+(p.y-h*.45-this.cy)*this.zoom,r:Math.max(8*Math.min(2,window.devicePixelRatio||1),h*.50*this.zoom),depth:r.doorPhase?(w.buildings.find(b=>b.id===r.placeId)?.depth||r.x+r.y)+.09:depth});
+    c.save();
+    const actor=(x,y,height,state='idle',facing=r.facing,detail='low')=>
+     this.companion.draw(c,r.speciesId,art,{x,y,height,state,time:state==='walk'?(r.stride??r.time):r.greet>0?1.9-r.greet:r.time,facing,equipment:outfits[r.id]||{},reducedMotion:reduce,detail});
+    const transfer=r.transfer,car=r.tripVehicle?.tier==='car';
+    const seat=transfer?ownerRide(c,r.parkedVehicle,true):r.traveling?ownerRide(c,r):null;
+    const driver=(x,y,h)=>actor(x,y,h,'idle',seat.away?-1:1);
+    if(transfer&&seat){
+     const pos=boardingPose(r,p,seat,h,reduce);
+     if(car)carCabin(c,seat,pos.open,pos.seated,driver);
+     c.save();c.globalAlpha*=pos.alpha;
+     actor(pos.x,pos.y,pos.h,'idle',pos.facing);c.restore();
+     if(car&&pos.open>.01)carCabin(c,seat,pos.open,pos.seated,driver,true);
+    }else if(r.traveling&&car&&seat){
+     if(r===target||this.zoom>1.1)carCabin(c,seat,0,1,driver);
+    }else{
+     const pose=r.doorPhase?doorwayPose(r,p,h,reduce):{x:seat?.x??p.x,y:seat?.y??p.y,h:seat?h*.85:h,alpha:1};
+     c.globalAlpha*=pose.alpha;
+     actor(pose.x,pose.y,pose.h,r.joy>0?'celebrate':r.motion,r.facing,r===target?'high':'low');
+    }
+    if(!reduce&&(r.joy>0||r.greet>0&&r.arrivalAge===1))sparkle(c,p,r.time);
+    if(!r.doorPhase&&!r.traveling&&!transfer){c.save();c.translate(p.x,p.y);c.scale(.75,.75);drawAction(c,r,{x:0,y:0},h/.75,r.time,reduce);c.restore()}
+    c.restore();
+    this.hit.push({id:r.id,x:W/2+(p.x-this.cx)*this.zoom,y:H/2+(p.y-h*.45-this.cy)*this.zoom,r:Math.max(8*Math.min(2,window.devicePixelRatio||1),h*.50*this.zoom),depth});
    }})
   }
   queue.sort((a,b)=>a.depth-b.depth);for(const o of queue)o.draw();
@@ -870,7 +898,8 @@ export class WorldRenderer{
    }
    for(const [order,b] of w.buildings.filter(b=>b.indoor).entries()){
     const r=focused?.inside===b.id?focused:null;
-    if(r){const q=screen(project(b.entrance.x,b.entrance.y,1.0)),text=r.name+' · inside';candidates.push({x:q.x,y:q.y,w:c.measureText(text).width+10*dpr,h:font+5*dpr,text,priority:110,order,selected:true,inside:true})}
+    if(r){const pt=b.property?balcony(b,spriteBounds(b)):null;
+     const q=screen(pt?{x:pt.x,y:pt.y-33}:project(b.entrance.x,b.entrance.y,1.0)),text=r.name+(b.property?' · home':' · inside');candidates.push({x:q.x,y:q.y,w:c.measureText(text).width+10*dpr,h:font+5*dpr,text,priority:110,order,selected:true,inside:true})}
    }
    const placed=labelLayout(candidates,{width:W,height:H,dpr,top:small?78:62,bottom:small?116:76,limit:tracking?(small?3:6):wide?(small?6:13):16});
    for(const q of placed){

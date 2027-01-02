@@ -56,8 +56,9 @@ export function drawFleet(c,a,p,dir={},time=null,preview=false){
  c.drawImage(img,sx,sy,sw,sh,0,0,width,h);
  if(heli)rotor(c,width,h,away,time);
  c.restore();
- const seat=tier==='bicycle'?(away?[.61,.38]:[.35,.26]):(away?[.62,.42]:[.29,.36]);
- return {x:p.x+(seat[0]-.5)*width*(flip?-1:1),y:p.y+top+h*seat[1]+5};
+ const seat=tier==='car'?(away?[.41,.35]:[.331,.31]):tier==='bicycle'?(away?[.61,.38]:[.35,.26]):(away?[.62,.42]:[.29,.36]);
+ return {x:p.x+(seat[0]-.5)*width*(flip?-1:1),y:p.y+top+h*seat[1]+5,
+  img,rect,left:p.x-width/2,top:p.y+top,width,height:h,away,flip};
 }
 const requests=new WeakMap();
 export function fleetPreview(canvas,a){

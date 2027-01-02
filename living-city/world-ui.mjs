@@ -74,6 +74,12 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
   if(sim.arrival&&sim.arrival.index!==lastArrivalShot&&(sim.arrival.index===0||t>=nextSpotlight)&&!spotlight){
    lastArrivalShot=sim.arrival.index;spotlight={kind:'arrival',id:sim.arrival.resident?.id,until:t+sim.arrival.duration+16.0};
   }
+  if(spotlight?.kind==='activity'){
+   const person=sim.active.find(r=>r.id===spotlight.id);
+   if(person&&world.homeIds.includes(person.placeId)&&person.doorPhase==='enter')
+    spotlight.until=Math.max(spotlight.until,t+person.doorTime+4.7);
+   if(person?.transfer)spotlight.until=Math.max(spotlight.until,t+person.transfer.duration-person.transfer.time+1.5);
+  }
   if(spotlight&&t>=spotlight.until){spotlight=null;nextSpotlight=t+7;}
   if(spotlight?.kind==='arrival'){
    const a=sim.active.find(r=>r.id===spotlight.id);if(a){if(a.greet)loadWave(a.speciesId).catch(()=>{});return {follow:a.id,label:a.name+' · '+a.activity}}
@@ -88,7 +94,12 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
   if(spotlight?.kind==='landmark')return {follow:'building:'+spotlight.name,label:spotlight.name};
   if(!spotlight&&t>=nextSpotlight&&(!sim.round||sim.round.completed)){
    const actions=['bakery','football','garden','cycle','book','cafe','bench','inside'];
-   let choice=sim.active.find(r=>r.voyage&&r.voyage.time<7);for(let i=0;!choice&&i<actions.length;i++){const a=actions[(spotlightIndex+i)%actions.length];choice=sim.active.find(r=>a==='inside'?r.doorPhase==='enter'||r.inside&&r.doorTime>=3:r.action===a&&r.wait>=3);if(choice){spotlightIndex++;break}}
+   const moment=sim.active.find(r=>r.doorPhase==='enter'&&world.homeIds.includes(r.placeId))
+    ||sim.active.find(r=>r.transfer||r.path[r.segment]?.mode==='board'||r.path[r.segment]?.park)
+    ||sim.active.find(r=>r.target?.privateHome&&r.segment>=r.path.length-2);
+   if(moment)spotlightIndex++;
+   let choice=moment||sim.active.find(r=>r.voyage&&r.voyage.time<7);
+   for(let i=0;!choice&&i<actions.length;i++){const a=actions[(spotlightIndex+i)%actions.length];choice=sim.active.find(r=>a==='inside'?r.doorPhase==='enter'||r.inside&&r.doorTime>=3:r.action===a&&r.wait>=3);if(choice){spotlightIndex++;break}}
    if(!choice){choice=sim.active.find(r=>r.traveling)||sim.active.find(r=>r.motion==='walk')||sim.active[0];spotlightIndex++}
    if(choice&&!choice.inside)spotlight={kind:'activity',id:choice.id,until:t+7.5};else nextSpotlight=t+3;
   }
@@ -308,7 +319,10 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
   const m=roundMode==='mic'&&!sim.round?.completed?micSample(now):{valid:false,level:0,status:'Microphone off'};
   getOwnership();if(stage.ownerDocument.visibilityState!=='hidden'){sim.step(dt,{validAudio:m.valid,quiet:m.valid&&m.level<=Number($('round-threshold').value)});const meals=economyTick(dt,sim.active.filter(r=>r.isLearner).map(r=>r.id),!worldPaused&&(!sim.round?.practice||sim.round.completed&&sim.round.classEntry));if(meals.length){sim.scheduleMeals(meals);notice={text:'Meal time · companions are heading to the café',until:sim.time+3.5}}}
   if($('world-weather').value==='auto')sim.weather=(Math.floor(sim.time/35)%4===3)?'rain':'sun';
-  if(sim.arrival&&!reduced)loadWave(sim.arrival.resident.speciesId);
+  if(!reduced){
+   if(sim.arrival)loadWave(sim.arrival.resident.speciesId);
+   for(const r of sim.active)if(r.doorPhase==='enter'&&world.homeIds.includes(r.placeId)&&!wavePromises.has(r.speciesId))loadWave(r.speciesId);
+  }
   const demo=getDemo(),view=cinema();const sceneCaption=$('world-scene-caption');
   if(inspected&&performance.now()>inspected.until)inspected=null;
   if(sceneCaption){const label=inspected?.name||view.label;sceneCaption.hidden=!label||(!$('world-labels').checked&&!inspected);if(sceneCaption.textContent!==label)sceneCaption.textContent=label}
@@ -323,20 +337,39 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
  return {start(){if(board)returnBoard();start()},stop(){if(!board)stop()},isDetached:()=>!!board,
   celebrate(ids){
    if(!ids.length||sim.round&&!sim.round.completed)return;
-   const r=sim.active.find(r=>ids.includes(r.id)&&!r.inside&&!r.traveling&&!r.doorPhase&&!r.voyage);
+   const r=sim.active.find(r=>ids.includes(r.id)&&!r.inside&&!r.traveling&&!r.doorPhase&&!r.voyage&&!r.transfer);
    if(!r)return;
    r.joy=3.8;r.wait=Math.max(r.wait,3.8);
    if(!reduced&&camera==='cinematic'){spotlight={kind:'activity',id:r.id,until:sim.time+4.5};r.activity='Celebrating!'}
-  },visitAsset(a){if(demoClass&&sim.round?.classEntry)resetRound();if(sim.round&&!sim.round.completed)return;if(sim.round?.completed)resetRound();const destination=a.domain==='water'&&!world.river?'capetown':a.city;
-  if(destination&&world.id!==destination){$('world-city').value=destination;$('world-city').onchange()}getOwnership();const r=sim.active.find(x=>x.id===getDemo().selected);if(!r)return;
-  if(a.domain){
-   if(sim.launch(r,a,true)){
-    if(worldPaused)$('world-freeze').click();
-    draw.frame=0;focus(r.id,false);
+  },
+  visitBlock(a){
+   const round=sim.round,id=getDemo().selected;
+   if(round&&!round.completed&&!round.classEntry)return 'Finish the quiet round before starting a trip.';
+   if(round?.classEntry&&!sim.roundRoster.some(r=>r.id===id))return 'This companion is absent from the current lesson.';
+   if(round?.classEntry&&!demoClass&&!round.completed){
+    if(!sim.active.some(r=>r.id===id))return 'Wait for this companion to arrive before starting a trip.';
+    if(a.city&&a.city!==world.id||a.domain==='water'&&!world.river)return 'Wait for class arrivals to finish before changing cities.';
    }
-   return;
-  }
-  {const p=a.kind==='home'?world.places.find(p=>p.id===a.id):world.places.find(p=>p.id==='mall');if(p)sim.visit(r,p,a.kind==='vehicle'?a:null)}
-  r.joy=2.3;focus(r.id,false);
- },getState:()=>({world:world.id,count:sim.active.length,round:sim.round})};
+   return null;
+  },
+  visitAsset(a){
+   const id=getDemo().selected,destination=a.domain==='water'&&!world.river?'capetown':a.city;
+   const changing=destination&&world.id!==destination;
+   if(sim.round&&(sim.round.completed&&!sim.round.classEntry||demoClass&&sim.round.classEntry&&(changing||!sim.active.some(r=>r.id===id))))resetRound();
+   if(changing){$('world-city').value=destination;$('world-city').onchange()}
+   getOwnership();
+   const r=sim.active.find(x=>x.id===id),owned=sim.ownership[id];if(!r||!owned)return;
+   if(a.domain){if(!sim.launch(r,a,true))return}
+   else{
+    const p=world.places.find(p=>p.id===(a.kind==='home'?a.id:'mall'));
+    const ride=a.kind==='vehicle'?owned.rides.find(v=>v.id===a.id):owned.vehicle;
+    if(!p||a.kind==='vehicle'&&!ride)return;
+    sim.visit(r,p,ride);
+    if(!r.request){
+     r.wait=1.1;r.joy=1.05;r.activity=ride?'Heading to the '+ride.tier:'Heading home';
+    }
+   }
+   if(worldPaused)$('world-freeze').click();
+   draw.frame=0;focus(r.id,false);
+  },getState:()=>({world:world.id,count:sim.active.length,round:sim.round})};
 }

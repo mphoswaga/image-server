@@ -99,7 +99,28 @@ export function repaint(s,id,assetId,paint){
 }
 export function preferredAssets(s,id,city){
  const all=cityInventory(s,id),homes=all.filter(a=>a.kind==='home'&&a.city===city).sort((a,b)=>b.cost-a.cost),vehicles=all.filter(a=>a.kind==='vehicle'&&!a.domain).sort((a,b)=>({car:3,scooter:2,bicycle:1}[b.tier]||0)-({car:3,scooter:2,bicycle:1}[a.tier]||0));
- return {home:homes[0]||null,vehicle:vehicles[0]||null,rides:vehicles,craft:all.filter(a=>a.domain)};
+ return {homes,home:homes[0]||null,vehicle:vehicles[0]||null,rides:vehicles,craft:all.filter(a=>a.domain)};
+}
+// A goal is a bookmark. Only a confirmed purchase may debit the wallet.
+function availableGoal(s,id,assetId){
+ const a=CITY_ASSETS.find(x=>x.id===assetId&&!x.legacy);
+ if(!a||ownsCity(s,id,assetId))return null;
+ return a.kind==='home'&&a.tier!=='apartment'&&cityOwner(s,assetId)?null:a;
+}
+export function savingsGoal(s,id){
+ const saved=s.goals?.[id];
+ if(!saved)return null;
+ const a=availableGoal(s,id,saved.id);
+ return a?.kind==='vehicle'?{...a,paint:paintFor(a,saved.paint)}:a;
+}
+export function setSavingsGoal(s,id,assetId,paint){
+ if(!learner(id))return fail('Choose a companion.');
+ const a=availableGoal(s,id,assetId);
+ if(assetId!==null&&!a)return fail('Choose an available home or vehicle.');
+ const n=clone(s);n.goals??={};
+ if(a)n.goals[id]=a.kind==='vehicle'?{id:a.id,paint:paintFor(a,paint)}:{id:a.id};
+ else delete n.goals[id];
+ return {ok:true,state:n,message:a?'Saving for '+a.name+'. Your coins stay in your wallet.':'Savings goal cleared.'};
 }
 export function buyCityAsset(s,id,assetId,paint){
  const a=CITY_ASSETS.find(x=>x.id===assetId);
@@ -111,6 +132,11 @@ export function buyCityAsset(s,id,assetId,paint){
  const seq=s.ledger.filter(e=>e.kind==='city-purchase'&&e.item===assetId&&e.recipients.includes(id)).length;
  const r=append(s,{key:'city:'+id+':'+assetId+':'+seq,kind:'city-purchase',recipients:[id],delta:-cost,label:a.name,item:assetId});
  if(r.ok&&a.kind==='vehicle')setPaint(r.state,id,a,paint);
+ if(r.ok&&r.state.goals){
+  for(const [who,goal] of Object.entries(r.state.goals)){
+   if(goal?.id===assetId&&(who===id||a.kind==='home'&&a.tier!=='apartment'))delete r.state.goals[who];
+  }
+ }
  return r.ok?{...r,message:a.name+' is now yours!'}:r;
 }
 export const MEAL_INTERVAL=240;
@@ -209,10 +235,12 @@ function sampleClass(){
  let state=createDemo();
  for(const [id,ride,look] of [['sam','city-bike','sun-visor'],['riley','city-scooter','round-glasses'],['jordan','city-car','cosy-scarf'],['avery',null,'moon-visor']]){
   const extra={sam:'city-yacht',riley:'city-helicopter',jordan:'city-plane'}[id];
-  const funds=(CITY_ASSETS.find(a=>a.id===extra)?.cost||0)+(CITY_ASSETS.find(a=>a.id===ride)?.cost||0)+item(look).cost;
+  const home=id==='jordan'?'willow-1':null;
+  const funds=[ride,extra,home].reduce((n,key)=>n+(CITY_ASSETS.find(a=>a.id===key)?.cost||0),item(look).cost);
   state=append(state,{key:'award:sample-'+id,kind:'award',scope:'individual',recipients:[id],delta:funds,label:'Demo class · previous lessons'}).state;
   if(ride)state=buyCityAsset(state,id,ride).state;
   if(extra)state=buyCityAsset(state,id,extra).state;
+  if(home)state=buyCityAsset(state,id,home).state;
   state=purchase(state,id,look).state;
  }
  return state;
@@ -224,6 +252,7 @@ export function loadDemo(storage){
  if(LEARNERS.some(p=>balance(s,p.id)<0))return createDemo();
  if(!s.lesson||!Number.isInteger(s.lesson.number)||s.lesson.number<1||!Number.isFinite(s.lesson.elapsed)||s.lesson.elapsed<0||!Number.isInteger(s.lesson.mealIndex))s.lesson=createDemo().lesson;
  if(s.lesson.active)s.lesson.active=false;
+ if(typeof s.goals!=='object'||Array.isArray(s.goals))delete s.goals;
  s.settings=settingsFor(s);if(!Array.isArray(s.lesson.participants))s.lesson.participants=LEARNERS.map(p=>p.id);
  for(const p of LEARNERS){const eq=s.outfits[p.id]||{};s.outfits[p.id]={};for(const [slot,id] of Object.entries(eq))if(item(id)?.slot===slot&&owns(s,p.id,id))s.outfits[p.id][slot]=id}
  return s;

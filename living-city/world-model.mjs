@@ -297,9 +297,36 @@ export class CitySimulation{
    if(r.tripVehicle?.id&&a?.rides&&current(r.tripVehicle))r.tripVehicle=current(r.tripVehicle);
    const lostRide=old?.vehicle?.id!==a?.vehicle?.id&&!a?.vehicle;
    const soldTrip=a?.rides&&r.tripVehicle?.id&&!current(r.tripVehicle);
-   if(lostRide||soldTrip){r.parkedVehicle=null;if(r.onHire)continue;if(!r.traveling){r.tripVehicle=null;if(r.target)this.visit(r,r.target)}else r.retiring=true}
-   if(old?.home&&old.home.id!==a?.home?.id&&r.inside===old.home.id){r.forceExit=true;r.doorTime=.5}
-   if(a?.home&&old?.home?.id!==a.home.id&&!r.inside&&!r.doorPhase){const home=this.homeFor(r);if(home)this.visit(r,home)}
+   if((lostRide||soldTrip)&&!r.onHire){
+    r.transfer=null;r.parkedVehicle=null;
+    if(r.traveling)r.retiring=true;
+    else{
+     r.tripVehicle=null;
+     if(r.arrivalRide){
+      r.arrivalRide=false;r.arrivalAge=1;r.greet=1.9;r.target=null;
+      const kerb=r.path.at(-1);if(kerb){r.x=kerb.x;r.y=kerb.y}
+     }else if(r.target)this.visit(r,r.target);
+    }
+   }
+   // A companion may visit any home it owns, including a less expensive one.
+   const sold=id=>this.world.homeIds.includes(id)&&!(a?.homes||[a?.home]).some(h=>h?.id===id);
+   if(sold(r.request?.place.id))r.request=null;
+   if(sold(r.target?.id)){
+    // Finish the current road leg safely. Redirect from the pavement.
+    if(r.transfer||r.traveling)r.redirectHome=true;
+    else this.visit(r,this.homeFor(r));
+   }
+   if(r.doorPhase&&sold(r.placeId)){
+    if(r.doorPhase==='inside'){r.forceExit=true;r.doorTime=Math.min(.5,r.doorTime)}
+    if(r.doorPhase==='enter'){
+     const place=this.world.places.find(p=>p.id===r.placeId);
+     r.doorPhase=null;r.placeId=null;r.exitPlaza=place.plaza;
+     this.visit(r,this.homeFor(r));
+    }
+   }
+   if(a?.home&&old?.home?.id!==a.home.id&&!r.inside&&!r.doorPhase&&!r.redirectHome){
+    const home=this.homeFor(r);if(home)this.visit(r,home);
+   }
   }
  }
  launch(r,item,manual=false){
@@ -311,10 +338,10 @@ export class CitySimulation{
   if(busy&&!manual)return false;
   if(busy)this.disembark(busy);
   for(const other of this.active)if(other.moored?.asset.domain===asset.domain)other.moored=null;
-  Object.assign(r,{voyage,traveling:false,tripVehicle:null,roadDirection:null,onHire:false,
+  Object.assign(r,{voyage,transfer:null,traveling:false,tripVehicle:null,roadDirection:null,onHire:false,
    target:null,placeId:null,inside:null,doorPhase:null,forceExit:false,exitPlaza:null,
    path:[],segment:0,destinationBay:null,request:null,action:null,greet:0,wait:0,joy:0,
-   retiring:false,arrivalRide:false,arrivalAge:2,disembark:0,motion:'idle',
+   retiring:false,redirectHome:false,arrivalRide:false,arrivalAge:2,disembark:0,motion:'idle',
    activity:asset.domain==='water'?'Sailing · '+asset.name:'Flying · '+asset.name});
   Object.assign(r,travelPose(this.world,voyage));
   return true;
@@ -345,7 +372,8 @@ export class CitySimulation{
  }
  beginActivity(r,a){
   if(a?.launch&&this.launch(r,a.launch))return;
-  if(a?.indoor){r.traveling=false;r.target=null;r.action=null;r.placeId=a.id;r.doorPhase='enter';r.doorTime=.9;r.activity='Entering '+a.name;r.motion='walk';r.x=a.point.x;r.y=a.point.y;return}
+  if(a?.indoor){r.traveling=false;r.target=null;r.action=null;r.placeId=a.id;r.doorPhase='enter';r.doorTime=r.doorDuration=a.property||a.privateHome||a.communityHome?2.55:1.55;
+   r.activity=a.privateHome?'Unlocking '+a.name:'Entering '+a.name;r.motion='walk';r.x=a.point.x;r.y=a.point.y;return}
   r.target=null;r.action=a?.action||null;r.placeId=a?.id||null;r.activity=a?.activity||'Exploring the city';r.activitySince=this.time;r.wait=7+random(r.id+r.next)*6;r.motion=r.action==='football'?'jump':'idle';
   if(r.action==='cycle')r.wait=.65;
   if(r.action==='cafe'){const friend=this.active.find(q=>q!==r&&q.action==='cafe'&&dist(q,r)<1.5);if(friend){r.greet=1.9;friend.greet=1.9;}}
@@ -355,9 +383,11 @@ export class CitySimulation{
   if(!a)return;
   if(vehicleOverride?.domain){this.launch(r,vehicleOverride,true);return}
   if(r.voyage){r.request={place:a,vehicle:vehicleOverride};return}
-  if(r.doorPhase||r.disembark>0||r.traveling||r.onHire){r.request={place:a,vehicle:vehicleOverride};if(r.inside){r.forceExit=true;r.doorTime=Math.min(r.doorTime,.7)}return}
+  if(r.doorPhase||r.disembark>0||r.traveling||r.onHire||r.transfer){r.request={place:a,vehicle:vehicleOverride};if(r.inside){r.forceExit=true;r.doorTime=Math.min(r.doorTime,.7)}return}
   const vehicle=vehicleOverride||this.ownership[r.id]?.vehicle;
-  const trip=planJourney(this.world,r,a,vehicle,this.active);
+  const trip=planJourney(this.world,r,a,vehicle,this.active,!!vehicleOverride);
+  r.redirectHome=false;r.request=null;
+  if(r.arrivalAge===1)r.arrivalAge=2;
   r.tripVehicle=trip.vehicle;r.path=trip.path;r.traveling=false;r.exitPlaza=null;
   r.segment=0;r.wait=0;r.target=a;r.action=null;r.placeId=null;r.motion='walk';r.activity='Walking to '+a.name;
  }
@@ -403,15 +433,20 @@ export class CitySimulation{
    if(r.doorPhase){
     const a=this.world.places.find(p=>p.id===r.placeId);
     if(!a?.indoor){r.doorPhase=null;r.inside=null;continue}
+    if(r.doorPhase==='inside'&&a.privateHome){
+     r.homeTime+=dt;r.activity=r.homeTime<4.6?'Waving from home':'At home · '+a.name;
+    }
     if(r.doorPhase==='inside'&&(a.privateHome||a.communityHome)&&this.isNight()&&!r.mealPending&&!r.forceExit)continue;
     r.doorTime=Math.max(0,r.doorTime-dt);
     if(r.doorPhase==='enter'){
-     const f=1-r.doorTime/.9;r.x=a.point.x;r.y=a.point.y+(a.interior.y-a.point.y)*f;r.motion='walk';
-     if(!r.doorTime){r.doorPhase='inside';r.inside=a.id;r.action='inside';r.motion='idle';r.doorTime=9+random(r.id+r.next)*8;r.activity=a.activity;this.event={id:r.id,action:'inside',t:this.time,seq:++this.eventSeq}}
+     const f=clamp((1-r.doorTime/r.doorDuration-.30)/.46,0,1);
+     r.x=a.point.x;r.y=a.point.y+(a.interior.y-a.point.y)*f;r.motion=f>0?'walk':'idle';
+     if(f>0)r.activity='Entering '+a.name;
+     if(!r.doorTime){r.doorPhase='inside';r.inside=a.id;r.homeTime=0;r.action='inside';r.motion='idle';r.doorTime=9+random(r.id+r.next)*8;r.activity=a.privateHome?'Home at '+a.name:a.activity;if(r.request){r.forceExit=true;r.doorTime=.8}this.event={id:r.id,action:'inside',t:this.time,seq:++this.eventSeq}}
     }else if(r.doorPhase==='inside'){
-     if(!r.doorTime){r.doorPhase='exit';r.forceExit=false;r.inside=null;r.doorTime=.9;r.activity='Leaving '+a.name;r.motion='walk'}
+     if(!r.doorTime){r.doorPhase='exit';r.forceExit=false;r.inside=null;r.doorTime=r.doorDuration=a.privateHome||a.communityHome?2.15:1.45;r.activity='Leaving '+a.name;r.motion='walk'}
     }else{
-     const f=1-r.doorTime/.9;r.x=a.point.x;r.y=a.interior.y+(a.point.y-a.interior.y)*f;
+     const f=clamp((1-r.doorTime/r.doorDuration-.22)/.5,0,1);r.x=a.point.x;r.y=a.interior.y+(a.point.y-a.interior.y)*f;
      if(!r.doorTime){r.doorPhase=null;r.action=null;r.placeId=null;r.target=null;r.wait=.35;r.exitPlaza=a.plaza;r.activity='Outside '+a.name;r.motion='idle'}
     }continue
    }
@@ -424,6 +459,10 @@ export class CitySimulation{
     r.tripVehicle={tier:'bicycle',color:'#feb440'};r.wait=0;
    }
    if(r.wait>0){r.wait-=dt;r.motion=r.action==='football'?'jump':'idle';continue}
+   if(r.redirectHome&&!r.traveling&&!r.transfer&&!r.voyage){
+    const req=r.request;this.visit(r,req?.place||this.homeFor(r),req?.vehicle);continue;
+   }
+   if(r.request&&!r.traveling&&!r.transfer&&!r.onHire&&!r.arrivalRide&&!r.target){this.nextDestination(r);continue}
    if(r.arrivalAge===1){r.arrivalAge=2;const a=r.index===0?this.world.places.find(p=>p.id==='bakeryInside'):(()=>{const l=this.world.places.filter(p=>p.id!=='station'&&!p.privateHome&&!p.communityHome);return l[Math.floor(random(r.id+'arrival')*l.length)]})();this.visit(r,a);continue}
    if(!r.target||r.segment>=r.path.length){this.nextDestination(r);continue}
    if(advanceJourney(this,r,dt)){
@@ -436,7 +475,7 @@ export class CitySimulation{
    }
   }
  }
- greet(id){const r=this.active.find(x=>x.id===id);if(r){if(r.inside||r.traveling||r.doorPhase||r.voyage)return false;r.greet=1.9;r.motion='wave';return true}return false}
+ greet(id){const r=this.active.find(x=>x.id===id);if(r){if(r.inside||r.traveling||r.doorPhase||r.voyage||r.transfer)return false;r.greet=1.9;r.motion='wave';return true}return false}
  get daylight(){if(this.dayMode==='day')return 1;if(this.dayMode==='night')return .18;return clamp(.22+.78*Math.sin((this.clock-360)/1440*Math.PI*2),.20,1)}
 }
 function loops(world){
