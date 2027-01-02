@@ -51,6 +51,7 @@ async function launch(real){
    document.querySelector('[data-view="playground"]').hidden=true;
    byId('current-class').textContent=room.students[0].group+' · '+room.students.length+' companions';
   }
+  globalThis.cityDemo=!real;
   await import('./playground.mjs?v=12');
   dialog.close();
  }catch(err){

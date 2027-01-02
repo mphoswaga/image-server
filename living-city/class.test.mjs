@@ -48,3 +48,28 @@ test('teacher scope, stable allocation beyond 30, conflict protection, reorderin
  assert.notEqual(next.students.at(-1).alias,first.students[0].alias);assert.deepEqual(next.state,state);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test('demo opens empty, starts with a bus and admits one companion at a time using owned rides',async()=>{
+ const {LEARNERS,loadDemo,preferredAssets,owns,persistDemo,createDemo}=await import('./economy.mjs');
+ const storage={getItem(){return this.raw},setItem(k,v){this.raw=v}};
+ globalThis.cityDemo=true;
+ try{
+  const state=loadDemo(storage);
+  const sim=new CitySimulation(buildWorld('hcmc'),residentSet(species,LEARNERS));
+  sim.setOwnership(Object.fromEntries(LEARNERS.map(p=>[p.id,preferredAssets(state,p.id,'hcmc')])));
+  sim.startRound({duration:132,present:30,practice:true});sim.round.classEntry=true;sim.arrangeDemo();
+  assert.equal(sim.active.length,0);sim.step(.1);assert(sim.busView);
+  const seen=[];
+  for(let i=0;i<1400&&!sim.round.completed;i++){
+   sim.step(.1);if(sim.active.length===seen.length)continue;
+   assert.equal(sim.active.length,seen.length+1);
+   const {id,transport}=sim.lastArrival;seen.push(transport);
+   assert.equal(transport,sim.ownership[id].vehicle?.tier||'bus');
+   for(const item of Object.values(state.outfits[id]))assert(owns(state,id,item));
+  }
+  assert.equal(new Set(sim.active.map(a=>a.id)).size,30);
+  assert.deepEqual(seen.slice(0,7),['bus','bus','bicycle','bus','scooter','bus','car']);
+  const blank=createDemo();persistDemo(storage,blank);assert.deepEqual(loadDemo(storage),blank);
+  globalThis.cityRoom={};assert.equal(loadDemo({getItem:()=>null}).ledger.length,0);
+ }finally{delete globalThis.cityDemo;delete globalThis.cityRoom}
+});

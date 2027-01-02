@@ -192,8 +192,19 @@ export function reverseAward(s,key){
 }
 // Validate saved structure before using it. This is not an authentication or
 // anti-tampering boundary; live LessonScope must use a server-owned ledger.
+// Only a first visit to the fictional classroom gets a sample purchase history.
+function sampleClass(){
+ let state=createDemo();
+ for(const [id,ride,look] of [['sam','city-bike','sun-visor'],['riley','city-scooter','round-glasses'],['jordan','city-car','cosy-scarf'],['avery',null,'moon-visor']]){
+  const funds=(CITY_ASSETS.find(a=>a.id===ride)?.cost||0)+item(look).cost;
+  state=append(state,{key:'award:sample-'+id,kind:'award',scope:'individual',recipients:[id],delta:funds,label:'Demo class · previous lessons'}).state;
+  if(ride)state=buyCityAsset(state,id,ride).state;
+  state=purchase(state,id,look).state;
+ }
+ return state;
+}
 export function loadDemo(storage){
- try{const raw=storage.getItem(STORAGE_KEY);if(!raw)return createDemo();const s=JSON.parse(raw);
+ try{const raw=storage.getItem(STORAGE_KEY);if(!raw)return globalThis.cityDemo&&!globalThis.cityRoom?sampleClass():createDemo();const s=JSON.parse(raw);
  if(s.version!==1||!learner(s.selected)||!Array.isArray(s.ledger)||!s.outfits||new Set(s.ledger.map(e=>e.key)).size!==s.ledger.length)return createDemo();
  if(s.ledger.some(e=>!e||typeof e.key!=='string'||!Array.isArray(e.recipients)||!e.recipients.length||new Set(e.recipients).size!==e.recipients.length||e.recipients.some(id=>!learner(id)&&!(globalThis.cityRoom&&/^[a-f0-9]{64}$/.test(id)))||!Number.isInteger(e.delta)||!['task','purchase','award','reversal','city-purchase','city-sale','charge','charge-reversal','repayment','repayment-reversal','meal'].includes(e.kind)||(e.debtDelta!==undefined&&!Number.isInteger(e.debtDelta))))return createDemo();
  if(LEARNERS.some(p=>balance(s,p.id)<0))return createDemo();

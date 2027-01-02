@@ -255,6 +255,17 @@ export class CitySimulation{
   a.path.push({x:end.x,y:end.curb,mode:'alight'});
   return a;
  }
+ // Start the demo with bus passengers, then feature one of each owned ride.
+ arrangeDemo(){
+  const pool=this.roundRoster.slice(),ordered=[];
+  const take=tier=>{
+   const i=pool.findIndex(p=>(this.ownership[p.id]?.vehicle?.tier||'bus')===tier);
+   if(i>=0)ordered.push(...pool.splice(i,1));
+  };
+  for(const tier of ['bus','bus','bicycle','bus','scooter','bus','car'])take(tier);
+  this.roundRoster=ordered.concat(pool);
+  this.round.demoEntry=true;
+ }
  startRound({duration,present,practice,participants=null}){
   duration=clamp(Number(duration)||120,10,1800);present=clamp(Math.floor(Number(present)||4),1,this.residents.length);
   const candidates=participants?this.residents.filter(r=>participants.includes(r.id)):this.residents;present=Math.min(present,candidates.length);if(!present)return;const pool=candidates.slice(0,present);
@@ -304,7 +315,9 @@ export class CitySimulation{
    const r=this.round,delta=Math.min(dt,r.duration-r.elapsed);r.elapsed+=delta;
    if(r.practice){r.quietSeconds+=delta;r.validSeconds+=delta}
    else if(validAudio){r.validSeconds+=delta;if(quiet)r.quietSeconds+=delta}
-   const budget=r.duration*.75,expected=Math.min(r.present,Math.floor((r.quietSeconds+1e-8)/(budget/r.present)));
+   const budget=r.duration*.75,expected=r.demoEntry
+    ? Math.min(r.present,1+Math.floor(r.elapsed/3.3))
+    : Math.min(r.present,Math.floor((r.quietSeconds+1e-8)/(budget/r.present)));
    // Bus comes to a stop and residents arrive one at a time; no fabricated quiet
    // credit and no removal of residents when noise is high.
    const arriving=this.roundRoster[r.arrived],ride=this.ownership[arriving?.id]?.vehicle;

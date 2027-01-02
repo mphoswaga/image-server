@@ -12,7 +12,8 @@ const durationText=s=>{const n=Math.max(0,Math.ceil(s));return String(Math.floor
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTick=()=>[],showCity=()=>{}}){
  const canvas=$('world-canvas'),assets=new Map(),wave={},wavePromises=new Map(),residents=residentSet(species,LEARNERS);
- let opening=!!globalThis.cityRoom;
+ const demoClass=!!globalThis.cityDemo&&!globalThis.cityRoom;
+ let opening=demoClass||!!globalThis.cityRoom;
  let progress=loadProgress(),world=buildWorld('hcmc'),sim=new CitySimulation(world,residents),draw=new WorldRenderer(canvas,renderer,assets),active=false,follow=null,showAll=false,zoomFactor=1,last=0,lastUi=0,reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches,camera='cinematic',reportedRound=null,stream=null,audio=null,analyser=null,buffer=null,silentSince=0,micGeneration=0,roundMode=null,worldPaused=false,loopGeneration=0,spotlight=null,nextSpotlight=3,spotlightIndex=0,lastArrivalShot=-1,tourStart=0,pan=null,inspected=null,notice=null,lastEventSeq=0;
  function resize(){const rect=canvas.getBoundingClientRect();if(rect.width>0&&rect.height>0)draw.resize(rect.width,rect.height)}
  new ResizeObserver(resize).observe(canvas);$('world-reduce').checked=reduced;
@@ -118,16 +119,22 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
  }
  function resetRound(){stopMic();notice=null;lastEventSeq=0;zoomFactor=1;sim.explore();clearCinema();roundMode=null;worldPaused=false;sim.paused=false;reportedRound=null;follow=null;camera='cinematic';$('world-camera').value='cinematic';$('world-freeze').textContent='Pause city';$('world-city').disabled=false;$('round-practice').disabled=false;$('round-mic').disabled=false;$('round-summary').hidden=true;$('round-mic-status').textContent='Microphone is off. Practice uses no microphone or saved scores.';$('round-meter').style.width='0%';showAll=false;buildRoster();updateRoster()}
  function beginRound(practice,overridePresent=null){if(!board&&!active)showCity();pan=null;inspected=null;notice=null;lastEventSeq=0;zoomFactor=1;follow=null;camera='cinematic';$('world-camera').value='cinematic';worldPaused=false;sim.paused=false;roundMode=practice?'practice':'mic';reportedRound=null;$('world-freeze').textContent='Pause city';
-  const entry=practice&&!!globalThis.cityRoom;
+  const preview=demoClass&&practice&&overridePresent!==null;
+  const entry=preview||(practice&&!!globalThis.cityRoom);
   const participants=(!practice||entry)&&getDemo().lesson.started?participantsFor(getDemo()):null;
   if(entry)overridePresent=residents.length;
-  sim.startRound({duration:entry?Math.max(10,(participants?.length||residents.length)*4.4):practice?30:Number($('round-duration').value),present:participants?participants.length:overridePresent||Number($('round-present').value),practice,participants});if(sim.round)sim.round.classEntry=entry;clearCinema();
-  $('world-city').disabled=true;$('round-practice').disabled=true;$('round-mic').disabled=true;$('round-summary').hidden=false;buildRoster();updateUi(performance.now(),{valid:false,level:0});
+  sim.startRound({duration:entry?Math.max(10,(participants?.length||residents.length)*4.4):practice?30:Number($('round-duration').value),present:participants?participants.length:overridePresent||Number($('round-present').value),practice,participants});if(sim.round)sim.round.classEntry=entry;
+  if(preview&&sim.round){
+   getOwnership();
+   sim.arrangeDemo();
+  }
+  clearCinema();
+  $('world-city').disabled=!preview;$('round-practice').disabled=true;$('round-mic').disabled=true;$('round-summary').hidden=false;buildRoster();updateUi(performance.now(),{valid:false,level:0});
  }
  $('round-practice').onclick=()=>{stopMic();beginRound(true)};
  $('round-mic').onclick=async()=>{$('round-mic').disabled=true;$('round-practice').disabled=true;$('round-mic-status').textContent='Waiting for microphone permission…';if(await enableMic())beginRound(false);else{$('round-mic').disabled=false;$('round-practice').disabled=false}};
  $('round-stop').onclick=resetRound;
- $('world-city').onchange=()=>{if(sim.round&&!sim.round.completed)return;stopMic();world=buildWorld($('world-city').value);pan=null;inspected=null;lastWorld=null;sim=new CitySimulation(world,residents);notice=null;lastEventSeq=0;clearCinema();draw=new WorldRenderer(canvas,renderer,assets);resize();follow=null;camera='cinematic';zoomFactor=1;roundMode=null;reportedRound=null;worldPaused=false;$('world-day').value='auto';$('world-weather').value='sun';$('world-camera').value='cinematic';$('world-freeze').textContent='Pause city';$('round-summary').hidden=true;$('round-practice').disabled=false;$('round-mic').disabled=false;updateCityHeading();buildRoster();updateRoster()};
+ $('world-city').onchange=()=>{const preview=demoClass&&sim.round?.classEntry;if(!preview&&sim.round&&!sim.round.completed)return;stopMic();world=buildWorld($('world-city').value);pan=null;inspected=null;lastWorld=null;sim=new CitySimulation(world,residents);notice=null;lastEventSeq=0;clearCinema();draw=new WorldRenderer(canvas,renderer,assets);resize();follow=null;camera='cinematic';zoomFactor=1;roundMode=null;reportedRound=null;worldPaused=false;$('world-day').value='auto';$('world-weather').value='sun';$('world-camera').value='cinematic';$('world-freeze').textContent='Pause city';$('round-summary').hidden=true;$('round-practice').disabled=false;$('round-mic').disabled=false;updateCityHeading();buildRoster();updateRoster();if(preview)beginRound(true,residents.length)};
  $('world-camera').onchange=()=>{pan=null;inspected=null;zoomFactor=1;camera=$('world-camera').value;tourStart=sim.time;if(camera==='cinematic')clearCinema();if(camera==='follow'&&!follow&&sim.active.length)follow=getDemo().selected;if(camera==='follow'&&!sim.active.some(r=>r.id===follow))follow=sim.active[0]?.id||null};
  $('world-day').onchange=()=>{sim.dayMode=$('world-day').value;if(sim.dayMode==='day')sim.clock=12*60;if(sim.dayMode==='night')sim.clock=20*60};
  $('world-weather').onchange=()=>{sim.weather=$('world-weather').value==='auto'?'sun':$('world-weather').value};
@@ -172,7 +179,7 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
   if(opening){
    opening=false;getOwnership();
    $('world-view-all').textContent='Show all '+residents.length;
-   $('round-present').replaceChildren(new Option(String(residents.length),String(residents.length)));
+   if(!demoClass)$('round-present').replaceChildren(new Option(String(residents.length),String(residents.length)));
    beginRound(true,residents.length);
   }
   const generation=++loopGeneration;(board||window).requestAnimationFrame(t=>frame(t,generation));
@@ -272,7 +279,7 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
  syncDock();
  function updateUi(now,m){
   syncDock();
-  $('world-project-status').hidden=!sim.round;$('world-project-status').textContent=sim.round?Math.max(0,Math.ceil(sim.round.duration-sim.round.elapsed))+'s · '+sim.round.arrived+'/'+sim.round.present+' arrived':'Exploring · '+sim.active.length+' residents';
+  $('world-project-status').hidden=!sim.round;$('world-project-status').textContent=sim.round?.classEntry?(demoClass?'Demo class':'Class arrivals')+' · '+sim.round.arrived+' of '+sim.round.present+' arrived':sim.round?Math.max(0,Math.ceil(sim.round.duration-sim.round.elapsed))+'s · '+sim.round.arrived+'/'+sim.round.present+' arrived':'Exploring · '+sim.active.length+' residents';
   const e=getDemo().lesson,clock=$('economy-city-clock');clock.hidden=!e?.active;clock.textContent=e?.active?(sim.round?.practice&&!sim.round.completed?'Economy paused for practice':'Meal in '+durationText(mealInterval(getDemo())-e.elapsed%mealInterval(getDemo()))):'';
   $('world-clock').textContent=clockText(sim.clock);$('world-weather-badge').textContent=sim.weather==='rain'?'Rain':'Sunny';$('world-count').textContent=sim.active.length+' resident'+(sim.active.length===1?'':'s');
   const arrivals=$('world-arrival'),last=sim.lastArrival,event=sim.event;
@@ -320,7 +327,7 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
    if(!r)return;
    r.joy=3.8;r.wait=Math.max(r.wait,3.8);
    if(!reduced&&camera==='cinematic'){spotlight={kind:'activity',id:r.id,until:sim.time+4.5};r.activity='Celebrating!'}
-  },visitAsset(a){if(sim.round&&!sim.round.completed)return;if(sim.round?.completed)resetRound();if(a.kind==='home'&&world.id!==a.city){$('world-city').value=a.city;$('world-city').onchange()}getOwnership();const r=sim.active.find(x=>x.id===getDemo().selected);if(!r)return;
+  },visitAsset(a){if(demoClass&&sim.round?.classEntry)resetRound();if(sim.round&&!sim.round.completed)return;if(sim.round?.completed)resetRound();if(a.kind==='home'&&world.id!==a.city){$('world-city').value=a.city;$('world-city').onchange()}getOwnership();const r=sim.active.find(x=>x.id===getDemo().selected);if(!r)return;
   {const p=a.kind==='home'?world.places.find(p=>p.id===a.id):world.places.find(p=>p.id==='mall');if(p)sim.visit(r,p,a.kind==='vehicle'?a:null)}
   r.joy=2.3;focus(r.id,false);
  },getState:()=>({world:world.id,count:sim.active.length,round:sim.round})};
