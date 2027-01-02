@@ -20,7 +20,7 @@ export function expedition(theme,r=Math.random,length=120000) {
  const names={scarab:'A sapphire scarab',beetle:'A ladybird',snail:'A striped snail',moths:'A moon moth',heron:'A baby heron',duck:'A duckling'};
  const special=ants?['gold','Rare · Golden stag beetle']:['swan','Rare · Silver swan'];
  const legend=ants?['guardian','Legend · The crystal guardian']:['phoenix','Legend · The sun phoenix'];
- let due=length*(.035+r()*.012), season=Math.floor(r()*4), streak=0, last=0, legendary=false;
+ let due=length*(.24+r()*.02), season=Math.floor(r()*4), streak=0, last=0, legendary=false;
  let bag=[],intro=true,first=true,previous='';
  function refill(){
   const pool=paths[theme].flatMap(a=>[a.slice(1,3),a.slice(3)]);
@@ -37,15 +37,15 @@ export function expedition(theme,r=Math.random,length=120000) {
   if(!healthy||busy||ms<due)return null;
   let item;
   if(intro){intro=false;item=[route[1],route[2]];}
-  else if(!legendary&&streak>=Math.max(180000,length*.45)){legendary=true;item=legend;}
+  else if(!first&&!legendary&&streak>=Math.max(180000,length*.70)){legendary=true;item=legend;}
   else if(first){first=false;item=rare?special:route.slice(3);}
   else if(count===2||count%7===0){const egg=pick(hatchlings,r);item=['egg',names[egg],egg];}
   else if(count%3===0){season=(season+1)%4;item=['season',seasons[season],season];}
   else {if(!bag.length)refill();item=bag.shift();}
   previous=item[0];count++;
   const duration=count===1?6500:9500;
-  due=ms+duration+Math.max(count===1?13000:8500,length*(.058+r()*.028));
-  if(count===1)due=Math.max(due,length*.17);
+  due=ms+duration+Math.max(count===1?13000:8500,length*(.18+r()*.025));
+  if(count===1)due=Math.max(due,length*.45);
   return {id:item[0],title:item[1],variant:item[2],start:ms,duration,ants,seed:r()*20};
  }};
 }

@@ -3,15 +3,15 @@
 import { construction } from './class-cup-growth.mjs';
 
 export function habitatTime(earned,length){
- const water=length*.05, founding=length*.65;
+ const water=length*.10, founding=length*.90;
  if(earned<water)return earned*10000/water;
  if(earned<founding)return 10000+(earned-water)*40000/(founding-water);
  return 50000+(earned-founding);
 }
 export function quietAt(stage,length){
- if(stage<=10000)return stage/10000*(length*.05);
- if(stage<=50000)return length*(.05+(stage-10000)/40000*.60);
- return length*.65+(stage-50000);
+ if(stage<=10000)return stage/10000*(length*.10);
+ if(stage<=50000)return length*(.10+(stage-10000)/40000*.80);
+ return length*.90+(stage-50000);
 }
 export function roundHabitat(earned,length){
  const quiet=habitatTime(earned,length);

@@ -21,10 +21,10 @@ for(const minutes of [2,5,10,15,20,30]){
     }
     previous=at;
    }
-   assert.equal(roundHabitat(length*.125,length).work,15000);
-   assert.equal(roundHabitat(length*.65,length).work,50000);
-   assert.ok(trip.next(length*.05,true,false));
-   assert.equal(trip.next(length*.12,true,false),null);
+   assert.equal(roundHabitat(length*.20,length).work,15000);
+   assert.equal(roundHabitat(length*.90,length).work,50000);
+   assert.equal(trip.next(length*.19,true,false),null);
+   assert.ok(trip.next(length*.26,true,false));
   }
  });
 }

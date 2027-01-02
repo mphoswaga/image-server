@@ -1,5 +1,5 @@
-import {roundHabitat,untilArrival} from './habitat-time.mjs?v=1';
-import { surprises } from './silent-discoveries.mjs?v=timed1';
+import {roundHabitat,untilArrival} from './habitat-time.mjs?v=slow2';
+import { surprises } from './silent-discoveries.mjs?v=slow2';
 let expeditionView;
 import {
   growth,
@@ -128,7 +128,13 @@ function mapLabel(preview) {
     $('map').textContent =
       (bees ? 'View hive · Level ' : 'View colony · Level ') + crew.level + ' · ' + population(crew.helpers,crew.work);
 }
+function showPlan(){
+  const length=Number($('minutes').value)*60000;
+  const mark=f=>{const s=Math.round(length*f/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+  $('arrivalPlan').textContent='Quiet time · Water '+mark(.1)+' · First animal '+mark(.2)+' · Queen '+mark(.9);
+}
 $('minutes').onchange = () => {
+  showPlan();
   session.minutes = Number($('minutes').value);
   persist();
 };
@@ -237,6 +243,7 @@ function refresh() {
   $('picker').hidden = $('controls').hidden = !selected();
   $('editor').hidden = !!selected();
   $('minutes').value = session.minutes || 2;
+  showPlan();
   mapLabel();
   $('target').value = $('value').textContent = session.target;
   notice('');
@@ -520,38 +527,80 @@ const labels = {
   waiting: 'No signal',
 };
 let round, frame, mic, checkTimeout, paused;
-// The timer remains a fallback for browsers without worklets. Both paths
-// sample the same live analyser and share the same stall and mute checks.
+function signalStatus(){
+  if(mic?.track?.muted || mic?.track?.enabled===false)return 'Mic muted by device';
+  if(mic && mic.context.state!=='running')return 'Audio suspended';
+  return 'Waiting for mic input';
+}
+
+function resumeAudio(){
+  if(mic && round && ['suspended','interrupted'].includes(mic.context.state))
+    mic.context.resume().catch(()=>{});
+}
+
+// Once the audio graph reports levels, it owns sampling. Delayed port
+// messages retain their audio timestamps even if delivered all at once.
 async function startPulse(device) {
-  const {context,analyser}=device;
+  const {context,analyser,track}=device;
   if (!context.audioWorklet || typeof AudioWorkletNode==='undefined') return;
   let node;
   try {
-    await context.audioWorklet.addModule('/habitat-pulse.js?v=1');
+    await context.audioWorklet.addModule('/habitat-pulse.js?v=rms2');
     if (mic!==device || !round) return;
-    node=new AudioWorkletNode(context,'habitat-pulse');
-    node.port.onmessage=({data})=>{
-      if(mic!==device || !round || !document.hidden) return;
-      // Discard delayed messages after a frozen tab. Never award elapsed
-      // time by replaying a queue of old notifications.
-      if(context.currentTime-data>.2 || performance.now()-round.last<60) return;
+    node=new AudioWorkletNode(context,'habitat-meter',{channelCount:1,channelCountMode:'explicit'});
+    let offset=performance.now()-context.currentTime*1000;
+    node.port.onmessage=({data:{end,level}})=>{
+      if(mic!==device || !round || device.pulse!==node) return;
+      const now=performance.now();
+      const origin=now-context.currentTime*1000;
+      // A stopped audio clock must not turn a sleep interval into silence.
+      if(Math.abs(origin-offset)>240)offset=origin;
+      const stamp=Math.min(now,offset+end*1000);
+      if(stamp<=round.last)return;
+      const valid=device.stream.active!==false && !track.muted && track.enabled &&
+        track.readyState==='live' && context.state==='running';
+      device.metering=true;
       clearTimeout(frame);
-      tick();
+      tick(undefined,stamp,valid?level:null);
+    };
+    node.onprocessorerror=()=>{
+      if(mic!==device || device.pulse!==node)return;
+      node.disconnect();
+      device.metering=false;
+      clearTimeout(frame);
+      frame=setTimeout(tick,80);
     };
     analyser.connect(node);
     node.connect(context.destination);
     device.pulse=node;
+    context.onstatechange=()=>{if(mic===device)resumeAudio();};
+    track.onunmute=()=>{if(mic===device)resumeAudio();};
   } catch {
     node?.disconnect();
   }
 }
 
+// A stopped audio context sends no messages. Keep the wall clock running,
+// but withhold credit until real measurements resume.
+function checkMeter(){
+  if(!round || !mic?.metering)return;
+  resumeAudio();
+  const audioNow=mic.context.currentTime;
+  if(mic.context.state!=='running'||mic.checkedTime===audioNow){
+    tick(undefined,performance.now(),null);
+  }else{
+    mic.checkedTime=audioNow;
+    frame=setTimeout(checkMeter,500);
+  }
+}
 function release() {
   clearTimeout(frame);
   clearTimeout(checkTimeout);
   const previous = mic;
   mic = null;
   if(previous?.pulse){
+    previous.context.onstatechange=null;
+    previous.track.onunmute=null;
     previous.pulse.port.onmessage=null;
     previous.pulse.port.close();
     previous.pulse.disconnect();
@@ -732,7 +781,7 @@ function dashboard(g) {
   write('stores', intro ? habitatName()+' · '+intro.current : (bees ? 'Hive ' : 'District ') + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? (bees ? v.event.replace('Golden seed shower','Pollen shower') : v.event) + ' · ' : '') + supplies(v));
   if (round.manual) return;
   const n = round.level;
-  write('reading', (n == null ? 'No signal' : 'Noise ' + Math.floor(n)) + ' / target ' + round.target);
+  write('reading', (n == null ? signalStatus() : 'Noise ' + Math.floor(n)) + ' / target ' + round.target);
   $('scale').style.setProperty('--volume', Math.min(1,n/(2*round.target)));
   $('scale').style.setProperty('--tone', n >= round.target ? '#ff997b' : '#85e7ba');
   const points = cupScore(selected(), round.week, round.earned, round.length);
@@ -747,16 +796,16 @@ function dashboard(g) {
     points === 1000 ? 'Joint first' : rival.points === 1000 ? (1000-points)+' to tie' :
     (rival.points-points+1) + ' to lead' + (best <= rival.points ? ' · next round' : ''));
 }
-function tick(initial) {
+function tick(initial,stamp,reading) {
   try {
     const input =
-      initial ?? (mic ? volume() : paused ? 1000 : 0);
+      stamp!==undefined ? reading : initial ?? (mic ? volume() : paused ? 1000 : 0);
     if (!round) {
-      $('level').textContent = input === null ? 'No signal' : Math.round(input);
+      $('level').textContent = input === null ? signalStatus() : Math.round(input);
       document.querySelector('meter').value = input || 0;
     } else {
       round.sample(
-        initial !== undefined ? round.start : performance.now(),
+        stamp ?? (initial !== undefined ? round.start : performance.now()),
         input,
       );
       const left = Math.ceil(round.remaining / 1000);
@@ -786,10 +835,10 @@ function tick(initial) {
         $('milestone').textContent = label;
       $('fill').style.transform = 'scaleX(' + (intro ? intro.fraction : g.fraction) + ')';
       caption.textContent =
-        response?.missing && input>=round.target ? 'Quieter, please' : round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : intro && round.state==='lit' ? 'Restoring' : bees && round.state === 'out' ? (intro?'Paused':'Bees resting') : labels[round.state];
+        input===null ? signalStatus() : response?.missing && input>=round.target ? 'Quieter, please' : round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : intro && round.state==='lit' ? 'Restoring' : bees && round.state === 'out' ? (intro?'Paused':'Bees resting') : labels[round.state];
       if (!round.remaining) return finish();
     }
-    frame = setTimeout(tick, 80);
+    frame = mic?.metering ? setTimeout(checkMeter,500) : setTimeout(tick,80);
   } catch {
     failure();
   }
@@ -853,7 +902,8 @@ $('void').onclick = $('again').onclick = reset;
 // Losing window focus (for example to PowerPoint) is not a signal loss.
 document.addEventListener('visibilitychange', () => {
   if (!round && mic && document.hidden) release();
-  if (round && !document.hidden && performance.now()-round.last>=60) {
+  resumeAudio();
+  if (round && !mic?.metering && !document.hidden && performance.now()-round.last>=60) {
     clearTimeout(frame);
     tick();
   }
