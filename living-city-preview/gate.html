@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#133f39">
+<title>LessonScope · Living City</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6ed;color:#173e39;font:16px/1.52 ui-rounded,system-ui,sans-serif;min-height:100dvh;display:grid;place-items:center;padding:22px}
+main{max-width:460px;text-align:center}small{font-weight:760;text-transform:uppercase;letter-spacing:.21em;color:#367967}
+h1{font-size:clamp(2.6rem,10vw,4.5rem);letter-spacing:-.065em;margin:.07em auto;line-height:1.1}
+p{font-weight:520;margin:1em auto;max-width:32ch}svg{display:block;margin:0 auto 26px;width:108px}
+progress{width:80%;height:8px;accent-color:#2c886c}button{color:white;background:#16453e;border:0;padding:13px 20px;border-radius:16px;font:inherit;cursor:pointer}
+</style></head><body><main>
+<svg viewBox="0 0 110 88" aria-hidden="true"><path d="M55 82 4 57 53 33l52 25Z" fill="#90c697"/><path d="M55 82v-9l50-24v9Z" fill="#61a76e"/><path d="M4 57v-9l51 25v9Z" fill="#327964"/><path d="M4 48 55 23l50 26-50 24z" fill="#b1d992"/><path d="M21 47V27L43 36v23Z" fill="#eb995d"/><path d="M43 36 65 25v23L43 59Z" fill="#ffde87"/><path d="m16 28 18-18 24 10-16 20Z" fill="#d35a36"/><path d="m58 20 12 11-28 9Z" fill="#aa4229"/><path d="M51 55V43l7-3v12Z" fill="#4c6552"/><path d="M79 49V28" stroke="#846043" stroke-width="4"/><ellipse cx="79" cy="23" rx="11" ry="18" fill="#247f60"/><ellipse cx="74" cy="20" rx="7" ry="13" fill="#4aaa70"/></svg>
+<small>LessonScope</small>
+<h1>Living City</h1>
+<p role="status" id="message">This preview is private. Open the complete invitation link to enter.</p>
+<progress id="loading" hidden aria-label="Loading Living City"></progress>
+<button id="retry" hidden>Try again</button></main>
+<script>
+(async () => {
+  const status = document.getElementById('message');
+  const bar = document.getElementById('loading');
+  const retry = document.getElementById('retry');
+  const invitation = location.hash.slice(1);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(invitation)) return;
+  if (!window.crypto?.subtle || !window.DecompressionStream) {
+    status.textContent = 'Open the full invitation in a recent version of Chrome, Safari, Edge or Firefox.';
+    return;
+  }
+  try {
+    bar.hidden = false;
+    status.textContent = 'Opening your private preview…';
+    const raw = Uint8Array.from(atob(invitation.replace(/-/g,'+').replace(/_/g,'/') + '='), c => c.charCodeAt(0));
+    const proof = new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
+    const responses = await Promise.all([0,1].map(part => fetch('/living-city-test/build/' + part, {
+      credentials: 'omit', cache: 'no-store', redirect: 'error',
+      headers: {'X-City-Invitation': Array.from(proof,v=>v.toString(16).padStart(2,'0')).join('')}
+    })));
+    if (responses.some(response => response.status === 403)) {
+      bar.hidden = true;
+      status.textContent = 'This invitation is invalid. Open the latest private link from your teacher.';
+      return;
+    }
+    if (!responses.every(response => response.ok)) throw Error('Unavailable');
+    status.textContent = 'Loading the five cities and their companions…';
+    const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
+    const packet = new Uint8Array(chunks[0].byteLength + chunks[1].byteLength);
+    packet.set(new Uint8Array(chunks[0]));
+    packet.set(new Uint8Array(chunks[1]),chunks[0].byteLength);
+    const key = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+    const packed = await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.subarray(0,12)},key,packet.subarray(12));
+    const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const app = await new Response(stream).text();
+    // Only the authenticated package is installed. No user input is inserted.
+    document.open();
+    document.write(app);
+    document.close();
+  } catch {
+    bar.hidden = true;
+    status.textContent = 'The city could not finish loading. Check your connection and try again.';
+    retry.hidden = false;
+    retry.onclick = () => location.reload();
+  }
+})();
+</script></body></html>

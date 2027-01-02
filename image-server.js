@@ -275,6 +275,9 @@ app.disable('x-powered-by');
 // req.protocol is 'https' (needed to build correct OAuth/passkey redirect
 // URIs) and req.ip is the real client address for audit logs.
 app.set('trust proxy', true);
+
+// Isolate the invitation-only classroom preview from logins, pupil sessions and activity records.
+app.use('/living-city-test', securityHeaders, require('./living-city-preview'));
 const PORT = process.env.PORT || 4000;
 // Multer stops at its boundary; allow one extra byte so validation accepts exactly 150 MB.
 const presentationUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PRESENTATION_LIMITS.maxBytes + 1, files: 1 } });
