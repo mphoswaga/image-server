@@ -14,13 +14,13 @@ const paths = {
 };
 const seasons=['Spring blossoms','Summer fireflies','Autumn leaves','Winter snow'];
 const pick=(a,r)=>a[Math.floor(r()*a.length)];
-export function expedition(theme,r=Math.random) {
+export function expedition(theme,r=Math.random,length=120000) {
  const ants=theme==='ants', route=pick(paths[theme],r), rare=r()<.05;
  const hatchlings=ants?['scarab','beetle','snail']:['moths','heron','duck'];
  const names={scarab:'A sapphire scarab',beetle:'A ladybird',snail:'A striped snail',moths:'A moon moth',heron:'A baby heron',duck:'A duckling'};
  const special=ants?['gold','Rare · Golden stag beetle']:['swan','Rare · Silver swan'];
  const legend=ants?['guardian','Legend · The crystal guardian']:['phoenix','Legend · The sun phoenix'];
- let due=4500+r()*1800, season=Math.floor(r()*4), streak=0, last=0, legendary=false;
+ let due=length*(.035+r()*.012), season=Math.floor(r()*4), streak=0, last=0, legendary=false;
  let bag=[],intro=true,first=true,previous='';
  function refill(){
   const pool=paths[theme].flatMap(a=>[a.slice(1,3),a.slice(3)]);
@@ -37,14 +37,15 @@ export function expedition(theme,r=Math.random) {
   if(!healthy||busy||ms<due)return null;
   let item;
   if(intro){intro=false;item=[route[1],route[2]];}
-  else if(!legendary&&streak>=180000){legendary=true;item=legend;}
+  else if(!legendary&&streak>=Math.max(180000,length*.45)){legendary=true;item=legend;}
   else if(first){first=false;item=rare?special:route.slice(3);}
   else if(count===2||count%7===0){const egg=pick(hatchlings,r);item=['egg',names[egg],egg];}
   else if(count%3===0){season=(season+1)%4;item=['season',seasons[season],season];}
   else {if(!bag.length)refill();item=bag.shift();}
   previous=item[0];count++;
   const duration=count===1?6500:9500;
-  due=ms+duration+(count===1?13000:8500)+r()*9000;
+  due=ms+duration+Math.max(count===1?13000:8500,length*(.058+r()*.028));
+  if(count===1)due=Math.max(due,length*.17);
   return {id:item[0],title:item[1],variant:item[2],start:ms,duration,ants,seed:r()*20};
  }};
 }
@@ -167,8 +168,8 @@ function illustrate(c,event,u,still){
  }
 }
 
-export function surprises(scene,nature,theme){
- const trip=expedition(theme), found=new Set();
+export function surprises(scene,nature,theme,length){
+ const trip=expedition(theme,Math.random,length), found=new Set();
  const layer=document.createElement('canvas');
  layer.width=960;layer.height=540;
  layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:3;pointer-events:none';

@@ -1,4 +1,5 @@
-import { surprises } from './silent-discoveries.mjs?v=habitat2701';
+import {roundHabitat,untilArrival} from './habitat-time.mjs?v=1';
+import { surprises } from './silent-discoveries.mjs?v=timed1';
 let expeditionView;
 import {
   growth,
@@ -696,7 +697,7 @@ function write(id, text) {
   if ($(id).textContent !== text) $(id).textContent = text;
 }
 function dashboard(g) {
-  const quiet = (selected().total || 0) + round.earned;
+  const quiet = g.quiet;
   const v = settlement(g.work, quiet);
   const intro=bees?restoration(g.work):colonyRestoration(g.work);
   write('stores', intro ? habitatName()+' · '+intro.current : (bees ? 'Hive ' : 'District ') + Math.max(1, Math.ceil(g.work/1800000)) + ' · ' + (v.event ? (bees ? v.event.replace('Golden seed shower','Pollen shower') : v.event) + ' · ' : '') + supplies(v));
@@ -735,14 +736,14 @@ function tick(initial) {
       $('earned').textContent = seconds(round.earned);
       document.querySelector('progress').value = round.earned;
       const ratio = round.level / round.target;
-      const g = construction(selected(), round.earned);
+      const g = roundHabitat(round.earned,round.length);
       const response=round.meadow?.(round.last,input,round.target,g.work,g.helpers);
-      visualShow(g, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, (selected().total || 0) + round.earned,response,true,round.state==='lit'&&Number.isFinite(input)&&input<round.target&&!response?.missing);
+      visualShow(g, round.state === 'dim' && round.sleeping ? 'out' : round.state, ratio, g.quiet,response,true,round.state==='lit'&&Number.isFinite(input)&&input<round.target&&!response?.missing);
       expeditionView?.update(round.earned,round.state==='lit'&&Number.isFinite(input)&&input<round.target&&!response?.missing&&!paused,cameraMode.value);
       dashboard(g);
       const hatch = 'Hatch in ' + Math.ceil(g.nextHatch / 1000) + 's';
       const intro=bees?restoration(g.work):colonyRestoration(g.work);
-      const status = response?.message || (intro ? intro.name+' in '+intro.remaining+'s' :
+      const status = response?.message || (intro ? intro.name+' in '+untilArrival(g.work,intro.remaining,round.earned,round.length)+'s' :
         population(g.helpers,g.work) +
         ' · ' +
         g.multiplier.toFixed(1) +
@@ -800,7 +801,7 @@ function begin(manual, input = 0) {
   $('hud').hidden = false;
   $('noise').hidden = $('race').hidden = manual;
   expeditionView?.stop();
-  expeditionView=surprises(scene,natureHost,bees?'bees':'ants');
+  expeditionView=surprises(scene,natureHost,bees?'bees':'ants',length);
   tick(input);
 }
 
