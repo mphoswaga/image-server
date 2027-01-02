@@ -144,6 +144,7 @@ const notice = (message) => ($('notice').textContent = message);
 let renaming = false;
 function edit(rename) {
   renaming = rename;
+  $('manual').disabled=true;
   $('picker').hidden = $('controls').hidden = true;
   $('editor').hidden = false;
   $('nickname').value = rename ? selected().name : '';
@@ -161,13 +162,14 @@ accountButton.onclick = async () => {
     return;
   }
   accountButton.disabled = true;
+  $('confirmHabitat').disabled=true;
   $('accountNotice').textContent = 'Looking up your classes…';
   try {
     const response = await fetch(endpoint, {
       cache: 'no-store',
       signal: AbortSignal.timeout(12000),
     });
-    if (round || mic) return;
+    if (round || mic || choosing) return;
     if (response.status === 401 || response.status === 403) {
       $('accountNotice').textContent =
         'Sign in to LessonScope as a teacher, then retry. ';
@@ -181,7 +183,7 @@ accountButton.onclick = async () => {
     }
     if (!response.ok) throw Error();
     const { classes } = await response.json();
-    if (round || mic) return;
+    if (round || mic || choosing) return;
     if (!classes.length) {
       $('accountNotice').textContent =
         'No saved classes yet. Create a class in LessonScope or use a guest nickname.';
@@ -199,6 +201,7 @@ accountButton.onclick = async () => {
       'Could not load your classes. Try again when connected.';
   } finally {
     accountButton.disabled = false;
+    $('confirmHabitat').disabled=false;
   }
 };
 async function saveRound(c, body) {
@@ -230,7 +233,7 @@ async function saveRound(c, body) {
 function refresh() {
   accountButton.textContent = cloud()
     ? 'Switch to guest classes'
-    : 'Resume a saved LessonScope class';
+    : 'Open my LessonScope classes';
   $('classLabel').textContent = cloud()
     ? 'Saved LessonScope class'
     : 'Class nickname';
@@ -242,6 +245,7 @@ function refresh() {
   $('classes').selectedIndex = session.selected;
   $('picker').hidden = $('controls').hidden = !selected();
   $('editor').hidden = !!selected();
+  $('manual').disabled=!selected();
   $('minutes').value = session.minutes || 2;
   showPlan();
   mapLabel();
@@ -277,6 +281,7 @@ $('editor').onsubmit = (event) => {
   ($('start').disabled ? $('pickAnt') : $('start')).focus();
 };
 $('classes').onchange = () => {
+  release();
   session.selected = $('classes').selectedIndex;
   mapLabel();
   persist();
@@ -436,10 +441,10 @@ function visualShow(g, state, ratio, quiet, response, playing, healthy){
   if(cameraMode.value!=='classic'&&!artFailures.has(theme)&&nature.show({
     theme,camera:playing&&document.hidden?'fixed':cameraMode.value,quiet,work:g.work,level:g.level,fraction:g.fraction,rank,shown,wet,playing,healthy,missing:response?.missing||false
   })){
-    if(!naturalActive){nest.stop();naturalActive=true;garden.hidden=hiveElement.hidden=true;}
+    if(!naturalActive){nest.stop();naturalActive=true;garden.hidden=hiveElement.hidden=true;if(playing)transformView(1)}
     return;
   }
-  if(naturalActive){nature.stop();naturalActive=false;}
+  if(naturalActive){nature.stop();naturalActive=false;if(playing)transformView(1)}
   nest.show(g.work,state,ratio,g.helpers,quiet,response);
 }
 cameraMode.onchange=()=>{
@@ -447,6 +452,7 @@ cameraMode.onchange=()=>{
   mapLabel(bees?'bees':'ants');
 };
 function openJournal(){
+  release();
   const c=selected(),theme=bees?'bees':'ants',events=natureDiscoveries(theme,c?.total||0);
   $('journalNote').textContent=events.length
     ?events.length+' discoveries unlocked by completed mic rounds. Choose an event to replay.'
@@ -480,7 +486,7 @@ $('confirmHabitat').onclick = async () => {
   if (month !== shownMonth) return refresh();
   release();
   choosing = true;
-  const buttons = [...$('setup').querySelectorAll('button,select')];
+  const buttons = [...$('setup').querySelectorAll('button,select,input')].filter(b=>!b.disabled);
   buttons.forEach(b => b.disabled = true);
   const habitat = bees ? 'bees' : 'ants';
   notice('');
@@ -618,7 +624,56 @@ function release() {
 const roundMain = document.querySelector('main');
 const detailsToggle = $('detailsToggle'), roundDetails = $('roundDetails');
 const fullscreenToggle = $('fullscreenToggle');
+const cameraPanel=$('cameraPanel'),cameraButton=$('cameraToggle'),liveMode=$('liveMode');
+const picture=natureHost.querySelector('canvas'), contacts=new Map();
+let zoom=1,panX=0,panY=0;
+function transformView(next=zoom){
+  zoom=Math.max(1,Math.min(3,next));
+  const clamp=(x,n)=>Math.min(n,Math.max(-n,x));
+  panX=clamp(panX,picture.clientWidth*(zoom-1)/2);
+  panY=clamp(panY,picture.clientHeight*(zoom-1)/2);
+  picture.style.translate=panX+'px '+panY+'px';
+
+  // The artwork uses translate(-50%, -50%) to center the canvas.
+  picture.style.transform='translate(-50%, -50%) scale('+zoom+')';
+
+  $('minus').disabled=zoom===1;$('plus').disabled=zoom===3;
+  $('fit').textContent=zoom===1?'Fit view':Math.round(zoom*100)+'% · Fit';
+  $('zoomHint').textContent=naturalActive?'Pinch to zoom. Drag to move around.':'Zoom is available with a nature camera.';
+  for(const id of ['plus','minus','fit'])$(id).hidden=!naturalActive;
+}
+function setCamera(open){
+  if(open){setRoundDetails(false);liveMode.value=cameraMode.value;transformView()}
+  cameraPanel.hidden=!open;cameraButton.setAttribute('aria-expanded',String(open));
+}
+cameraButton.onclick=()=>setCamera(cameraPanel.hidden);
+$('minus').onclick=()=>transformView(zoom-.25);
+$('plus').onclick=()=>transformView(zoom+.25);
+$('fit').onclick=()=>transformView(1);
+liveMode.onchange=()=>{
+  cameraMode.value=liveMode.value;
+  try{localStorage.setItem('lessonscope.class-cup.camera',cameraMode.value)}catch{}
+  if(lastVisual)visualShow(...lastVisual);
+  transformView(1);
+};
+const span=()=>{
+ const [a,b]=contacts.values();
+ return b?Math.hypot(a.x-b.x,a.y-b.y):0;
+};
+natureHost.addEventListener('pointerdown',e=>{
+ if(!round||contacts.size>=2)return;
+ contacts.set(e.pointerId,{x:e.clientX,y:e.clientY});natureHost.setPointerCapture(e.pointerId);
+});
+natureHost.addEventListener('pointermove',e=>{
+ const p=contacts.get(e.pointerId);if(!p)return;
+ const old=span(),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(old>0)transformView(zoom*span()/old);
+ else if(zoom>1){panX+=dx;panY+=dy;transformView()}
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])natureHost.addEventListener(event,e=>contacts.delete(e.pointerId));
+window.addEventListener('resize',()=>{if(round)transformView()});
 function setRoundDetails(open, restoreFocus=false) {
+  if(open)setCamera(false);
   roundDetails.hidden = !open;
   detailsToggle.setAttribute('aria-expanded', String(open));
   detailsToggle.title = open ? 'Hide round details' : 'Show round details';
@@ -626,32 +681,38 @@ function setRoundDetails(open, restoreFocus=false) {
 }
 detailsToggle.onclick = () => setRoundDetails(roundDetails.hidden);
 scene.addEventListener('pointerdown', () => {
+  if(round)setCamera(false);
   if (round && !roundDetails.hidden) setRoundDetails(false);
 });
 document.addEventListener('keydown', e => {
+  if($('stopRound').open)return;
+  if(e.key==='Escape'&&roundMain.classList.contains('board-only')){leaveRoundFullscreen();return}
+  if(round&&e.key==='Escape'&&!cameraPanel.hidden){setCamera(false);cameraButton.focus();return}
   if (round && e.key==='Escape' && !roundDetails.hidden) {
     e.preventDefault();setRoundDetails(false,true);
   }
 });
 function fullscreenState() {
-  const current = document.fullscreenElement === roundMain;
-  fullscreenToggle.hidden = !(document.fullscreenEnabled && roundMain.requestFullscreen);
+  const current = document.fullscreenElement === roundMain || roundMain.classList.contains('board-only');
+  fullscreenToggle.hidden = false;
   fullscreenToggle.setAttribute('aria-pressed',String(current));
   const title = current?'Exit full screen':'Enter full screen';
   fullscreenToggle.setAttribute('aria-label',title);fullscreenToggle.title=title;
   $('fullscreenLabel').textContent=current?'Exit full screen':'Full screen';
 }
 function leaveRoundFullscreen() {
+  contacts.clear();transformView(1);setCamera(false);
+  $('stopRound').close();roundMain.classList.remove('board-only');fullscreenState();
   if(document.fullscreenElement===roundMain)document.exitFullscreen?.().catch(()=>{});
 }
 fullscreenToggle.onclick=async()=>{
   try {
     if(document.fullscreenElement===roundMain)await document.exitFullscreen();
-    else if(!document.fullscreenElement)await roundMain.requestFullscreen();
-  } catch {
-    // Some embedded browsers disallow native fullscreen. The immersive
-    // viewport layout remains available even in those browsers.
-  }
+    else if(roundMain.classList.contains('board-only'))roundMain.classList.remove('board-only');
+    else if(document.fullscreenEnabled&&roundMain.requestFullscreen)await roundMain.requestFullscreen();
+    else roundMain.classList.add('board-only');
+  } catch { if(round&&!document.fullscreenElement)roundMain.classList.add('board-only'); }
+  if(roundMain.classList.contains('board-only')){setCamera(false);setRoundDetails(false)}
   fullscreenState();
 };
 document.addEventListener('fullscreenchange',fullscreenState);
@@ -670,17 +731,19 @@ function reset() {
   $('hud').hidden = $('live').hidden = $('result').hidden = true;
   $('summary').hidden = $('setup').hidden = false;
   refresh();
-  if (selected()) $('start').focus();
+  if(selected()) ($('start').disabled?$('pickAnt'):$('start')).focus();
 }
 
 function failure() {
-  reset();
+  const counted=!!round;
+  if(round)reset();else release();
   notice(
-    'Mic unavailable. Check permission or try manual practice. This round was not counted.',
+    'Mic unavailable. Check browser permissions or try practice.'+(counted?' This round was not counted.':''),
   );
 }
 
 async function openMic(check) {
+  if(round||choosing||!selected())return;
   if (mic?.analyser && !check) {
     clearTimeout(checkTimeout);
     clearTimeout(frame);
@@ -863,7 +926,8 @@ function begin(manual, input = 0) {
   $('live').hidden = false;
   $('toggle').hidden = !manual;
   $('practiceLabel').hidden = !manual;
-  $('toggle').textContent = 'Pause';
+  $('toggle').textContent = 'Pause credit';
+  $('toggle').setAttribute('aria-pressed','false');
   $('toggle').setAttribute('aria-label','Pause credit');
   detailsToggle.focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -896,10 +960,14 @@ $('toggle').onclick = () => {
   if(!round?.manual)return;
   paused = !paused;
   round.sample(performance.now(), paused ? 1000 : 0);
-  $('toggle').textContent = paused ? 'Resume' : 'Pause';
+  $('toggle').textContent = paused ? 'Resume credit' : 'Pause credit';
+  $('toggle').setAttribute('aria-pressed',String(paused));
   $('toggle').setAttribute('aria-label',paused?'Resume credit':'Pause credit');
 };
-$('void').onclick = $('again').onclick = reset;
+$('void').onclick = ()=>{if(round)$('stopRound').showModal()};
+$('continueRound').onclick=()=>$('stopRound').close();
+$('discardRound').onclick=()=>{if(round)reset()};
+$('again').onclick=()=>{if(!$('retry').hidden&&!confirm('This round has not synced. Leave without retrying?'))return;reset()};
 // Only active rounds continue listening away from the setup screen.
 // Losing window focus (for example to PowerPoint) is not a signal loss.
 document.addEventListener('visibilitychange', () => {

@@ -9,15 +9,14 @@
     />
     <title>Silent Ecosystem · LessonScope</title>
     <link rel="icon" href="/lessonscope-logo.svg" />
-    <link rel="stylesheet" href="/class-cup.css?v=eco-e1e62191" />
-    <script type="module" src="/class-cup.mjs?v=practice-clock3"></script>
+    <link rel="stylesheet" href="/class-cup.css?v=desk13" />
+    <script type="module" src="/class-cup.mjs?v=desk13"></script>
   </head>
   <body>
     <header>
-      <div class="brand">
-        <img src="/lessonscope-logo.svg" alt="LessonScope" />Silent Ecosystem
-      </div>
-      <button id="summary">Class standings</button>
+      <a class="brand" href="/" aria-label="Return to LessonScope"><img src="/assets/colonyquest/pip-worker.webp" alt=""><span><small>LessonScope</small>Silent Ecosystem</span></a>
+<nav aria-label="Classroom Ecosystems"><a href="/living-city/">Living City <svg aria-hidden="true" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></nav>
+      <button id="summary"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5m-4 3v6m-4 0h8"/></svg>Standings</button>
     </header>
     <main>
       <section id="scene">
@@ -28,8 +27,8 @@
       <section id="panel">
         <div id="setup">
           <strong id="themeTitle">Ant Colony · Silent Ecosystem</strong>
-          <h2>Choose a class</h2>
-          <button id="accountClasses" class="wide">Resume a saved LessonScope class</button>
+          <h2>Teacher Desk</h2>
+          <button id="accountClasses" class="wide">Open my LessonScope classes</button>
           <p id="accountNotice" role="status"></p>
           <div id="picker" hidden>
             <label id="classLabel" for="classes">Class nickname</label>
@@ -58,8 +57,8 @@
             </div>
             <p id="choiceNote" role="status"></p>
             <button id="confirmHabitat" class="primary wide">Confirm choice</button>
-            <button id="map" class="wide">View colony</button>
-            <label for="cameraMode">Nature camera</label><select id="cameraMode"><option value="full">Cinematic events</option><option value="subtle">Subtle events</option><option value="fixed">Fixed wide view</option><option value="classic">Original artwork</option></select><button id="journal" class="wide" type="button">Nature journal</button><label for="minutes">Focus time · 75% quiet goal</label>
+            <div class="resource-row"><button id="map" class="wide">View colony</button><button id="journal" class="wide" type="button">Nature journal</button></div>
+            <label for="cameraMode">Nature camera</label><select id="cameraMode"><option value="full">Cinematic events</option><option value="subtle">Subtle events</option><option value="fixed">Fixed wide view</option><option value="classic">Original artwork</option></select><label for="minutes">Focus time · 75% quiet goal</label>
             <select id="minutes">
               <option value="2">2 minutes</option><option value="5">5 minutes</option>
               <option value="10">10 minutes</option><option value="15">15 minutes</option>
@@ -78,15 +77,14 @@
                 after 30 seconds.
               </p>
             </div>
-            <button id="calibrate">Check mic</button>
-            <button id="start" class="primary wide">Start round</button>
+            <div class="mic-buttons"><button id="calibrate">Check mic</button>
+            <button id="start" class="primary wide">Start round</button></div>
             <small>During a mic round, the microphone stays on when you switch tabs or apps. Keep this tab open and your device awake. No audio is saved.</small>
           </div>
-          <button id="manual" class="wide">Manual practice · no mic</button>
+          <button id="manual" class="wide">Practice without a microphone</button>
           <p role="status" id="notice"></p>
-          <p>
-            Quiet restores the habitat, one animal at a time. Nature close-ups use accelerated life cycles; noise changes the game habitat, not real biological development. After noise, stay below the target for 15 seconds to bring animals back. Once the queen arrives, each quiet minute hatches another worker. Building speed increases up to 2×. Finish a mic round to bank progress. Practice is just for fun. No audio is recorded or sent.
-          </p>
+          <details class="guide"><summary>How quiet time works</summary><p>Quiet restores the habitat, one animal at a time. Nature close-ups use accelerated life cycles; noise changes the game habitat, not real biological development. After noise, stay below the target for 15 seconds to bring animals back. Once the queen arrives, each quiet minute hatches another worker. Building speed increases up to 2×. Finish a mic round to bank progress. Practice is just for fun. No audio is recorded or sent.
+          </p></details>
         </div>
         <div id="live" hidden aria-label="Round controls">
           <div id="statusLine">
@@ -95,14 +93,17 @@
             <span id="practiceLabel" hidden>Practice · no mic</span>
           </div>
           <div id="actions">
-            <button id="detailsToggle" type="button" aria-expanded="false" aria-controls="roundDetails" title="Show round details">Details</button>
-            <button id="fullscreenToggle" type="button" aria-label="Enter full screen" title="Enter full screen" hidden><span class="fullscreenIcon" aria-hidden="true">⛶</span><span id="fullscreenLabel">Full screen</span></button>
-            <button id="toggle" type="button" aria-label="Pause credit">Pause</button>
-            <button id="void" type="button" title="Stop and void this round">Stop &amp; void</button>
+<button id="cameraToggle" type="button" aria-expanded="false" aria-controls="cameraPanel"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg>Camera</button>
+            <button id="detailsToggle" type="button" aria-expanded="false" aria-controls="roundDetails" title="Show round details"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 19v-5m8 5V5m8 14V9"/></svg>Details</button>
+            <button id="fullscreenToggle" type="button" aria-label="Enter full screen" title="Enter full screen" hidden><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span id="fullscreenLabel">Full screen</span></button>
+            <button id="toggle" type="button" aria-label="Pause credit">Pause credit</button>
+            <button id="void" type="button" title="Stop and void this round"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>Stop</button>
           </div>
           <progress id="roundProgress" aria-label="Time within target" max="120000"></progress>
         </div>
-        <aside id="roundDetails" hidden aria-label="Live round details">
+        <dialog id="stopRound" aria-labelledby="stopTitle"><h2 id="stopTitle">Discard this round?</h2><p>Time keeps running while you decide. Stopping discards the current round and leaves saved progress intact.</p><div class="row"><button id="continueRound" autofocus>Keep playing</button><button id="discardRound">Discard round</button></div></dialog>
+<aside id="cameraPanel" hidden aria-label="Camera controls"><label for="liveMode">Nature camera</label><select id="liveMode"><option value="full">Cinematic events</option><option value="subtle">Subtle events</option><option value="fixed">Fixed wide view</option><option value="classic">Original artwork</option></select><div class="zoom-row"><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Reset zoom and position">Fit view</button><button id="plus" aria-label="Zoom in">+</button></div><small id="zoomHint">Pinch or drag to explore.</small></aside>
+<aside id="roundDetails" hidden aria-label="Live round details">
           <div id="team"><strong id="mode"></strong><h2 id="current"></h2></div>
           <div id="hud" hidden>
             <div id="noise"><span id="reading"></span><div id="scale" aria-hidden="true"><i></i></div></div>
