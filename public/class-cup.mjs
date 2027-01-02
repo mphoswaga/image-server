@@ -1,5 +1,5 @@
-import {roundHabitat,untilArrival} from './habitat-time.mjs?v=slow2';
-import { surprises } from './silent-discoveries.mjs?v=slow2';
+import {roundHabitat,untilArrival} from './habitat-time.mjs?v=eco-e1e62191';
+import { surprises } from './silent-discoveries.mjs?v=eco-e1e62191';
 let expeditionView;
 import {
   growth,
@@ -10,11 +10,11 @@ import {
   milestones, roomName, settlement, cupScore,
 } from './class-cup-growth.mjs';
 import { drawColony } from './class-cup-art.mjs';
-import { createHive, hiveRoom, hiveMap, restoration, meadowResponse, visibleRank } from './class-cup-hive.mjs?v=b596684f';
-import { createNest } from './class-cup-nest.mjs?v=d51f1217';
-import { colonyRestoration, colonyResponse, colonyView } from './class-cup-ecosystem.mjs?v=96145322';
-import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=habitat2701';
-import { Round, result } from './class-cup-round.mjs?v=bg1';
+import { createHive, hiveRoom, hiveMap, restoration, meadowResponse, visibleRank } from './class-cup-hive.mjs?v=eco-e1e62191';
+import { createNest } from './class-cup-nest.mjs?v=eco-e1e62191';
+import { colonyRestoration, colonyResponse, colonyView } from './class-cup-ecosystem.mjs?v=eco-e1e62191';
+import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=eco-e1e62191';
+import { Round, result } from './class-cup-round.mjs?v=eco-e1e62191';
 
 const $ = (id) => document.getElementById(id);
 const key = 'lessonscope.class-cup.v1';
@@ -545,7 +545,7 @@ async function startPulse(device) {
   if (!context.audioWorklet || typeof AudioWorkletNode==='undefined') return;
   let node;
   try {
-    await context.audioWorklet.addModule('/habitat-pulse.js?v=rms2');
+    await context.audioWorklet.addModule('/habitat-pulse.js?v=eco-e1e62191');
     if (mic!==device || !round) return;
     node=new AudioWorkletNode(context,'habitat-meter',{channelCount:1,channelCountMode:'explicit'});
     let offset=performance.now()-context.currentTime*1000;
