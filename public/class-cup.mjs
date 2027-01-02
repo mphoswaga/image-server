@@ -14,7 +14,7 @@ import { createHive, hiveRoom, hiveMap, restoration, meadowResponse, visibleRank
 import { createNest } from './class-cup-nest.mjs?v=eco-e1e62191';
 import { colonyRestoration, colonyResponse, colonyView } from './class-cup-ecosystem.mjs?v=eco-e1e62191';
 import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=eco-e1e62191';
-import { Round, result } from './class-cup-round.mjs?v=eco-e1e62191';
+import { Round, result } from './class-cup-round.mjs?v=practice-clock3';
 
 const $ = (id) => document.getElementById(id);
 const key = 'lessonscope.class-cup.v1';
@@ -799,7 +799,7 @@ function dashboard(g) {
 function tick(initial,stamp,reading) {
   try {
     const input =
-      stamp!==undefined ? reading : initial ?? (mic ? volume() : paused ? 1000 : 0);
+      round?.manual ? (paused ? 1000 : 0) : stamp!==undefined ? reading : initial ?? volume();
     if (!round) {
       $('level').textContent = input === null ? signalStatus() : Math.round(input);
       document.querySelector('meter').value = input || 0;
@@ -835,7 +835,8 @@ function tick(initial,stamp,reading) {
         $('milestone').textContent = label;
       $('fill').style.transform = 'scaleX(' + (intro ? intro.fraction : g.fraction) + ')';
       caption.textContent =
-        input===null ? signalStatus() : response?.missing && input>=round.target ? 'Quieter, please' : round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : round.manual && paused ? 'Credit paused' : intro && round.state==='lit' ? 'Restoring' : bees && round.state === 'out' ? (intro?'Paused':'Bees resting') : labels[round.state];
+        round.manual ? (paused ? 'Credit paused' : intro ? 'Restoring' : 'Building') :
+        input===null ? signalStatus() : response?.missing && input>=round.target ? 'Quieter, please' : round.wakeIn ? 'Stay quiet · ' + round.wakeIn + 's' : intro && round.state==='lit' ? 'Restoring' : bees && round.state === 'out' ? (intro?'Paused':'Bees resting') : labels[round.state];
       if (!round.remaining) return finish();
     }
     frame = mic?.metering ? setTimeout(checkMeter,500) : setTimeout(tick,80);
@@ -892,6 +893,7 @@ $('manual').onclick = () => {
 $('start').onclick = () => openMic(false);
 $('calibrate').onclick = () => openMic(true);
 $('toggle').onclick = () => {
+  if(!round?.manual)return;
   paused = !paused;
   round.sample(performance.now(), paused ? 1000 : 0);
   $('toggle').textContent = paused ? 'Resume' : 'Pause';
@@ -907,6 +909,11 @@ document.addEventListener('visibilitychange', () => {
     clearTimeout(frame);
     tick();
   }
+});
+window.addEventListener('focus', () => {
+  if(!round?.manual || document.hidden)return;
+  clearTimeout(frame);
+  tick();
 });
 window.addEventListener('pagehide', () => {
   if (round || mic) reset();

@@ -306,7 +306,7 @@ app.use(require('./activity-log').middleware((req,res)=>{
 app.use(securityHeaders);
 
 // Only this standalone document may ask for a microphone.
-app.get('/class-cup.html', (req, res) => {
+app.get(['/class-cup.html', '/silent-ecosystem.html'], (req, res) => {
   res.set('Cache-Control', 'no-store, max-age=0');
   res.set('CDN-Cache-Control', 'no-store');
   res.set('Cloudflare-CDN-Cache-Control', 'no-store');

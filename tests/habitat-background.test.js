@@ -67,3 +67,23 @@ test('Unranked practice respects the pause button across slow timer ticks',async
  r.sample(9000,0);r.sample(12000,0);
  assert.equal(r.earned,5000);
 });
+
+test('Ten-minute practice continues through app switches without audio',async()=>{
+ const {Round}=await import('../public/class-cup-round.mjs');
+ const {roundHabitat}=await import('../public/habitat-time.mjs');
+ const r=new Round(0,25,true,600000);
+ r.sample(0,0);
+ r.sample(30000,null);
+ assert.equal(r.state,'lit');
+ assert.equal(r.earned,30000);
+ assert.equal(r.remaining,570000);
+ r.sample(120000,null);
+ assert.equal(roundHabitat(r.earned,r.length).work,15000);
+ r.sample(125000,1000);
+ r.sample(165000,null);
+ assert.equal(r.state,'out');
+ r.sample(185000,0);
+ r.sample(605000,null);
+ assert.equal(r.remaining,0);
+ assert.equal(r.earned,540000);
+});

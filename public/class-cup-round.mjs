@@ -20,6 +20,7 @@ export class Round {
     this.remainingUs = this.length * 1000;
     this.earnedUs = 0;
     this.disconnect();
+    if(manual){this.pausedUs=0;this.state='lit';this.level=0;}
   }
 
   get remaining() {
@@ -48,28 +49,28 @@ export class Round {
     this.last = now;
     this.remainingUs = remainingUs;
 
-    // Only unranked manual practice has a known state between timer ticks.
-    // A gap in microphone readings must never earn quiet time.
-    if ((!this.manual && gap > 300) || !Number.isFinite(input)) this.disconnect();
+    // Practice follows the stopwatch minus explicit pauses. Missing mic
+    // samples and background callback delays cannot change its state.
+    if (this.manual) {
+      if (this.state==='out') this.pausedUs+=dtUs;
+      this.earnedUs=this.length*1000-this.remainingUs-this.pausedUs;
+      if (Number.isFinite(input)) {
+        this.level=input;
+        this.state=input?'out':'lit';
+      }
+      return;
+    }
+    if (gap > 300 || !Number.isFinite(input)) this.disconnect();
     if (!Number.isFinite(input)) return;
     if (this.level === null) {
       this.level = input;
       this.state = this.classify();
-      if (!this.manual) {
-        if (this.state === 'out') this.sleeping = true;
-        if (this.state !== 'lit') this.recovering = true;
-        else if (this.recovering) {
-          this.state = 'rest';
-          this.quietSince = now;
-        }
+      if (this.state === 'out') this.sleeping = true;
+      if (this.state !== 'lit') this.recovering = true;
+      else if (this.recovering) {
+        this.state = 'rest';
+        this.quietSince = now;
       }
-      return;
-    }
-
-    if (this.manual) {
-      // Manual input describes the interval starting at the button press.
-      if (this.state === 'lit') this.earnedUs += dtUs;
-      this.state = input ? 'out' : 'lit';
       return;
     }
 
