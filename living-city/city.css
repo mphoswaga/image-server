@@ -1,0 +1,149 @@
+/* Shared city and private teaching workspace */
+:root{--pine:#163e3c;--cream:#fffdf2;--honey:#ffcf66;--lift:0 4px 12px #12282526,0 1px 2px #162c281a}
+body{font-family:ui-rounded,"Avenir Next",system-ui,sans-serif;background:#eef2eb}
+button,select{touch-action:manipulation}
+button{cursor:pointer}
+button:disabled{cursor:default}
+.ico{width:21px;height:21px;display:block;flex-shrink:0}
+body header.mast,body[data-screen] header.mast{background:var(--cream);color:var(--pine);padding:0 clamp(14px,2.1vw,38px);border:0;position:relative;z-index:2;box-shadow:0 1px 10px #152d2822}
+header.mast>div{max-width:none;height:74px;gap:16px}
+.brand-home,.desk-link{font:inherit;display:flex;align-items:center;gap:10px;color:inherit;white-space:nowrap;border:0;background:none;padding:0}
+.brand-home img{width:48px;height:48px;object-fit:contain;filter:drop-shadow(0 3px 2px #153d3722)}
+.brand-home span{font-size:1.36rem;font-weight:850;letter-spacing:-.045em;line-height:1.05;text-align:left}
+.brand-home small{display:block;text-transform:uppercase;letter-spacing:.14em;font-size:.65rem;font-weight:850;color:#467367;margin-bottom:3px}
+body .mast .demo-tabs,body[data-screen] .mast nav.demo-tabs{display:flex;min-width:0;align-items:center;gap:3px;overflow-x:auto;scrollbar-width:none;margin:0;max-width:none;padding:3px 0;background:none;border:0;border-radius:0}
+body[data-screen] .mast .demo-tabs button{font-weight:650;font-size:.94rem;letter-spacing:-.022em;flex:none;white-space:nowrap;min-height:42px;padding:0 clamp(10px,1.24vw,23px);border:0;border-radius:13px;background:none;color:#4b6862;box-shadow:none}
+body[data-screen] .mast .demo-tabs button[aria-pressed=true]{background:#dceee0;color:#175340;font-weight:800}
+body[data-screen] .mast .demo-tabs button:hover{background:#e8f0e4}
+.desk-link{font-size:.92rem;font-weight:720;background:var(--pine);color:var(--cream);padding:12px 16px;border-radius:13px;gap:8px}
+.desk-link .ico{width:18px;height:18px;color:var(--honey)}
+body[data-screen=world]{overflow:hidden}
+body[data-screen=world] main{max-width:none;margin:0;padding:0}
+body[data-screen=world] main>.notice{display:none}
+body[data-screen=world] .world-panel,.board .world-stage{padding:0;margin:0;border-radius:0;border:0;box-shadow:none;background:#8bb788}
+#world-panel>.world-stage,.board .world-stage{width:100%;height:calc(100vh - 74px);height:calc(100dvh - 74px);min-height:0;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;isolation:isolate}
+.board{overflow:hidden}
+.board .world-stage,#world-panel>.world-stage.world-expanded,#world-panel>.world-stage:fullscreen{width:100%;height:100vh;height:100dvh;min-height:0}
+.world-stage{--edge:clamp(14px,1.6vw,30px)}
+.world-stage canvas{width:100%;height:100%;display:block}
+.map-top{display:flex;position:absolute;left:var(--edge);right:var(--edge);top:max(var(--edge),env(safe-area-inset-top));align-items:center;gap:12px;pointer-events:none}
+.map-top>*{pointer-events:auto}
+.place-selector,.world-stage .world-overlay,.map-icon,.panel-trigger,.world-stage .world-zoom{display:flex;align-items:center;border:1px solid #fff9de;box-shadow:var(--lift);border-radius:16px;background:#fffdf3f7;color:var(--pine);gap:10px;min-height:48px}
+.place-selector{position:relative;max-width:100%;padding:0}
+.place-selector select{font:inherit;font-size:1.06rem;font-weight:800;letter-spacing:-.025em;appearance:none;background:none;color:var(--pine);border:0;border-radius:15px;padding:0 38px 0 46px;min-height:48px;cursor:pointer;max-width:100%;field-sizing:content}
+.place-selector svg{position:absolute;left:15px;pointer-events:none}
+.place-selector svg.down{right:13px;left:auto;width:16px}
+.world-stage .world-overlay{position:static;flex-wrap:nowrap;min-height:42px;font-size:.91rem;gap:9px;padding:0 16px;font-weight:690}
+.world-overlay .sun{color:#de9325}
+#world-clock{font-variant-numeric:tabular-nums}
+#world-weather-badge{font-weight:540}
+#world-count,#economy-city-clock{border-left:1px solid #ced9cc;padding-left:11px}
+.map-icon{margin-left:auto;flex:none;width:48px;justify-content:center}
+.panel-trigger{position:absolute;bottom:max(var(--edge),env(safe-area-inset-bottom));padding:0 15px;min-height:50px;font:inherit;font-weight:760;font-size:.94rem}
+#show-roster{left:var(--edge)}
+#show-roster img{width:31px;height:31px;object-fit:contain}
+#show-roster img+img{margin-left:-19px}
+#show-options{right:var(--edge)}
+.world-stage .world-zoom{position:absolute;inset:auto var(--edge) calc(var(--edge) + 72px) auto;flex-direction:column;gap:0;padding:3px}
+.world-stage .world-zoom button,.map-icon{color:var(--pine)}
+.world-stage .world-zoom button{background:none;border:0;width:42px;height:42px;font-size:1.4rem;font-weight:650;box-shadow:none;display:grid;place-items:center;border-radius:12px}
+.world-stage .world-zoom button:hover,.map-icon:hover,.panel-trigger:hover{background:#f4f2d2}
+.world-stage .world-projection-controls{position:absolute;inset:auto auto max(var(--edge),env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);display:flex;align-items:center;flex-wrap:nowrap;gap:4px;background:#143a38fa;border:1px solid #ffffff38;border-radius:23px;box-shadow:0 6px 23px #112f3340;padding:7px}
+.world-stage .world-projection-controls button{font:inherit;color:#f7f9ec;border:0;box-shadow:none;display:flex;align-items:center;flex-direction:column;justify-content:center;min-width:76px;min-height:54px;padding:5px 11px;gap:4px;border-radius:16px;background:transparent}
+.world-stage .world-projection-controls button:hover{background:#ffffff1c}
+.world-stage .world-projection-controls button[aria-pressed=true]{color:#173e39;background:#d9eedb}
+.world-stage .world-projection-controls button span{font-size:.80rem;line-height:1.2;display:block;color:inherit;background:none;padding:0;font-weight:700;white-space:nowrap}
+.world-stage #world-project-pause{background:var(--honey);color:var(--pine);width:43px;min-width:43px;min-height:43px;border-radius:50%;padding:0;margin:0 8px 0 5px}
+#world-project-pause svg{stroke-width:3}
+#world-project-pause[aria-label="Resume city"] .pause,#world-project-pause[aria-label="Pause city"] .play{display:none}
+.world-stage .world-scene-caption,.world-stage .world-arrival,#world-project-status{pointer-events:none;position:absolute;white-space:normal;inset:auto auto calc(var(--edge) + 84px) 50%;transform:translateX(-50%);max-width:75%;width:max-content;background:#143b37ed;color:#fffdf0;border:1px solid #ffffff30;border-radius:14px;padding:9px 16px;font-weight:690;font-size:.98rem;box-shadow:var(--lift);text-align:center}
+.world-stage .world-arrival{inset:calc(var(--edge) + 59px) auto auto 50%;color:#2e4538;background:#ffedae}
+#world-project-status{inset:calc(var(--edge) + 59px) auto auto var(--edge);transform:none}
+.world-stage:fullscreen .panel-trigger,.world-stage.world-expanded .panel-trigger,.board .panel-trigger{display:none}
+.world-stage:fullscreen .world-zoom,.world-expanded .world-zoom,.board .world-zoom{bottom:var(--edge)}
+#city-drawer{border:none;border-radius:24px;color:var(--pine);background:var(--cream);padding:20px;width:min(560px,94vw);max-height:88dvh;box-shadow:0 20px 68px #0c30345c}
+#city-drawer::backdrop{background:#0a2f335c;backdrop-filter:blur(5px)}
+.drawer-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+#drawer-close{color:inherit;background:#e6efdf;border:0;border-radius:50%;padding:10px}
+#city-drawer .world-toolbar{display:grid;grid-template-columns:1fr 1fr;padding:0;gap:12px;margin-top:18px}
+#city-drawer .world-toolbar label:first-child,#world-freeze{grid-column:1/-1}
+#city-drawer .world-toolbar select{width:100%}
+#city-drawer .world-toolbar label{min-width:0}
+#city-drawer #companions{margin:0;padding:0;border:0;background:none}
+#city-drawer .world-roster{max-height:49dvh;overflow:auto}
+#teacher-panel .teacher-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:24px}
+#teacher-panel .teacher-hero>div{flex:1;min-width:205px}
+#teacher-panel .teacher-hero h2{font-size:1.8rem}
+#teacher-panel .teacher-hero p{font-size:.96rem;margin-bottom:0}
+#teacher-panel .teacher-hero:after{pointer-events:none}
+#detach-board{background:var(--honey);color:#153937;border:0;z-index:1;padding-inline:20px}
+.teacher-tabs{display:flex;gap:6px;padding:10px 18px;border-bottom:1px solid var(--line);overflow:auto;scrollbar-width:thin}
+.teacher-tabs button{flex:none;color:var(--pine);font:inherit;font-size:.94rem;font-weight:700;background:transparent;padding:12px 14px;border:0;border-radius:10px}
+.teacher-tabs [aria-pressed=true]{background:#e0efdf}
+#board-status,#teacher-panel .quiet-section{margin:16px 22px}
+#teacher-panel .quiet-section{max-width:680px}
+#teacher-panel .roster{max-height:405px;overflow:auto}
+#teacher-panel button.learner-row{color:inherit;text-align:left;font:inherit;width:100%}
+#teacher-panel button.learner-row[aria-pressed=true]{border-color:#30795e;background:#def2d7}
+#teacher-panel button.learner-row:disabled{opacity:.58}
+#teacher-panel .attendance-item{min-height:44px}
+#demo-feedback{position:sticky;top:10px;z-index:5;box-shadow:var(--lift)}
+@media(max-width:1000px){
+ body[data-screen] .mast .demo-tabs button{font-size:.87rem;padding:0 9px}
+ .panel-trigger span{display:none}
+ #show-roster img+img{display:none}
+ #show-roster,#show-options{padding:0 10px;width:50px;justify-content:center}
+}
+@media(max-width:800px){
+ header.mast>div{height:102px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;grid-template-rows:56px 46px}
+ .brand-home img{width:36px;height:36px}.brand-home span{font-size:1.15rem}.desk-link{padding:10px 12px;font-size:.86rem}
+ body[data-screen] .mast nav.demo-tabs{grid-column:1/-1;grid-row:2;max-width:100%;align-self:start}
+ body[data-screen] .mast .demo-tabs button{min-height:38px}
+ #world-panel>.world-stage{height:calc(100dvh - 102px)}
+ .world-stage{--edge:10px}
+ .place-selector select{font-size:.92rem;padding:0 30px 0 34px;min-height:42px;max-width:51vw}
+ .place-selector svg{left:10px;width:17px}.place-selector svg.down{right:9px;width:14px}
+ .world-stage .world-overlay{font-size:.86rem;padding:0 9px;gap:5px}
+ #world-count,#world-weather-badge,#economy-city-clock{display:none}
+ .map-top{gap:6px}
+ .map-icon,.place-selector{min-height:42px;border-radius:13px}.map-icon{width:42px}
+ .world-stage .world-projection-controls{bottom:max(9px,env(safe-area-inset-bottom));padding:5px;gap:2px;max-width:calc(100vw - 14px);border-radius:19px}
+ .world-stage .world-projection-controls button{min-width:0;min-height:48px;padding:4px 6px;border-radius:13px}
+ .world-stage .world-projection-controls button span{font-size:.75rem}
+ .world-stage #world-project-pause{min-width:35px;width:35px;min-height:35px;margin:0 3px}
+ .world-stage .world-zoom,.world-stage:fullscreen .world-zoom,.board .world-zoom{bottom:132px;right:10px}
+ .world-stage .world-zoom button{width:38px;height:39px}
+ .panel-trigger,#show-roster,#show-options{bottom:80px;width:44px;min-height:44px}
+ .world-stage .world-scene-caption{bottom:80px;max-width:calc(100% - 126px);font-size:.84rem;padding:8px 10px}
+ .world-stage .world-arrival{top:105px;font-size:.85rem}
+ #world-project-status{top:61px;font-size:.82rem}
+ #teacher-panel .teacher-hero{padding:18px}
+ .teacher-tabs{padding-inline:10px}
+ #city-drawer .world-roster{grid-template-columns:1fr}
+}
+@media(max-width:370px){
+ .world-stage .world-projection-controls button{padding-inline:4px}
+ .map-top .sun{display:none}.place-selector select{max-width:52vw}
+}
+@media(orientation:landscape) and (max-height:540px){
+ body[data-screen=world] header.mast>div{display:flex;align-items:center;height:52px}
+ body[data-screen=world] .mast nav.demo-tabs{align-self:center}.brand-home span{font-size:1rem}
+ #world-panel>.world-stage{height:calc(100dvh - 52px)}
+ .world-stage .world-zoom,.world-stage:fullscreen .world-zoom,.board .world-zoom{bottom:76px}
+ .world-stage .world-scene-caption{bottom:76px}
+ .panel-trigger,#show-roster,#show-options{bottom:10px}
+}
+
+/* Keep the controls usable on small phones and split-screen tablets. */
+header.mast>div{align-items:center}
+.world-stage .world-projection-controls{width:max-content}
+@media(max-width:400px){
+ .world-stage .world-projection-controls button span{font-size:.70rem}
+ .world-stage .world-projection-controls button{padding-inline:4px}
+}
+@media(max-width:350px){
+ .brand-home small,.map-top .world-overlay{display:none}
+ .brand-home span{font-size:1rem}
+ .world-stage .world-projection-controls button{padding-inline:3px}
+ .world-stage .world-projection-controls button span{font-size:.65rem}
+}

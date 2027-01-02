@@ -307,6 +307,7 @@ app.use(require('./activity-log').middleware((req,res)=>{
 }));
 
 app.use(securityHeaders);
+require('./living-city/routes.cjs')(app,{requireAuth,roster,DATA_DIR,writeJsonAtomic});
 
 // Only this standalone document may ask for a microphone.
 app.get(['/class-cup.html', '/silent-ecosystem.html'], (req, res) => {

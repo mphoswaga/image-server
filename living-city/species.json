@@ -1,0 +1,1707 @@
+[
+  {
+    "id": "01-mochi",
+    "name": "Mochi",
+    "source": "01-Mochi.png",
+    "sourceSha256": "8f28058fc2175ed1c8f716057a202abe457ec226295e687b07616f87bcb134bf",
+    "asset": "assets/01-mochi.webp",
+    "width": 370,
+    "height": 384,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.4545,
+          0.4121
+        ],
+        [
+          0.767,
+          0.3791
+        ]
+      ],
+      "forehead": [
+        0.61075,
+        0.2656
+      ],
+      "neck": [
+        0.54,
+        0.66
+      ],
+      "back": [
+        0.16,
+        0.67
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.52,
+      "neckSpan": 0.7,
+      "neckTilt": -0.03,
+      "bagSize": 0.27,
+      "eyeRadius": 0.101,
+      "scarfStyle": "collar",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Gentle",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "02-pip",
+    "name": "Pip",
+    "source": "02-Pip.png",
+    "sourceSha256": "e24cf030d1f81383a65336b0eff7a367f544d9b90f3f15ecc77693d36dd6092e",
+    "asset": "assets/02-pip.webp",
+    "width": 315,
+    "height": 384,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.5369,
+          0.3242
+        ],
+        [
+          0.8523,
+          0.2527
+        ]
+      ],
+      "forehead": [
+        0.6946,
+        0.1584
+      ],
+      "neck": [
+        0.64,
+        0.58
+      ],
+      "back": [
+        0.3,
+        0.63
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.48,
+      "neckSpan": 0.48,
+      "neckTilt": -0.09,
+      "bagSize": 0.26,
+      "eyeRadius": 0.101,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Playful",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "03-orbit",
+    "name": "Orbit",
+    "source": "03-Orbit.png",
+    "sourceSha256": "345595b032ca50c28037e7aedc3832067ea4d9abafdbaa200e04689c5b540ce0",
+    "asset": "assets/03-orbit.webp",
+    "width": 350,
+    "height": 384,
+    "move": "hover",
+    "anchors": {
+      "eyes": [
+        [
+          0.6084,
+          0.4231
+        ]
+      ],
+      "forehead": [
+        0.555,
+        0.285
+      ],
+      "neck": [
+        0.55,
+        0.695
+      ],
+      "back": [
+        0.2,
+        0.67
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1
+    ],
+    "fit": {
+      "headSpan": 0.5,
+      "neckSpan": 0.66,
+      "neckTilt": 0.02,
+      "bagSize": 0.29,
+      "eyeRadius": 0.13,
+      "scarfStyle": "collar",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Curious",
+      "greeting": "tentacle",
+      "frames": 7
+    }
+  },
+  {
+    "id": "04-nimbus",
+    "name": "Nimbus",
+    "source": "04-Nimbus.png",
+    "sourceSha256": "3aa058329c0b7751c648c72e9a4a061eeb6973c2c73279def9723421c65d9798",
+    "asset": "assets/04-nimbus.webp",
+    "width": 384,
+    "height": 337,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.3798,
+          0.4011
+        ],
+        [
+          0.5769,
+          0.3516
+        ],
+        [
+          0.7644,
+          0.4066
+        ]
+      ],
+      "forehead": [
+        0.5737,
+        0.2564
+      ],
+      "neck": [
+        0.55,
+        0.68
+      ],
+      "back": [
+        0.15,
+        0.65
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.56,
+      "neckSpan": 0.68,
+      "neckTilt": -0.02,
+      "bagSize": 0.25,
+      "eyeRadius": 0.089,
+      "scarfStyle": "collar",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Cheerful",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "05-ripple",
+    "name": "Ripple",
+    "source": "05-Ripple.png",
+    "sourceSha256": "78bfb378adc5a858450833f0420d9bc9b25554c19e9ec869df232369a3865e45",
+    "asset": "assets/05-ripple.webp",
+    "width": 384,
+    "height": 337,
+    "move": "crawl",
+    "anchors": {
+      "eyes": [
+        [
+          0.4279,
+          0.3407
+        ],
+        [
+          0.726,
+          0.3407
+        ]
+      ],
+      "forehead": [
+        0.57695,
+        0.2107
+      ],
+      "neck": [
+        0.57,
+        0.56
+      ],
+      "back": [
+        0.29,
+        0.65
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.43,
+      "neckSpan": 0.53,
+      "neckTilt": -0.02,
+      "bagSize": 0.24,
+      "eyeRadius": 0.095,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Curious",
+      "greeting": "webbed hand",
+      "frames": 7
+    }
+  },
+  {
+    "id": "06-echo",
+    "name": "Echo",
+    "source": "06-Echo.png",
+    "sourceSha256": "4789e78d88baf4d9d8ef169a6af615e05baf42db30b2b01894173b5d3ea3b602",
+    "asset": "assets/06-echo.webp",
+    "width": 384,
+    "height": 361,
+    "move": "hover",
+    "anchors": {
+      "eyes": [
+        [
+          0.4227,
+          0.4121
+        ],
+        [
+          0.6495,
+          0.3681
+        ]
+      ],
+      "forehead": [
+        0.5361,
+        0.2601
+      ],
+      "neck": [
+        0.53,
+        0.64
+      ],
+      "back": [
+        0.26,
+        0.68
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.37,
+      "neckSpan": 0.46,
+      "neckTilt": -0.03,
+      "bagSize": 0.25,
+      "eyeRadius": 0.082,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Playful",
+      "greeting": "wing",
+      "frames": 7
+    }
+  },
+  {
+    "id": "07-rumble",
+    "name": "Rumble",
+    "source": "07-Rumble.png",
+    "sourceSha256": "d70155d178113d031fccca624795e4f4b4d9a50fd790c71d8e57f4035848722c",
+    "asset": "assets/07-rumble.webp",
+    "width": 364,
+    "height": 384,
+    "move": "crawl",
+    "anchors": {
+      "eyes": [
+        [
+          0.5775,
+          0.49
+        ],
+        [
+          0.8521,
+          0.4233
+        ]
+      ],
+      "forehead": [
+        0.7113,
+        0.325
+      ],
+      "neck": [
+        0.61,
+        0.67
+      ],
+      "back": [
+        0.19,
+        0.64
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.65
+    ],
+    "fit": {
+      "headSpan": 0.36,
+      "neckSpan": 0.45,
+      "neckTilt": -0.26,
+      "bagSize": 0.25,
+      "eyeRadius": 0.092,
+      "scarfStyle": "wrap",
+      "bagStyle": "shell"
+    },
+    "reaction": {
+      "personality": "Brave",
+      "greeting": "forepaw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "08-finn",
+    "name": "Finn",
+    "source": "08-Finn.png",
+    "sourceSha256": "eecad435df0f288d692efa542b05c11518e7d4b6c117ed30edc41e5a14707586",
+    "asset": "assets/08-finn.webp",
+    "width": 299,
+    "height": 384,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.507,
+          0.4011
+        ],
+        [
+          0.8028,
+          0.3956
+        ]
+      ],
+      "forehead": [
+        0.6549,
+        0.2683
+      ],
+      "neck": [
+        0.62,
+        0.56
+      ],
+      "back": [
+        0.23,
+        0.62
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.4,
+      "neckSpan": 0.49,
+      "neckTilt": -0.06,
+      "bagSize": 0.25,
+      "eyeRadius": 0.087,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Gentle",
+      "greeting": "flipper",
+      "frames": 7
+    }
+  },
+  {
+    "id": "09-tumble",
+    "name": "Tumble",
+    "source": "09-Tumble.png",
+    "sourceSha256": "eab0bc8972097ffda84e64a504b11a8226ba92fa34a7f83b8593f0c39029e043",
+    "asset": "assets/09-tumble.webp",
+    "width": 384,
+    "height": 320,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.5068,
+          0.3791
+        ],
+        [
+          0.7123,
+          0.3352
+        ]
+      ],
+      "forehead": [
+        0.60955,
+        0.2271
+      ],
+      "neck": [
+        0.6,
+        0.63
+      ],
+      "back": [
+        0.22,
+        0.68
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.44,
+      "neckSpan": 0.6,
+      "neckTilt": -0.02,
+      "bagSize": 0.24,
+      "eyeRadius": 0.093,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Gentle",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "10-bud",
+    "name": "Bud",
+    "source": "10-Bud.png",
+    "sourceSha256": "fd0471fd470ae3b1424e8043062575a92cdae5695402199cb1ae15109160190e",
+    "asset": "assets/10-bud.webp",
+    "width": 295,
+    "height": 384,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.4786,
+          0.544
+        ],
+        [
+          0.7571,
+          0.5055
+        ]
+      ],
+      "forehead": [
+        0.61785,
+        0.3948
+      ],
+      "neck": [
+        0.59,
+        0.71
+      ],
+      "back": [
+        0.22,
+        0.72
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.48,
+      "neckSpan": 0.59,
+      "neckTilt": 0.02,
+      "bagSize": 0.23,
+      "eyeRadius": 0.084,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Curious",
+      "greeting": "leaf-arm",
+      "frames": 7
+    }
+  },
+  {
+    "id": "11-yuki",
+    "name": "Yuki",
+    "source": "11-Yuki.png",
+    "sourceSha256": "8dbe79e9d56f119e209f46316593b6707c71ba5507eac071bbf093c353e855a9",
+    "asset": "assets/11-yuki.webp",
+    "width": 384,
+    "height": 356,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.5228,
+          0.3077
+        ],
+        [
+          0.6904,
+          0.3132
+        ]
+      ],
+      "forehead": [
+        0.6066,
+        0.1804
+      ],
+      "neck": [
+        0.59,
+        0.53
+      ],
+      "back": [
+        0.24,
+        0.61
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.34,
+      "neckSpan": 0.48,
+      "neckTilt": -0.03,
+      "bagSize": 0.26,
+      "eyeRadius": 0.075,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Gentle",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "12-ember",
+    "name": "Ember",
+    "source": "12-Ember.png",
+    "sourceSha256": "cb3afd1a6a068385f474ed3260011d90d630997b39ba226f15138494fd79eda6",
+    "asset": "assets/12-ember.webp",
+    "width": 265,
+    "height": 384,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.4976,
+          0.5433
+        ],
+        [
+          0.8357,
+          0.4833
+        ]
+      ],
+      "forehead": [
+        0.657,
+        0.396
+      ],
+      "neck": [
+        0.64,
+        0.67
+      ],
+      "back": [
+        0.22,
+        0.71
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.78
+    ],
+    "fit": {
+      "headSpan": 0.5,
+      "neckSpan": 0.59,
+      "neckTilt": -0.05,
+      "bagSize": 0.23,
+      "eyeRadius": 0.086,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Energetic",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "13-pebble",
+    "name": "Pebble",
+    "source": "13-Pebble.png",
+    "sourceSha256": "f3fd966c0933b2655e1891bc0d279f80396e0adaa0a76af934ab66bd5363af8f",
+    "asset": "assets/13-pebble.webp",
+    "width": 384,
+    "height": 346,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.5099,
+          0.3681
+        ],
+        [
+          0.7327,
+          0.3352
+        ]
+      ],
+      "forehead": [
+        0.6213,
+        0.2217
+      ],
+      "neck": [
+        0.59,
+        0.57
+      ],
+      "back": [
+        0.22,
+        0.66
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.33,
+      "neckSpan": 0.48,
+      "neckTilt": -0.04,
+      "bagSize": 0.27,
+      "eyeRadius": 0.087,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Curious",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "14-dotty",
+    "name": "Dotty",
+    "source": "14-Dotty.png",
+    "sourceSha256": "db167f24e93770e200dda85fcf08ffa5339d45bfbdc89ac0152fb42712cfb9d8",
+    "asset": "assets/14-dotty.webp",
+    "width": 378,
+    "height": 384,
+    "move": "crawl",
+    "anchors": {
+      "eyes": [
+        [
+          0.6814,
+          0.4967
+        ],
+        [
+          0.9085,
+          0.4667
+        ]
+      ],
+      "forehead": [
+        0.76,
+        0.36
+      ],
+      "neck": [
+        0.64,
+        0.63
+      ],
+      "back": [
+        0.17,
+        0.61
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.72
+    ],
+    "fit": {
+      "headSpan": 0.31,
+      "neckSpan": 0.44,
+      "neckTilt": -0.27,
+      "bagSize": 0.25,
+      "eyeRadius": 0.071,
+      "scarfStyle": "wrap",
+      "bagStyle": "shell"
+    },
+    "reaction": {
+      "personality": "Playful",
+      "greeting": "foreleg",
+      "frames": 7
+    }
+  },
+  {
+    "id": "15-frost",
+    "name": "Frost",
+    "source": "15-Frost.png",
+    "sourceSha256": "0a2c239530352df6c1c2b26416360d696cc54aafb3a9b390ca3ed7a968064b46",
+    "asset": "assets/15-frost.webp",
+    "width": 329,
+    "height": 384,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.6026,
+          0.3901
+        ],
+        [
+          0.8077,
+          0.3681
+        ]
+      ],
+      "forehead": [
+        0.7051499999999999,
+        0.2491
+      ],
+      "neck": [
+        0.7,
+        0.57
+      ],
+      "back": [
+        0.35,
+        0.64
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.34,
+      "neckSpan": 0.42,
+      "neckTilt": -0.04,
+      "bagSize": 0.24,
+      "eyeRadius": 0.079,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Gentle",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "16-nib",
+    "name": "Nib",
+    "source": "16-Nib.png",
+    "sourceSha256": "01d1c5810234bc9b1ea031eff2db7ef2b6a2a9d669dfea15ed751b7a5a3a3f1b",
+    "asset": "assets/16-nib.webp",
+    "width": 372,
+    "height": 384,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.4914,
+          0.3733
+        ],
+        [
+          0.7698,
+          0.3433
+        ]
+      ],
+      "forehead": [
+        0.622,
+        0.2433
+      ],
+      "neck": [
+        0.59,
+        0.59
+      ],
+      "back": [
+        0.18,
+        0.65
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.85
+    ],
+    "fit": {
+      "headSpan": 0.47,
+      "neckSpan": 0.64,
+      "neckTilt": -0.02,
+      "bagSize": 0.26,
+      "eyeRadius": 0.095,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Cheerful",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "17-boulder",
+    "name": "Boulder",
+    "source": "17-Boulder.png",
+    "sourceSha256": "007eeb64008e9e019c2ea2b2f33f48255f453d983e5f4239d6d852dac12bbd80",
+    "asset": "assets/17-boulder.webp",
+    "width": 331,
+    "height": 384,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.4633,
+          0.35
+        ],
+        [
+          0.7645,
+          0.3267
+        ]
+      ],
+      "forehead": [
+        0.5792,
+        0.21
+      ],
+      "neck": [
+        0.59,
+        0.57
+      ],
+      "back": [
+        0.27,
+        0.64
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.82
+    ],
+    "fit": {
+      "headSpan": 0.46,
+      "neckSpan": 0.54,
+      "neckTilt": -0.03,
+      "bagSize": 0.25,
+      "eyeRadius": 0.089,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Brave",
+      "greeting": "stone hand",
+      "frames": 7
+    }
+  },
+  {
+    "id": "18-bloop",
+    "name": "Bloop",
+    "source": "18-Bloop.png",
+    "sourceSha256": "16a79459e5305e8de127531cc91a12142e058e039ef3f87bb2f77129cbc11477",
+    "asset": "assets/18-bloop.webp",
+    "width": 342,
+    "height": 384,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.4321,
+          0.4286
+        ],
+        [
+          0.7531,
+          0.4066
+        ]
+      ],
+      "forehead": [
+        0.5926,
+        0.2876
+      ],
+      "neck": [
+        0.58,
+        0.67
+      ],
+      "back": [
+        0.22,
+        0.7
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.46,
+      "neckSpan": 0.57,
+      "neckTilt": -0.02,
+      "bagSize": 0.26,
+      "eyeRadius": 0.09,
+      "scarfStyle": "collar",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Playful",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "19-whistle",
+    "name": "Whistle",
+    "source": "19-Whistle.png",
+    "sourceSha256": "ff20073a51e71a9ebda23c3dead8adb49b239557de515c849dd8c2afb2e39a5b",
+    "asset": "assets/19-whistle.webp",
+    "width": 358,
+    "height": 384,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.6071,
+          0.3767
+        ],
+        [
+          0.8714,
+          0.3467
+        ]
+      ],
+      "forehead": [
+        0.7357,
+        0.25
+      ],
+      "neck": [
+        0.73,
+        0.62
+      ],
+      "back": [
+        0.31,
+        0.67
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.8
+    ],
+    "fit": {
+      "headSpan": 0.39,
+      "neckSpan": 0.49,
+      "neckTilt": -0.1,
+      "bagSize": 0.25,
+      "eyeRadius": 0.085,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Curious",
+      "greeting": "wing",
+      "frames": 7
+    }
+  },
+  {
+    "id": "20-chomp",
+    "name": "Chomp",
+    "source": "20-Chomp.png",
+    "sourceSha256": "8efe61defb5ef4735aa35f4362e959aa48c05d78a0224e531e86d09609805a27",
+    "asset": "assets/20-chomp.webp",
+    "width": 358,
+    "height": 384,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.5286,
+          0.24
+        ],
+        [
+          0.7536,
+          0.1633
+        ]
+      ],
+      "forehead": [
+        0.6464,
+        0.077
+      ],
+      "neck": [
+        0.6,
+        0.5
+      ],
+      "back": [
+        0.27,
+        0.62
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.66
+    ],
+    "fit": {
+      "headSpan": 0.41,
+      "neckSpan": 0.52,
+      "neckTilt": -0.09,
+      "bagSize": 0.26,
+      "eyeRadius": 0.092,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Energetic",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "21-ziggy",
+    "name": "Ziggy",
+    "source": "21-Ziggy.png",
+    "sourceSha256": "c733f3ed84891417ab6d4efd106400c313d275ca1953e0964e36a670d104fb2f",
+    "asset": "assets/21-ziggy.webp",
+    "width": 312,
+    "height": 384,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.4257,
+          0.5659
+        ],
+        [
+          0.7297,
+          0.5385
+        ]
+      ],
+      "forehead": [
+        0.5777,
+        0.4222
+      ],
+      "neck": [
+        0.58,
+        0.72
+      ],
+      "back": [
+        0.2,
+        0.72
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.43,
+      "neckSpan": 0.68,
+      "neckTilt": -0.02,
+      "bagSize": 0.23,
+      "eyeRadius": 0.096,
+      "scarfStyle": "collar",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Playful",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "22-swirl",
+    "name": "Swirl",
+    "source": "22-Swirl.png",
+    "sourceSha256": "fdc530330455c0a3bacc83078285ef1213241a4b755411c663b8b7ba003219df",
+    "asset": "assets/22-swirl.webp",
+    "width": 338,
+    "height": 384,
+    "move": "glide",
+    "anchors": {
+      "eyes": [
+        [
+          0.5758,
+          0.14
+        ],
+        [
+          0.8712,
+          0.1133
+        ]
+      ],
+      "forehead": [
+        0.71,
+        0.335
+      ],
+      "neck": [
+        0.7,
+        0.53
+      ],
+      "back": [
+        0.15,
+        0.61
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.27,
+      "neckSpan": 0.38,
+      "neckTilt": -0.08,
+      "bagSize": 0.23,
+      "eyeRadius": 0.103,
+      "scarfStyle": "wrap",
+      "bagStyle": "shell"
+    },
+    "reaction": {
+      "personality": "Gentle",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "23-smudge",
+    "name": "Smudge",
+    "source": "23-Smudge.png",
+    "sourceSha256": "4b507199cfd2f86f9fb04092196220dfd2e8df0a5dc729272f655a90df9993eb",
+    "asset": "assets/23-smudge.webp",
+    "width": 384,
+    "height": 368,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.4368,
+          0.4121
+        ],
+        [
+          0.6947,
+          0.3736
+        ]
+      ],
+      "forehead": [
+        0.56575,
+        0.2629
+      ],
+      "neck": [
+        0.55,
+        0.69
+      ],
+      "back": [
+        0.16,
+        0.7
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.48,
+      "neckSpan": 0.63,
+      "neckTilt": 0.02,
+      "bagSize": 0.28,
+      "eyeRadius": 0.113,
+      "scarfStyle": "collar",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Curious",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "24-mango",
+    "name": "Mango",
+    "source": "24-Mango.png",
+    "sourceSha256": "6b220d66e75d0c577f56e3f5fb7dcc5634df0cbb2f7475bcac5f3a9e321e4d93",
+    "asset": "assets/24-mango.webp",
+    "width": 246,
+    "height": 384,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.5469,
+          0.2767
+        ],
+        [
+          0.8385,
+          0.2467
+        ]
+      ],
+      "forehead": [
+        0.66,
+        0.154
+      ],
+      "neck": [
+        0.64,
+        0.45
+      ],
+      "back": [
+        0.25,
+        0.72
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.76
+    ],
+    "fit": {
+      "headSpan": 0.38,
+      "neckSpan": 0.31,
+      "neckTilt": -0.07,
+      "bagSize": 0.24,
+      "eyeRadius": 0.066,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Cheerful",
+      "greeting": "foreleg",
+      "frames": 7
+    }
+  },
+  {
+    "id": "25-flit",
+    "name": "Flit",
+    "source": "25-Flit.png",
+    "sourceSha256": "e1e6384146d299429449a0e3ed07161baa0e461ad8a93fb3681a77f49766a081",
+    "asset": "assets/25-flit.webp",
+    "width": 384,
+    "height": 356,
+    "move": "hover",
+    "anchors": {
+      "eyes": [
+        [
+          0.4745,
+          0.3681
+        ],
+        [
+          0.7092,
+          0.3626
+        ]
+      ],
+      "forehead": [
+        0.59185,
+        0.2353
+      ],
+      "neck": [
+        0.59,
+        0.61
+      ],
+      "back": [
+        0.24,
+        0.66
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.36,
+      "neckSpan": 0.43,
+      "neckTilt": -0.02,
+      "bagSize": 0.23,
+      "eyeRadius": 0.086,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Playful",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "26-pogo",
+    "name": "Pogo",
+    "source": "26-Pogo.png",
+    "sourceSha256": "04bc55a862c255055f0a763ec89c823c0ee21ef1af483666b31cc77bbe39f888",
+    "asset": "assets/26-pogo.webp",
+    "width": 384,
+    "height": 369,
+    "move": "bounce",
+    "anchors": {
+      "eyes": [
+        [
+          0.455,
+          0.4615
+        ],
+        [
+          0.6878,
+          0.4505
+        ]
+      ],
+      "forehead": [
+        0.5714,
+        0.326
+      ],
+      "neck": [
+        0.57,
+        0.67
+      ],
+      "back": [
+        0.18,
+        0.71
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.44,
+      "neckSpan": 0.63,
+      "neckTilt": -0.03,
+      "bagSize": 0.24,
+      "eyeRadius": 0.093,
+      "scarfStyle": "collar",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Energetic",
+      "greeting": "tentacle",
+      "frames": 7
+    }
+  },
+  {
+    "id": "27-clover",
+    "name": "Clover",
+    "source": "27-Clover.png",
+    "sourceSha256": "18c8726e79150215fa9c53430b3786693ea1ebc8b6c8c9a09215ade34853a639",
+    "asset": "assets/27-clover.webp",
+    "width": 379,
+    "height": 384,
+    "move": "crawl",
+    "anchors": {
+      "eyes": [
+        [
+          0.5777,
+          0.3933
+        ]
+      ],
+      "forehead": [
+        0.57,
+        0.255
+      ],
+      "neck": [
+        0.58,
+        0.62
+      ],
+      "back": [
+        0.21,
+        0.67
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1
+    ],
+    "fit": {
+      "headSpan": 0.39,
+      "neckSpan": 0.48,
+      "neckTilt": -0.27,
+      "bagSize": 0.25,
+      "eyeRadius": 0.098,
+      "scarfStyle": "wrap",
+      "bagStyle": "shell"
+    },
+    "reaction": {
+      "personality": "Brave",
+      "greeting": "foreleg",
+      "frames": 7
+    }
+  },
+  {
+    "id": "28-buzz",
+    "name": "Buzz",
+    "source": "28-Buzz.png",
+    "sourceSha256": "99f8bacb44fe6426bd2d975d435be7bfbf5175ab4a999cd030fe1cd178d3da86",
+    "asset": "assets/28-buzz.webp",
+    "width": 384,
+    "height": 380,
+    "move": "hover",
+    "anchors": {
+      "eyes": [
+        [
+          0.462,
+          0.3626
+        ],
+        [
+          0.7065,
+          0.3516
+        ]
+      ],
+      "forehead": [
+        0.58425,
+        0.2271
+      ],
+      "neck": [
+        0.58,
+        0.62
+      ],
+      "back": [
+        0.24,
+        0.66
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      1
+    ],
+    "fit": {
+      "headSpan": 0.42,
+      "neckSpan": 0.51,
+      "neckTilt": -0.03,
+      "bagSize": 0.23,
+      "eyeRadius": 0.087,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Energetic",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "29-luna",
+    "name": "Luna",
+    "source": "29-Luna.png",
+    "sourceSha256": "450d1a4468132d02b6ec4a92dd5ed7122f22ccde74523321cbbdb2232ee28117",
+    "asset": "assets/29-luna.webp",
+    "width": 323,
+    "height": 384,
+    "move": "hover",
+    "anchors": {
+      "eyes": [
+        [
+          0.4365,
+          0.4133
+        ],
+        [
+          0.7619,
+          0.3867
+        ]
+      ],
+      "forehead": [
+        0.6071,
+        0.2867
+      ],
+      "neck": [
+        0.59,
+        0.63
+      ],
+      "back": [
+        0.16,
+        0.69
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.83
+    ],
+    "fit": {
+      "headSpan": 0.43,
+      "neckSpan": 0.54,
+      "neckTilt": -0.02,
+      "bagSize": 0.27,
+      "eyeRadius": 0.088,
+      "scarfStyle": "wrap",
+      "bagStyle": "pack"
+    },
+    "reaction": {
+      "personality": "Gentle",
+      "greeting": "paw",
+      "frames": 7
+    }
+  },
+  {
+    "id": "30-chip",
+    "name": "Chip",
+    "source": "30-Chip.png",
+    "sourceSha256": "88c69455a62020d412292af8cb6bf88b62ff779412f40b8b5db8122dc7b4f3a7",
+    "asset": "assets/30-chip.webp",
+    "width": 384,
+    "height": 373,
+    "move": "walk",
+    "anchors": {
+      "eyes": [
+        [
+          0.6343,
+          0.3567
+        ],
+        [
+          0.9256,
+          0.3233
+        ]
+      ],
+      "forehead": [
+        0.76,
+        0.22
+      ],
+      "neck": [
+        0.73,
+        0.57
+      ],
+      "back": [
+        0.18,
+        0.64
+      ],
+      "ground": [
+        0.5,
+        0.985
+      ]
+    },
+    "baseEquipped": [],
+    "eyeScale": [
+      1,
+      0.68
+    ],
+    "fit": {
+      "headSpan": 0.38,
+      "neckSpan": 0.5,
+      "neckTilt": -0.13,
+      "bagSize": 0.27,
+      "eyeRadius": 0.1,
+      "scarfStyle": "wrap",
+      "bagStyle": "shell"
+    },
+    "reaction": {
+      "personality": "Curious",
+      "greeting": "paw",
+      "frames": 7
+    }
+  }
+]
