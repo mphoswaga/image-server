@@ -777,6 +777,7 @@ async function openMic(check) {
     device.context.createMediaStreamSource(stream).connect(device.analyser);
     if (!check) return prepareMic();
     $('check').hidden = false;
+    $('check').scrollIntoView({block:'nearest'});
     $('start').disabled = !selected()?.habitats?.[monthKey()];
     $('calibrate').textContent = 'End check';
     checkTimeout = setTimeout(release, 30000);

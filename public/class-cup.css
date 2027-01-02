@@ -1353,3 +1353,17 @@ dialog th,dialog td{padding:7px 3px}
 #cameraPanel button{color:var(--pine)}
 @media(max-width:600px){header nav{display:block;order:initial}header nav a{font-size:13px}header nav .glyph{display:none}}
 @media(max-width:460px){header nav{display:none}}
+
+/* Keep the launch controls reachable while adjusting a class. */
+#setup .launch{position:sticky;bottom:0;z-index:2;margin:14px -5px 0;padding:10px 5px max(10px,env(safe-area-inset-bottom));background:var(--cream);border-top:1px solid #d9e2d6;box-shadow:0 -9px 10px -11px #14352b4d}
+#setup #controls[hidden]+.launch .mic-buttons,#setup #controls[hidden]+.launch #manual{display:none}
+#setup #controls[hidden]+.launch{position:static;padding:0;border:0;margin:0}
+#setup .launch #notice:not(:empty){margin:0 0 8px}
+#setup #controls :is(button,select,input),#picker :is(button,select){scroll-margin-bottom:160px}
+#setup #controls{padding-bottom:1px}
+#setup #check{scroll-margin-bottom:170px}
+#setup #start{font-size:15px}
+.sibling{display:none}
+@media(max-height:545px){#setup .launch{position:static}}
+@media(max-width:460px){.sibling{display:block;padding:11px 0;color:var(--pine);font-weight:750}}
+@media(max-width:360px){#setup #start,#calibrate{font-size:13px}}
