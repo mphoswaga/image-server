@@ -230,7 +230,8 @@ export class CitySimulation{
   return r;
  }
  explore(){
-  this.bus=null;this.busView=null;this.lastArrival=null;this.round=null;this.arrival=null;this.event=null;this.active=this.residents.map((d,i)=>this.makeResident(d,i));const exploring=this.world.places.filter(p=>p.id!=='station'&&!p.privateHome&&!p.communityHome);for(const r of this.active){const a=exploring[r.index%exploring.length],n=this.world.streetNodes.find(n=>n.id===a.node);
+  const present=this.round?.classEntry?this.roundRoster:this.residents;
+  this.bus=null;this.busView=null;this.lastArrival=null;this.round=null;this.arrival=null;this.event=null;this.active=present.map((d,i)=>this.makeResident(d,i));const exploring=this.world.places.filter(p=>p.id!=='station'&&!p.privateHome&&!p.communityHome);for(const r of this.active){const a=exploring[r.index%exploring.length],n=this.world.streetNodes.find(n=>n.id===a.node);
    if(r.index>=exploring.length){
     // Additional residents walk in from distinct points on the station pavement.
     r.x=this.world.station.point.x+1.2*(r.index-exploring.length+1);

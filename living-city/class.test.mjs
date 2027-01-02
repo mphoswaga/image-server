@@ -73,3 +73,11 @@ test('demo opens empty, starts with a bus and admits one companion at a time usi
   globalThis.cityRoom={};assert.equal(loadDemo({getItem:()=>null}).ledger.length,0);
  }finally{delete globalThis.cityDemo;delete globalThis.cityRoom}
 });
+
+test('skip arrivals retains the chosen attendance without shrinking the class',()=>{
+ const sim=new CitySimulation(buildWorld('london'),residentSet(species,students));
+ sim.startRound({duration:20,present:2,practice:true,participants:['test2','test4']});
+ sim.round.classEntry=true;sim.arrangeDemo();sim.step(.1);sim.explore();
+ assert.deepEqual(sim.active.map(r=>r.id).sort(),['test2','test4']);
+ assert.equal(sim.residents.length,5);assert.equal(sim.round,null);
+});
