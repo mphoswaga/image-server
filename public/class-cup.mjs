@@ -14,7 +14,7 @@ import { createHive, hiveRoom, hiveMap, restoration, meadowResponse, visibleRank
 import { createNest } from './class-cup-nest.mjs?v=d51f1217';
 import { colonyRestoration, colonyResponse, colonyView } from './class-cup-ecosystem.mjs?v=96145322';
 import { createNatureView, natureDiscoveries } from './class-cup-nature.mjs?v=habitat2701';
-import { Round, result } from './class-cup-round.mjs';
+import { Round, result } from './class-cup-round.mjs?v=bg1';
 
 const $ = (id) => document.getElementById(id);
 const key = 'lessonscope.class-cup.v1';
@@ -427,7 +427,7 @@ function visualShow(g, state, ratio, quiet, response, playing, healthy){
     ? rank>=1?Math.max(0,Math.min(1,(shown-10000)/3000)):response?.missing?Math.max(0,Math.min(1,shown/12000)):0
     : response?.wet??base.wet;
   if(cameraMode.value!=='classic'&&!artFailures.has(theme)&&nature.show({
-    theme,camera:cameraMode.value,quiet,work:g.work,level:g.level,fraction:g.fraction,rank,shown,wet,playing,healthy,missing:response?.missing||false
+    theme,camera:playing&&document.hidden?'fixed':cameraMode.value,quiet,work:g.work,level:g.level,fraction:g.fraction,rank,shown,wet,playing,healthy,missing:response?.missing||false
   })){
     if(!naturalActive){nest.stop();naturalActive=true;garden.hidden=hiveElement.hidden=true;}
     return;
@@ -520,13 +520,42 @@ const labels = {
   waiting: 'No signal',
 };
 let round, frame, mic, checkTimeout, paused;
-let focused = document.hasFocus();
-const inactive = () => !focused || document.hidden;
+// The timer remains a fallback for browsers without worklets. Both paths
+// sample the same live analyser and share the same stall and mute checks.
+async function startPulse(device) {
+  const {context,analyser}=device;
+  if (!context.audioWorklet || typeof AudioWorkletNode==='undefined') return;
+  let node;
+  try {
+    await context.audioWorklet.addModule('/habitat-pulse.js?v=1');
+    if (mic!==device || !round) return;
+    node=new AudioWorkletNode(context,'habitat-pulse');
+    node.port.onmessage=({data})=>{
+      if(mic!==device || !round || !document.hidden) return;
+      // Discard delayed messages after a frozen tab. Never award elapsed
+      // time by replaying a queue of old notifications.
+      if(context.currentTime-data>.2 || performance.now()-round.last<60) return;
+      clearTimeout(frame);
+      tick();
+    };
+    analyser.connect(node);
+    node.connect(context.destination);
+    device.pulse=node;
+  } catch {
+    node?.disconnect();
+  }
+}
+
 function release() {
   clearTimeout(frame);
   clearTimeout(checkTimeout);
   const previous = mic;
   mic = null;
+  if(previous?.pulse){
+    previous.pulse.port.onmessage=null;
+    previous.pulse.port.close();
+    previous.pulse.disconnect();
+  }
   previous?.stream?.getTracks().forEach((track) => track.stop());
   previous?.context.close().catch(() => {});
   notice('');
@@ -655,7 +684,7 @@ function prepareMic() {
   checkTimeout = setTimeout(failure, 4000);
   function ready() {
     try {
-      const input = inactive() ? null : volume();
+      const input = document.hidden ? null : volume();
       if (input === null) {
         frame = setTimeout(ready, 80);
         return;
@@ -721,7 +750,7 @@ function dashboard(g) {
 function tick(initial) {
   try {
     const input =
-      initial ?? (inactive() ? null : mic ? volume() : paused ? 1000 : 0);
+      initial ?? (mic ? volume() : paused ? 1000 : 0);
     if (!round) {
       $('level').textContent = input === null ? 'No signal' : Math.round(input);
       document.querySelector('meter').value = input || 0;
@@ -803,6 +832,7 @@ function begin(manual, input = 0) {
   expeditionView?.stop();
   expeditionView=surprises(scene,natureHost,bees?'bees':'ants',length);
   tick(input);
+  if (!manual && round && mic) void startPulse(mic);
 }
 
 $('manual').onclick = () => {
@@ -819,22 +849,14 @@ $('toggle').onclick = () => {
   $('toggle').setAttribute('aria-label',paused?'Resume credit':'Pause credit');
 };
 $('void').onclick = $('again').onclick = reset;
-// PowerPoint can take focus without obscuring the browser on a second display.
-// Mark both edges so no delayed callback can credit the intervening time.
-function interrupt() {
-  if (round) round.sample(performance.now(), null);
-}
-window.addEventListener('blur', () => {
-  focused = false;
-  interrupt();
-});
-window.addEventListener('focus', () => {
-  focused = true;
-  interrupt();
-});
+// Only active rounds continue listening away from the setup screen.
+// Losing window focus (for example to PowerPoint) is not a signal loss.
 document.addEventListener('visibilitychange', () => {
-  interrupt();
-  if (!round && mic) release();
+  if (!round && mic && document.hidden) release();
+  if (round && !document.hidden && performance.now()-round.last>=60) {
+    clearTimeout(frame);
+    tick();
+  }
 });
 window.addEventListener('pagehide', () => {
   if (round || mic) reset();

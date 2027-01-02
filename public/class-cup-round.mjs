@@ -48,8 +48,9 @@ export class Round {
     this.last = now;
     this.remainingUs = remainingUs;
 
-    // Never interpolate across a stalled frame, muted device or hidden tab.
-    if (gap > 300 || !Number.isFinite(input)) this.disconnect();
+    // Only unranked manual practice has a known state between timer ticks.
+    // A gap in microphone readings must never earn quiet time.
+    if ((!this.manual && gap > 300) || !Number.isFinite(input)) this.disconnect();
     if (!Number.isFinite(input)) return;
     if (this.level === null) {
       this.level = input;
