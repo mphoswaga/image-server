@@ -31,7 +31,7 @@ export const LEARNERS=Object.freeze(globalThis.cityRoom?.students || [
  {"id":"29-luna","name":"Luna","group":"Sunflowers","species":"29-luna"},
  {"id":"30-chip","name":"Chip","group":"Moonbeams","species":"30-chip"}
 ]);
-import {ITEMS,CITY_ASSETS} from './catalog.mjs?v=11';
+import {ITEMS,CITY_ASSETS,PAINTS,paintFor} from './catalog.mjs?v=11';
 export {ITEMS,CITY_ASSETS};
 export const TASKS=Object.freeze([
  {id:'coding',name:'Coding challenge',description:'Complete an online coding activity.',coins:20},
@@ -86,12 +86,22 @@ export function purchase(s,id,it){
 }
 export const ownsCity=(s,id,assetId)=>{let owned=false;for(const e of s.ledger)if(e.item===assetId&&e.recipients.includes(id)){if(e.kind==='city-purchase')owned=true;if(e.kind==='city-sale')owned=false}return owned};
 export const cityOwner=(s,assetId)=>LEARNERS.find(p=>ownsCity(s,p.id,assetId))?.id||null;
-export const cityInventory=(s,id)=>CITY_ASSETS.filter(a=>ownsCity(s,id,a.id));
-export function preferredAssets(s,id,city){
- const all=cityInventory(s,id),homes=all.filter(a=>a.kind==='home'&&a.city===city).sort((a,b)=>b.cost-a.cost),vehicles=all.filter(a=>a.kind==='vehicle').sort((a,b)=>({car:3,scooter:2,bicycle:1}[b.tier]||0)-({car:3,scooter:2,bicycle:1}[a.tier]||0));
- return {home:homes[0]||null,vehicle:vehicles[0]||null};
+export const cityInventory=(s,id)=>CITY_ASSETS.filter(a=>ownsCity(s,id,a.id)).map(a=>a.kind==='vehicle'?{...a,paint:paintFor(a,s.paints?.[id]?.[a.id])}:a);
+function setPaint(s,id,asset,paint){
+ s.paints??={};s.paints[id]??={};s.paints[id][asset.id]=paintFor(asset,paint);
 }
-export function buyCityAsset(s,id,assetId){
+export function repaint(s,id,assetId,paint){
+ const asset=CITY_ASSETS.find(a=>a.id===assetId&&a.kind==='vehicle');
+ if(!asset||!learner(id)||!ownsCity(s,id,assetId))return fail('Choose a vehicle you own.');
+ if(typeof paint!=='string'||!Object.hasOwn(PAINTS,paint))return fail('Choose an available colour.');
+ const n=clone(s);setPaint(n,id,asset,paint);
+ return {ok:true,state:n,message:asset.name+' repainted in '+paint+'.'};
+}
+export function preferredAssets(s,id,city){
+ const all=cityInventory(s,id),homes=all.filter(a=>a.kind==='home'&&a.city===city).sort((a,b)=>b.cost-a.cost),vehicles=all.filter(a=>a.kind==='vehicle'&&!a.domain).sort((a,b)=>({car:3,scooter:2,bicycle:1}[b.tier]||0)-({car:3,scooter:2,bicycle:1}[a.tier]||0));
+ return {home:homes[0]||null,vehicle:vehicles[0]||null,rides:vehicles,craft:all.filter(a=>a.domain)};
+}
+export function buyCityAsset(s,id,assetId,paint){
  const a=CITY_ASSETS.find(x=>x.id===assetId);
  if(!learner(id)||!a||a.legacy)return fail('This asset is not currently on sale.');
  if(ownsCity(s,id,assetId))return fail('You already own this.');
@@ -100,6 +110,7 @@ export function buyCityAsset(s,id,assetId){
  const cost=assetPrice(s,a);if(balance(s,id)<cost)return fail('You need '+(cost-balance(s,id))+' more City Coins.');
  const seq=s.ledger.filter(e=>e.kind==='city-purchase'&&e.item===assetId&&e.recipients.includes(id)).length;
  const r=append(s,{key:'city:'+id+':'+assetId+':'+seq,kind:'city-purchase',recipients:[id],delta:-cost,label:a.name,item:assetId});
+ if(r.ok&&a.kind==='vehicle')setPaint(r.state,id,a,paint);
  return r.ok?{...r,message:a.name+' is now yours!'}:r;
 }
 export const MEAL_INTERVAL=240;
@@ -162,6 +173,7 @@ export function sellAsset(s,id,assetId,{reviewed=false}={}){
  if(!learner(id)||!a||!ownsCity(s,id,assetId))return fail('Asset not owned.');
  if(reviewed&&(debt(s,id)<=0||debtAge(s,id)<2))return fail('Debt must persist through two closed lessons before a reviewed sale.');
  const value=saleValue(s,id,assetId),n=clone(s),seq=n.ledger.filter(e=>e.kind==='city-sale'&&e.item===assetId&&e.recipients.includes(id)).length,key='sale:'+id+':'+assetId+':'+seq;
+ if(n.paints?.[id])delete n.paints[id][assetId];
  record(n,{key,kind:'city-sale',recipients:[id],delta:value,label:(reviewed?'Reviewed sale: ':'Sold: ')+a.name,item:assetId});repay(n,id,value,key);
  return{ok:true,state:n,message:a.name+' sold for '+value+' coins. Outstanding debt is repaid first.'};
 }
@@ -196,9 +208,11 @@ export function reverseAward(s,key){
 function sampleClass(){
  let state=createDemo();
  for(const [id,ride,look] of [['sam','city-bike','sun-visor'],['riley','city-scooter','round-glasses'],['jordan','city-car','cosy-scarf'],['avery',null,'moon-visor']]){
-  const funds=(CITY_ASSETS.find(a=>a.id===ride)?.cost||0)+item(look).cost;
+  const extra={sam:'city-yacht',riley:'city-helicopter',jordan:'city-plane'}[id];
+  const funds=(CITY_ASSETS.find(a=>a.id===extra)?.cost||0)+(CITY_ASSETS.find(a=>a.id===ride)?.cost||0)+item(look).cost;
   state=append(state,{key:'award:sample-'+id,kind:'award',scope:'individual',recipients:[id],delta:funds,label:'Demo class · previous lessons'}).state;
   if(ride)state=buyCityAsset(state,id,ride).state;
+  if(extra)state=buyCityAsset(state,id,extra).state;
   state=purchase(state,id,look).state;
  }
  return state;

@@ -239,7 +239,7 @@ export function advanceJourney(sim,r,dt){
   const speed=r.speed*max*(turn?.72:1)*(approach?Math.min(1,.48+d):1);
   r.speedNow=mix(r.speedNow??speed,speed,Math.min(1,dt*5.5));
   const ahead=sim.active.some(q=>{
-   if(q===r||q.inside)return false;
+   if(q===r||q.inside||q.voyage)return false;
    const pedestrian=road&&!q.traveling;
    if(!pedestrian&&(q.index>r.index||q.motion!=='walk'&&!q.traveling))return false;
    const x=q.x-r.x,y=q.y-r.y;

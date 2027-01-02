@@ -37,8 +37,17 @@ const homes=MARKET_CITIES.flatMap(city=>HOME_PLOTS.map(p=>{const t=HOME_TIERS.fi
 export const VEHICLE_TIERS=Object.freeze([
  {id:'city-bike',kind:'vehicle',tier:'bicycle',name:'City Bicycle',cost:90,description:'Pedal through the neighbourhood and park beside local shops.',color:'#78bca8',roof:'#e4ead6',body:'bicycle'},
  {id:'city-scooter',kind:'vehicle',tier:'scooter',name:'Metro Scooter',cost:250,description:'A stylish electric scooter for faster journeys around town.',color:'#e2b366',roof:'#f5e1a8',body:'scooter'},
- {id:'city-car',kind:'vehicle',tier:'car',name:'Grand Touring Car',cost:600,description:'A premium electric touring car with comfortable city travel.',color:'#547caa',roof:'#c3d9e8',body:'sport'}
+ {id:'city-car',kind:'vehicle',tier:'car',name:'Grand Touring Car',cost:600,description:'A premium electric touring car with comfortable city travel.',color:'#547caa',roof:'#c3d9e8',body:'sport'},
+ {id:'city-yacht',kind:'vehicle',tier:'boat',name:'Marina Yacht',cost:1250,domain:'water',description:'Cruise the waterfront. From Riyadh, set sail in Cape Town.'},
+ {id:'city-helicopter',kind:'vehicle',tier:'helicopter',name:'Skyview Helicopter',cost:2000,domain:'air',description:'Lift off from the helipad for a sightseeing flight above the city.'},
+ {id:'city-plane',kind:'vehicle',tier:'plane',name:'Horizon Jet',cost:3000,domain:'air',description:'Take the runway for a private flight over the skyline and back.'}
 ]);
+export const PAINTS=Object.freeze({
+ coral:'#ed5348',gold:'#ffad12',jade:'#0fb88f',ocean:'#2480f2',
+ violet:'#904ede',rose:'#f04395',midnight:'#2e3b5c',pearl:'#f1eedd'
+});
+const defaults={'city-bike':'jade','city-scooter':'gold','city-car':'ocean','city-yacht':'coral','city-helicopter':'violet','city-plane':'midnight','mint-runabout':'jade','sunshine-buggy':'gold','blue-roadster':'ocean','berry-van':'rose'};
+export const paintFor=(asset,paint=asset.paint)=>typeof paint==='string'&&Object.hasOwn(PAINTS,paint)?paint:defaults[asset.id]||'gold';
 const legacy=[
  {id:'mint-runabout',name:'Mint Runabout',cost:45,color:'#3ca995',roof:'#a3dcce',body:'compact'},
  {id:'sunshine-buggy',name:'Sunshine Buggy',cost:60,color:'#e9a32b',roof:'#ffd975',body:'buggy'},

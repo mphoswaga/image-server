@@ -1,3 +1,4 @@
+import {itinerary,travelPose,terminal} from './trips.mjs';
 import {districts,roadRoute,planJourney,busPose,advanceJourney,roundedRoad,hireRoute} from './streets.mjs?v=11';
 import {HOME_PLOTS,HOME_TIERS,cityHomeId} from './catalog.mjs?v=11';
 // Living City: shared navigable map and deterministic simulation. Pure model so
@@ -279,10 +280,49 @@ export class CitySimulation{
   const prior=this.ownership;this.ownership=ownership||{};
   if(this.round?.practice&&!this.round.classEntry)return;
   for(const r of this.active){const a=this.ownership[r.id],old=prior[r.id];
-   if(old?.vehicle?.id!==a?.vehicle?.id&&!a?.vehicle){r.parkedVehicle=null;if(r.onHire)continue;if(!r.traveling){r.tripVehicle=null;if(r.target)this.visit(r,r.target)}else r.retiring=true}
+   const current=item=>a?.rides?.find(v=>v.id===item.id)||(a?.vehicle?.id===item.id?a.vehicle:null);
+   if(r.moored){
+    const asset=a?.craft?.find(v=>v.id===r.moored.asset.id);
+    if(asset)r.moored.asset=asset;else r.moored=null;
+   }
+   if(r.voyage){
+    const craft=a?.craft?.find(v=>v.id===r.voyage.asset.id);
+    if(craft)r.voyage.asset=craft;else this.disembark(r);
+   }
+   if(r.parkedVehicle&&a?.rides){
+    const paint=current(r.parkedVehicle.asset);
+    if(paint)r.parkedVehicle.asset=paint;else r.parkedVehicle=null;
+   }
+   if(r.request?.vehicle?.id&&a?.rides)r.request.vehicle=current(r.request.vehicle);
+   if(r.tripVehicle?.id&&a?.rides&&current(r.tripVehicle))r.tripVehicle=current(r.tripVehicle);
+   const lostRide=old?.vehicle?.id!==a?.vehicle?.id&&!a?.vehicle;
+   const soldTrip=a?.rides&&r.tripVehicle?.id&&!current(r.tripVehicle);
+   if(lostRide||soldTrip){r.parkedVehicle=null;if(r.onHire)continue;if(!r.traveling){r.tripVehicle=null;if(r.target)this.visit(r,r.target)}else r.retiring=true}
    if(old?.home&&old.home.id!==a?.home?.id&&r.inside===old.home.id){r.forceExit=true;r.doorTime=.5}
    if(a?.home&&old?.home?.id!==a.home.id&&!r.inside&&!r.doorPhase){const home=this.homeFor(r);if(home)this.visit(r,home)}
   }
+ }
+ launch(r,item,manual=false){
+  const asset=this.ownership[r.id]?.craft?.find(a=>a.id===item.id);
+  if(!asset)return false;
+  const voyage=itinerary(this.world,asset);
+  if(!voyage)return false;
+  const busy=this.active.find(p=>p!==r&&p.voyage?.asset.domain===asset.domain);
+  if(busy&&!manual)return false;
+  if(busy)this.disembark(busy);
+  for(const other of this.active)if(other.moored?.asset.domain===asset.domain)other.moored=null;
+  Object.assign(r,{voyage,traveling:false,tripVehicle:null,roadDirection:null,onHire:false,
+   target:null,placeId:null,inside:null,doorPhase:null,forceExit:false,exitPlaza:null,
+   path:[],segment:0,destinationBay:null,request:null,action:null,greet:0,wait:0,joy:0,
+   retiring:false,arrivalRide:false,arrivalAge:2,disembark:0,motion:'idle',
+   activity:asset.domain==='water'?'Sailing · '+asset.name:'Flying · '+asset.name});
+  Object.assign(r,travelPose(this.world,voyage));
+  return true;
+ }
+ disembark(r){
+  const {gate}=r.voyage;
+  Object.assign(r,gate.point,{node:gate.node,voyage:null,z:0,dx:0,dy:0,moving:false,wait:1.6,greet:1.45,
+   activity:'Back at '+gate.name,action:null,motion:'wave',joy:1.2});
  }
  scheduleMeals(ids){for(const r of this.active)if(ids.includes(r.id))r.mealPending=true}
  nextDestination(r){
@@ -290,11 +330,21 @@ export class CitySimulation{
   const evening=this.isNight(),home=this.homeFor(r);let list=this.world.places.filter(p=>p.id!=='station'&&!p.privateHome&&!p.communityHome&&p.node!==r.node);
   if(r.mealPending&&!evening){r.mealPending=false;this.visit(r,this.world.places.find(p=>p.id==='restaurant'));return}
   if(evening&&home){this.visit(r,home);return}
+  const craft=this.ownership[r.id]?.craft?.filter(a=>a.domain==='air'||this.world.river);
+  if(craft?.length&&r.next%4===1&&(!this.round||this.round.completed)){
+   const item=craft[Math.floor(r.next/4)%craft.length];
+   if(!this.active.some(p=>p.voyage?.asset.domain===item.domain||p.target?.launch?.domain===item.domain)){
+    const gate=terminal(this.world,item);r.next++;
+    if(dist(r,gate.point)<.01)this.beginActivity(r,gate);else this.visit(r,gate);
+    return;
+   }
+  }
   const open=list.filter(p=>this.active.filter(q=>q!==r&&(q.placeId===p.id||q.target?.id===p.id)).length<3);if(open.length)list=open;
   if(this.ownership[r.id]?.home&&r.next%5===4&&home)list=[home];
   const a=list[Math.floor(random(r.id+'-'+r.next++)*list.length)]||this.world.places[0];this.visit(r,a);
  }
  beginActivity(r,a){
+  if(a?.launch&&this.launch(r,a.launch))return;
   if(a?.indoor){r.traveling=false;r.target=null;r.action=null;r.placeId=a.id;r.doorPhase='enter';r.doorTime=.9;r.activity='Entering '+a.name;r.motion='walk';r.x=a.point.x;r.y=a.point.y;return}
   r.target=null;r.action=a?.action||null;r.placeId=a?.id||null;r.activity=a?.activity||'Exploring the city';r.activitySince=this.time;r.wait=7+random(r.id+r.next)*6;r.motion=r.action==='football'?'jump':'idle';
   if(r.action==='cycle')r.wait=.65;
@@ -303,6 +353,8 @@ export class CitySimulation{
  }
  visit(r,a,vehicleOverride=null){
   if(!a)return;
+  if(vehicleOverride?.domain){this.launch(r,vehicleOverride,true);return}
+  if(r.voyage){r.request={place:a,vehicle:vehicleOverride};return}
   if(r.doorPhase||r.disembark>0||r.traveling||r.onHire){r.request={place:a,vehicle:vehicleOverride};if(r.inside){r.forceExit=true;r.doorTime=Math.min(r.doorTime,.7)}return}
   const vehicle=vehicleOverride||this.ownership[r.id]?.vehicle;
   const trip=planJourney(this.world,r,a,vehicle,this.active);
@@ -338,6 +390,16 @@ export class CitySimulation{
   moveTraffic(this,dt);
   for(const r of this.active){
    r.time+=dt;r.joy=Math.max(0,(r.joy||0)-dt);
+   if(r.moored&&(r.moored.left-=dt)<=0)r.moored=null;
+   if(r.voyage){
+    r.voyage.time+=dt;
+    if(r.voyage.time>=r.voyage.duration){
+     r.moored={asset:r.voyage.asset,x:r.x,y:r.y,dx:r.dx,dy:r.dy,left:7};
+     this.disembark(r);
+    }
+    else Object.assign(r,travelPose(this.world,r.voyage));
+    continue;
+   }
    if(r.doorPhase){
     const a=this.world.places.find(p=>p.id===r.placeId);
     if(!a?.indoor){r.doorPhase=null;r.inside=null;continue}
@@ -374,7 +436,7 @@ export class CitySimulation{
    }
   }
  }
- greet(id){const r=this.active.find(x=>x.id===id);if(r){if(r.inside||r.traveling||r.doorPhase)return false;r.greet=1.9;r.motion='wave';return true}return false}
+ greet(id){const r=this.active.find(x=>x.id===id);if(r){if(r.inside||r.traveling||r.doorPhase||r.voyage)return false;r.greet=1.9;r.motion='wave';return true}return false}
  get daylight(){if(this.dayMode==='day')return 1;if(this.dayMode==='night')return .18;return clamp(.22+.78*Math.sin((this.clock-360)/1440*Math.PI*2),.20,1)}
 }
 function loops(world){

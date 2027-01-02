@@ -1,5 +1,5 @@
-import {CITY_ASSETS,cityOwner,ownsCity,cityInventory,balance,buyCityAsset,debt,saleValue,sellAsset,assetPrice} from './economy.mjs?v=11';
-import {MARKET_CITIES,HOME_TIERS,VEHICLE_TIERS} from './catalog.mjs?v=11';
+import {CITY_ASSETS,cityOwner,ownsCity,cityInventory,balance,buyCityAsset,repaint,debt,saleValue,sellAsset,assetPrice} from './economy.mjs?v=11';
+import {PAINTS,paintFor,MARKET_CITIES,HOME_TIERS,VEHICLE_TIERS} from './catalog.mjs?v=11';
 import {renderAssetPreview} from './world-render.mjs?v=11';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
@@ -11,6 +11,28 @@ export function createCity({getState,apply,feedback,visit,confirm}){
  select.onchange=()=>{marketCity=select.value;render()};
  for(const b of $('market-filters').querySelectorAll('button'))b.onclick=()=>{filter=b.dataset.tier;render()};
  function preview(a){const c=el('canvas','estate-art');c.width=450;c.height=300;c.setAttribute('aria-label',a.name+' isometric preview');renderAssetPreview(c,a);return c}
+ function visitLabel(a,road){return a.domain==='air'?'Take flight':a.domain==='water'?'Set sail':road}
+ function finishPicker(a,id,canvas,owned){
+  const box=el('div','finish-picker'),label=el('span','finish-label'),row=el('div','finish-row');
+  row.setAttribute('role','group');row.setAttribute('aria-label',a.name+' paint colour');
+  function update(){
+   label.textContent=(owned?'Free repaint · ':'Colour · ')+a.paint[0].toUpperCase()+a.paint.slice(1);
+   for(const button of row.children)button.setAttribute('aria-pressed',String(button.dataset.paint===a.paint));
+  }
+  for(const [name,colour] of Object.entries(PAINTS)){
+   const b=btn('',()=>{
+    if(name===a.paint)return;
+    if(owned){
+     if(!apply(repaint(getState(),id,a.id,name),{refresh:false}))return;
+     renderSummary(getState(),id);
+    }
+    a.paint=name;update();renderAssetPreview(canvas,a);
+   },false,'finish-swatch');
+   b.dataset.paint=name;b.title=name[0].toUpperCase()+name.slice(1);
+   b.setAttribute('aria-label',a.name+' · '+name);b.style.backgroundColor=colour;row.append(b);
+  }
+  update();box.append(label,row);return box;
+ }
  function price(a,s,id){const taken=a.kind==='home'&&a.tier!=='apartment'&&cityOwner(s,a.id)&&!ownsCity(s,id,a.id),mine=ownsCity(s,id,a.id),cost=assetPrice(s,a),missing=Math.max(0,cost-balance(s,id));return {taken,mine,missing,cost,locked:debt(s,id)>0}}
  function stat(title,value,detail){const n=el('div','estate-stat');n.append(el('span','',title),el('strong','',value),el('small','',detail));return n}
  function renderSummary(s,id){
@@ -21,17 +43,20 @@ export function createCity({getState,apply,feedback,visit,confirm}){
   );
   const grid=$('owned-grid');grid.replaceChildren();
   if(!owned.length){grid.append(el('p','estate-empty','Your portfolio begins here. Complete missions and save for your first acquisition.'));return}
-  for(const a of owned){const card=el('article','portfolio-card');card.append(preview(a));const body=el('div','portfolio-body');body.append(el('span','estate-label',a.kind==='home'?a.tierLabel:'Transport'),el('h3','',a.name),el('p','',a.kind==='home'?MARKET_CITIES.find(c=>c.id===a.city)?.name:'Ready for city journeys'));
-   const actions=el('div','portfolio-actions');actions.append(btn(a.kind==='home'?'Visit home':'See in city',()=>visit(a),false,'small-btn'),btn('Sell',()=>{const val=saleValue(getState(),id,a.id);confirm('Sell '+a.name+'?','You will receive '+val+' City Coins. Outstanding debt is paid first. The asset will leave your portfolio.',()=>apply(sellAsset(getState(),id,a.id)))},false,'estate-text-btn'));body.append(actions);card.append(body);grid.append(card)}
+  for(const a of owned){const card=el('article','portfolio-card');card.append(preview(a));const body=el('div','portfolio-body');body.append(el('span','estate-label',a.kind==='home'?a.tierLabel:'Transport'),el('h3','',a.name),el('p','',a.kind==='home'?MARKET_CITIES.find(c=>c.id===a.city)?.name:paintFor(a).toUpperCase()+' · '+(a.domain==='air'?'Airfield':a.domain==='water'?'Marina':'Garage')));
+   const actions=el('div','portfolio-actions');actions.append(btn(a.kind==='home'?'Visit home':visitLabel(a,'See in city'),()=>visit(a),false,'small-btn'),btn('Sell',()=>{const val=saleValue(getState(),id,a.id);confirm('Sell '+a.name+'?','You will receive '+val+' City Coins. Outstanding debt is paid first. The asset will leave your portfolio.',()=>apply(sellAsset(getState(),id,a.id)))},false,'estate-text-btn'));body.append(actions);card.append(body);grid.append(card)}
  }
  function card(a,s,id){
-  const p=price(a,s,id),c=el('article','estate-card '+a.tier),art=el('div','estate-image');art.append(preview(a),el('span','estate-rarity',a.kind==='home'?a.tierLabel:a.tier==='car'?'Grand touring':a.tier==='scooter'?'Electric':'Everyday'));
+  const p=price(a,s,id);
+  if(a.kind==='vehicle')a={...a,paint:paintFor(a,s.paints?.[id]?.[a.id])};
+  const c=el('article','estate-card '+a.tier),art=el('div','estate-image');const canvas=preview(a);art.append(canvas,el('span','estate-rarity',a.kind==='home'?a.tierLabel:a.domain==='water'?'Marine':a.domain?'Aviation':a.tier==='car'?'Grand touring':a.tier==='scooter'?'Electric':'Everyday'));
   if(p.mine)art.append(el('span','estate-owned','OWNED'));c.append(art);
-  const info=el('div','estate-info');info.append(el('span','estate-label',a.kind==='home'?a.district:'City Garage'),el('h3','',a.name),el('p','',a.description));
+  const info=el('div','estate-info');info.append(el('span','estate-label',a.kind==='home'?a.district:a.domain==='air'?'Airfield':a.domain?'Marina':'City Garage'),el('h3','',a.name),el('p','',a.description));
+  if(a.kind==='vehicle')info.append(finishPicker(a,id,canvas,p.mine));
   const cost=el('div','estate-price');cost.append(el('span','gold-coin','C'),el('strong','',fmt(p.cost)),el('small','','City Coins'));info.append(cost);
   if(!p.mine&&!p.taken){const track=el('div','estate-savings'),fill=el('div');fill.style.width=Math.min(100,balance(s,id)/p.cost*100)+'%';track.append(fill);info.append(track,el('small','estate-progress',p.locked?'Clear outstanding debt first':p.missing?fmt(p.missing)+' coins to reach your goal':'Ready to acquire'))}
-  const label=p.mine?(a.kind==='home'?'Visit property':'See your ride'):p.taken?'Claimed':p.locked?'Debt outstanding':p.missing?'Keep saving':'Acquire '+(a.kind==='home'?'property':'vehicle');
-  const b=btn(label,()=>p.mine?visit(a):confirm('Acquire '+a.name+'?',fmt(p.cost)+' City Coins will be deducted. '+(a.kind==='home'?'Your companion can live here.':'Your companion can use this for city trips.'),()=>apply(buyCityAsset(getState(),id,a.id))),!p.mine&&(p.taken||p.locked||p.missing>0));
+  const label=p.mine?(a.kind==='home'?'Visit property':visitLabel(a,'See your ride')):p.taken?'Claimed':p.locked?'Debt outstanding':p.missing?'Keep saving':'Acquire '+(a.kind==='home'?'property':'vehicle');
+  const b=btn(label,()=>p.mine?visit(a):confirm('Acquire '+a.name+'?',fmt(p.cost)+' City Coins will be deducted. '+(a.kind==='home'?'Your companion can live here.':'Finish · '+a.paint+'. You can repaint it for free.'),()=>apply(buyCityAsset(getState(),id,a.id,a.paint))),!p.mine&&(p.taken||p.locked||p.missing>0));
   b.setAttribute('aria-label',label+' · '+a.name);info.append(b);c.append(info);return c
  }
  function render(){

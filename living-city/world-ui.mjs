@@ -88,7 +88,7 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
   if(spotlight?.kind==='landmark')return {follow:'building:'+spotlight.name,label:spotlight.name};
   if(!spotlight&&t>=nextSpotlight&&(!sim.round||sim.round.completed)){
    const actions=['bakery','football','garden','cycle','book','cafe','bench','inside'];
-   let choice=null;for(let i=0;i<actions.length;i++){const a=actions[(spotlightIndex+i)%actions.length];choice=sim.active.find(r=>a==='inside'?r.doorPhase==='enter'||r.inside&&r.doorTime>=3:r.action===a&&r.wait>=3);if(choice){spotlightIndex++;break}}
+   let choice=sim.active.find(r=>r.voyage&&r.voyage.time<7);for(let i=0;!choice&&i<actions.length;i++){const a=actions[(spotlightIndex+i)%actions.length];choice=sim.active.find(r=>a==='inside'?r.doorPhase==='enter'||r.inside&&r.doorTime>=3:r.action===a&&r.wait>=3);if(choice){spotlightIndex++;break}}
    if(!choice){choice=sim.active.find(r=>r.traveling)||sim.active.find(r=>r.motion==='walk')||sim.active[0];spotlightIndex++}
    if(choice&&!choice.inside)spotlight={kind:'activity',id:choice.id,until:t+7.5};else nextSpotlight=t+3;
   }
@@ -323,11 +323,19 @@ export function createLiveWorld({species,renderer,loadReaction,getDemo,economyTi
  return {start(){if(board)returnBoard();start()},stop(){if(!board)stop()},isDetached:()=>!!board,
   celebrate(ids){
    if(!ids.length||sim.round&&!sim.round.completed)return;
-   const r=sim.active.find(r=>ids.includes(r.id)&&!r.inside&&!r.traveling&&!r.doorPhase);
+   const r=sim.active.find(r=>ids.includes(r.id)&&!r.inside&&!r.traveling&&!r.doorPhase&&!r.voyage);
    if(!r)return;
    r.joy=3.8;r.wait=Math.max(r.wait,3.8);
    if(!reduced&&camera==='cinematic'){spotlight={kind:'activity',id:r.id,until:sim.time+4.5};r.activity='Celebrating!'}
-  },visitAsset(a){if(demoClass&&sim.round?.classEntry)resetRound();if(sim.round&&!sim.round.completed)return;if(sim.round?.completed)resetRound();if(a.kind==='home'&&world.id!==a.city){$('world-city').value=a.city;$('world-city').onchange()}getOwnership();const r=sim.active.find(x=>x.id===getDemo().selected);if(!r)return;
+  },visitAsset(a){if(demoClass&&sim.round?.classEntry)resetRound();if(sim.round&&!sim.round.completed)return;if(sim.round?.completed)resetRound();const destination=a.domain==='water'&&!world.river?'capetown':a.city;
+  if(destination&&world.id!==destination){$('world-city').value=destination;$('world-city').onchange()}getOwnership();const r=sim.active.find(x=>x.id===getDemo().selected);if(!r)return;
+  if(a.domain){
+   if(sim.launch(r,a,true)){
+    if(worldPaused)$('world-freeze').click();
+    draw.frame=0;focus(r.id,false);
+   }
+   return;
+  }
   {const p=a.kind==='home'?world.places.find(p=>p.id===a.id):world.places.find(p=>p.id==='mall');if(p)sim.visit(r,p,a.kind==='vehicle'?a:null)}
   r.joy=2.3;focus(r.id,false);
  },getState:()=>({world:world.id,count:sim.active.length,round:sim.round})};
